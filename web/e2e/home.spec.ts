@@ -11,11 +11,15 @@ test("directory home opens document links and survives history navigation and re
   await page.goto("/");
   const home = page.getByRole("article", { name: "文档首页" });
   const created = page.getByRole("region", { name: "最新创建" });
-  const updated = page.getByRole("region", { name: "最近更新" });
+  const updated = page
+    .getByRole("region", { name: "最近更新" })
+    .getByRole("link");
+  const updatedTitles = updated.locator(".recent-document-title");
+  const expectedUpdatedTitles = ["表格布局回归文档", "正文图片居中回归文档"];
   await expect(home).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
   await expect(created.getByRole("link")).toHaveCount(10);
-  await expect(updated.getByRole("link")).toHaveCount(1);
+  await expect(updatedTitles).toHaveText(expectedUpdatedTitles);
   expect(requests.filter((path) => path === "/api/document")).toEqual([]);
   expect(requests.filter((path) => path === "/api/recent")).toHaveLength(1);
 
@@ -59,9 +63,9 @@ test("directory home opens document links and survives history navigation and re
   expect(requests.slice(beforeRefresh)).toEqual(["/api/files", "/api/recent"]);
   await expect(directory).toHaveAttribute("aria-expanded", "false");
   await expect(page).toHaveURL(/\/$/);
-  await expect(updated.getByRole("link")).toHaveCount(1);
+  await expect(updatedTitles).toHaveText(expectedUpdatedTitles);
 
-  const recent = updated.getByRole("link").first();
+  const recent = updated.first();
   const href = await recent.getAttribute("href");
   if (href === null) throw new Error("recent document link has no href");
   await recent.click();
