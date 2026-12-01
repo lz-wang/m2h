@@ -2096,7 +2096,7 @@ describe("sortable tables", () => {
 
     button.click();
     expect(project.getAttribute("aria-sort")).toBe("descending");
-    expect(button.title).toBe("当前降序，切换为升序");
+    expect(button.title).toBe("当前降序，恢复原始顺序");
 
     // Sorting another column restores the explicit "none" baseline — and the
     // default title — on the column that is no longer driving the sort.
@@ -2104,6 +2104,15 @@ describe("sortable tables", () => {
     expect(project.getAttribute("aria-sort")).toBe("none");
     expect(button.title).toBe("升序排序");
     expect(headerAt(root, 1).getAttribute("aria-sort")).toBe("ascending");
+
+    sortButtonAt(root, 1).click();
+    const afterSort = vi.fn();
+    root.addEventListener("afterSort", afterSort, true);
+    sortButtonAt(root, 1).click();
+    expect(columnValues(root, 0)).toEqual(["Alpha", "Beta", "Gamma"]);
+    expect(headerAt(root, 1).getAttribute("aria-sort")).toBe("none");
+    expect(sortButtonAt(root, 1).title).toBe("升序排序");
+    expect(afterSort).toHaveBeenCalledOnce();
   });
 
   it("excludes headers with interactive content from sorting", async () => {

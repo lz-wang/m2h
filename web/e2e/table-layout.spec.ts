@@ -35,9 +35,17 @@ async function expectTableLayout(page: Page) {
   ).toBe(0);
   const widthsBeforeSort = await columnWidths();
   const header = headers.first();
+  const keys = rows.locator("td:first-child");
   const firstCell = rows.first().locator("td").first();
-  const sortButton = header.getByRole("button", { name: /字段：升序排序/ });
-  await expect(sortButton).toBeVisible();
+  const sortButton = header.getByRole("button");
+  const adjacentButton = headers.nth(1).getByRole("button");
+  await expect(sortButton).toHaveCSS("opacity", "0");
+  await header.hover();
+  await expect(sortButton).toHaveCSS("opacity", "1");
+  await expect(adjacentButton).toHaveCSS("opacity", "0");
+  await headers.nth(1).hover();
+  await expect(sortButton).toHaveCSS("opacity", "0");
+  await expect(adjacentButton).toHaveCSS("opacity", "1");
   const text = await header.evaluate((cell) => {
     const range = document.createRange();
     range.selectNode(cell.firstChild ?? cell);
@@ -73,15 +81,22 @@ async function expectTableLayout(page: Page) {
 
   await sortButton.click();
   await expect(header).toHaveAttribute("aria-sort", "ascending");
-  await expect(firstCell).toHaveText("alpha");
-  const focusedButton = header.getByRole("button", { name: /字段：当前升序/ });
-  await focusedButton.focus();
+  await expect(keys).toHaveText(["alpha", "beta", "gamma"]);
+  await firstCell.hover();
+  await expect(sortButton).toHaveCSS("opacity", "0");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(sortButton).toBeFocused();
+  await expect(sortButton).toHaveCSS("opacity", "1");
   await page.keyboard.press("Space");
   await expect(header).toHaveAttribute("aria-sort", "descending");
-  await expect(firstCell).toHaveText("beta");
+  await expect(keys).toHaveText(["gamma", "beta", "alpha"]);
+  await page.keyboard.press("Enter");
+  await expect(header).toHaveAttribute("aria-sort", "none");
+  await expect(keys).toHaveText(["beta", "gamma", "alpha"]);
   await page.keyboard.press("Enter");
   await expect(header).toHaveAttribute("aria-sort", "ascending");
-  await expect(firstCell).toHaveText("alpha");
+  await expect(keys).toHaveText(["alpha", "beta", "gamma"]);
   expect(await columnWidths()).toEqual(widthsBeforeSort);
 
   await page.setViewportSize({ width: 390, height: 844 });

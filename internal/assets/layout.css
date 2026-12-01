@@ -333,6 +333,12 @@ html.m2h-mode-dark {
   opacity: 0.65;
 }
 
+@media (hover: hover) {
+  .markdown-body thead :is(th, td):not(:hover) > .m2h-sort-button:not(:focus-visible) {
+    opacity: 0;
+  }
+}
+
 @media (pointer: coarse) {
   .markdown-body table:not([class]) thead :is(th, td) {
     height: 2rem;

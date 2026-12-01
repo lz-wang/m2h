@@ -41,6 +41,10 @@ export function enhanceSortableTables(root, Tablesort) {
     }
     table.dataset.m2hSortable = "true";
 
+    const originalRows = Array.from(table.tBodies, (body) => ({
+      body,
+      rows: Array.from(body.rows),
+    }));
     let current;
     let defaultHeader;
     const controls = headers.map((cell) => {
@@ -63,7 +67,7 @@ export function enhanceSortableTables(root, Tablesort) {
           order === "ascending"
             ? "当前升序，切换为降序"
             : order === "descending"
-              ? "当前降序，切换为升序"
+              ? "当前降序，恢复原始顺序"
               : "升序排序";
         button.title = title;
         button.setAttribute("aria-label", label ? `${label}：${title}` : title);
@@ -71,10 +75,22 @@ export function enhanceSortableTables(root, Tablesort) {
     }
 
     function sortBy(cell) {
-      if (current && current !== cell)
-        current.setAttribute("aria-sort", "none");
-      current = cell;
-      sorter.sortTable(cell);
+      if (current === cell && cell.getAttribute("aria-sort") === "descending") {
+        // Notify the annotation layer when restoring rows, just as Tablesort does.
+        table.dispatchEvent(new CustomEvent("beforeSort"));
+        cell.setAttribute("aria-sort", "none");
+        current = undefined;
+        for (const { body, rows } of originalRows) {
+          for (const row of rows) body.appendChild(row);
+        }
+        table.dispatchEvent(new CustomEvent("afterSort"));
+      } else {
+        if (current && current !== cell) {
+          current.setAttribute("aria-sort", "none");
+        }
+        current = cell;
+        sorter.sortTable(cell);
+      }
       syncButtons();
     }
 
