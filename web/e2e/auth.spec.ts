@@ -1544,7 +1544,7 @@ test.describe("authenticated mode", () => {
     const red = ["m2h-annotations-red", "m2h-annotations-red-active"];
     const purple = ["m2h-annotations-purple", "m2h-annotations-purple-active"];
 
-    await expect(keys).toHaveText(["beta", "alpha"]);
+    await expect(keys).toHaveText(["beta", "gamma", "alpha"]);
     await beginAnnotation("beta", "红色", "beta 的必填标注");
     await save();
     await expect
@@ -1552,7 +1552,7 @@ test.describe("authenticated mode", () => {
       .toEqual([{ row: "beta", text: "是" }]);
 
     await sort.click();
-    await expect(keys).toHaveText(["alpha", "beta"]);
+    await expect(keys).toHaveText(["alpha", "beta", "gamma"]);
     await expect
       .poll(() => highlighted(red))
       .toEqual([{ row: "beta", text: "是" }]);
@@ -1579,7 +1579,7 @@ test.describe("authenticated mode", () => {
     await beginAnnotation("alpha", "紫色", "alpha 的必填标注");
     await sort.focus();
     await page.keyboard.press("Enter");
-    await expect(keys).toHaveText(["beta", "alpha"]);
+    await expect(keys).toHaveText(["gamma", "beta", "alpha"]);
     await expect
       .poll(() => highlighted(["m2h-annotation-draft-purple"]))
       .toEqual([{ row: "alpha", text: "是" }]);
@@ -1588,9 +1588,15 @@ test.describe("authenticated mode", () => {
       .poll(() => highlighted(purple))
       .toEqual([{ row: "alpha", text: "是" }]);
     await sort.click();
-    await expect(keys).toHaveText(["alpha", "beta"]);
+    await expect(keys).toHaveText(["beta", "gamma", "alpha"]);
+    await expect
+      .poll(() => highlighted(red))
+      .toEqual([{ row: "beta", text: "是" }]);
+    await expect
+      .poll(() => highlighted(purple))
+      .toEqual([{ row: "alpha", text: "是" }]);
     await page.reload();
-    await expect(keys).toHaveText(["beta", "alpha"]);
+    await expect(keys).toHaveText(["beta", "gamma", "alpha"]);
     await expect
       .poll(() => highlighted(red))
       .toEqual([{ row: "beta", text: "是" }]);

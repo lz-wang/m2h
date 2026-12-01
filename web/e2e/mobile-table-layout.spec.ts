@@ -9,6 +9,7 @@ test("keeps sortable table headers readable and tappable on touch screens", asyn
   const button = headers.first().getByRole("button");
   const keys = table.locator("tbody td:first-child");
   await expect(button).toBeVisible();
+  await expect(button).toHaveCSS("opacity", "1");
   await expect(button).toHaveAttribute("data-m2h-decor", "table-sort");
   expect(
     await page.evaluate(() => matchMedia("(pointer: coarse)").matches),
@@ -48,17 +49,21 @@ test("keeps sortable table headers readable and tappable on touch screens", asyn
   const unsorted = await mask();
   await expect(headers.first()).toHaveAttribute("aria-sort", "none");
   await button.tap();
-  await expect(keys).toHaveText(["alpha", "beta"]);
+  await expect(keys).toHaveText(["alpha", "beta", "gamma"]);
   await expect(headers.first()).toHaveAttribute("aria-sort", "ascending");
   const ascending = await mask();
   await button.tap();
-  await expect(keys).toHaveText(["beta", "alpha"]);
+  await expect(keys).toHaveText(["gamma", "beta", "alpha"]);
   await expect(headers.first()).toHaveAttribute("aria-sort", "descending");
   const descending = await mask();
   expect(
     [unsorted, ascending, descending].every((icon) => icon.startsWith("url(")),
   ).toBe(true);
   expect(new Set([unsorted, ascending, descending]).size).toBe(3);
+  await button.tap();
+  await expect(keys).toHaveText(["beta", "gamma", "alpha"]);
+  await expect(headers.first()).toHaveAttribute("aria-sort", "none");
+  expect(await mask()).toBe(unsorted);
   expect(await widths()).toEqual(before);
 
   expect(
