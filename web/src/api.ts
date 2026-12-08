@@ -177,7 +177,10 @@ async function requestJSON(
 
 // /raw/ answers errors as plain text (http.Error), so unlike requestJSON there
 // is no JSON error body to mine — the status alone decides.
-async function requestText(url: string, signal?: AbortSignal): Promise<string> {
+async function requestMarkdown(
+  url: string,
+  signal?: AbortSignal,
+): Promise<Response> {
   const response = await fetch(url, {
     headers: { Accept: "text/markdown" },
     signal,
@@ -189,7 +192,14 @@ async function requestText(url: string, signal?: AbortSignal): Promise<string> {
       response.statusText || `HTTP ${response.status}`,
     );
   }
-  return response.text();
+  return response;
+}
+
+export async function getMarkdownFile(
+  path: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  return (await requestMarkdown(markdownURL(path), signal)).blob();
 }
 
 // unauthorizedEventName announces that a protected request came back 401 —
@@ -1018,7 +1028,7 @@ export const browserAPI: PreviewAPI = {
     );
   },
   async getMarkdown(path, signal) {
-    return requestText(markdownURL(path), signal);
+    return (await requestMarkdown(markdownURL(path), signal)).text();
   },
   async search(query, signal) {
     const params = new URLSearchParams({ q: query });

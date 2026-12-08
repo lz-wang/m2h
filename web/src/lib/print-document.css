@@ -1,0 +1,111 @@
+/* A4 portrait, with 15 mm on each side and 18 mm below for the footer. */
+@page {
+  size: A4 portrait;
+  margin: 15mm 15mm 18mm;
+}
+
+html {
+  color-scheme: light;
+  background: white;
+}
+
+html .markdown-body {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 180mm;
+  margin: 0 auto;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.markdown-body .m2h-print-frontmatter caption {
+  padding-bottom: 0.4em;
+  text-align: start;
+  font-weight: 600;
+}
+
+.markdown-body .m2h-print-frontmatter td {
+  white-space: pre-wrap;
+}
+
+.markdown-body .m2h-tabbed-labels,
+.markdown-body .m2h-tabbed-radio {
+  display: none;
+}
+
+.markdown-body .m2h-tabbed-content > .m2h-tabbed-panel,
+.markdown-body .m2h-tabbed-panel-title {
+  display: block;
+}
+
+.markdown-body figure {
+  margin-inline: 0;
+}
+
+.markdown-body .m2h-print-visual {
+  display: block;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* Bound each visual to the same content box used for pagination. Leave room
+ * for the visual's surrounding line, spacing and any normal-length caption. */
+.markdown-body :is(img, svg).m2h-print-visual,
+.markdown-body .m2h-print-visual :is(img, svg:not(svg svg)) {
+  display: block;
+  max-width: 100%;
+  max-height: var(--m2h-print-visual-height, 245mm);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.markdown-body svg.m2h-print-visual,
+.markdown-body .m2h-print-visual svg:not(svg svg) {
+  width: min(
+    100%,
+    var(--m2h-print-svg-width, 100%),
+    calc(var(--m2h-print-visual-height, 245mm) * var(--m2h-print-svg-ratio, 1))
+  );
+}
+
+.markdown-body figure.m2h-print-visual {
+  --m2h-print-visual-height: 225mm;
+}
+
+@media print {
+  html,
+  body {
+    min-height: 0;
+  }
+
+  .markdown-body h1,
+  .markdown-body h2,
+  .markdown-body h3,
+  .markdown-body h4,
+  .markdown-body h5,
+  .markdown-body h6 {
+    break-after: avoid;
+  }
+
+  .markdown-body pre,
+  .markdown-body pre code {
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .markdown-body table {
+    display: table;
+    width: 100%;
+    overflow: visible;
+  }
+
+  .markdown-body thead {
+    display: table-header-group;
+  }
+
+  .markdown-body th {
+    white-space: normal;
+  }
+}

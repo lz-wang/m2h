@@ -835,6 +835,60 @@ describe("App directory preview", () => {
     ).toBe(Node.DOCUMENT_POSITION_PRECEDING);
   });
 
+  it("keeps Markdown and print actions available when public sharing is disabled", async () => {
+    const user = userEvent.setup();
+    const getMarkdown = vi.fn(async () => "# Original Markdown");
+    render(
+      <App
+        api={createAPI({ getMarkdown })}
+        authIdentity={{
+          username: "alice",
+          displayName: "Alice",
+          provider: "local",
+        }}
+        sharesAvailable={false}
+      />,
+    );
+    await screen.findByText("Body for README.md");
+
+    const share = screen.getByRole("button", { name: "分享文档" });
+    await user.click(share);
+    expect(
+      screen.queryByRole("menuitem", { name: "公开分享链接…" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("menuitem", { name: "下载 Markdown 文件" }),
+    ).toBeTruthy();
+    await user.click(
+      screen.getByRole("menuitem", { name: "复制 Markdown 原文" }),
+    );
+    await waitFor(() =>
+      expect(getMarkdown).toHaveBeenCalledWith(
+        "README.md",
+        expect.any(AbortSignal),
+      ),
+    );
+
+    await user.click(share);
+    await user.click(
+      screen.getByRole("menuitem", { name: "打印 / 另存为 PDF…" }),
+    );
+    const printDialog = screen.getByRole("dialog", {
+      name: "打印 / 另存为 PDF",
+    });
+    expect(
+      within(printDialog).queryByRole("checkbox", { name: "隐藏 Frontmatter" }),
+    ).toBeNull();
+    expect(
+      within(printDialog).getByRole("checkbox", { name: "显示页码" }),
+    ).toBeTruthy();
+
+    await user.click(within(printDialog).getByRole("button", { name: "取消" }));
+    expect(
+      screen.queryByRole("dialog", { name: "打印 / 另存为 PDF" }),
+    ).toBeNull();
+  });
+
   it("filters documents locally by file name and path", async () => {
     const user = userEvent.setup();
     const api = createAPI();
