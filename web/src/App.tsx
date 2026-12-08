@@ -8,7 +8,6 @@ import {
   MessageSquare,
   RefreshCw,
   Settings2,
-  Share2,
   SunMoon,
   UserRoundCog,
 } from "lucide-react";
@@ -67,10 +66,7 @@ import {
 } from "./components/reader-preferences";
 import { SearchDialog } from "./components/search-dialog";
 import { ManagementDialog } from "./components/settings/management-dialog";
-import {
-  ShareDialog,
-  type ShareTarget,
-} from "./components/share/share-dialogs";
+import { DocumentShareMenu } from "./components/share/document-share-menu";
 import {
   TableOfContentsPanel,
   TableOfContentsSheet,
@@ -400,10 +396,9 @@ export function App({
   const [managementOpen, setManagementOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const accountName = authIdentity?.displayName.trim();
-  const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
   const sharesEnabled = sharesAvailable === true && authIdentity != null;
   const shareDocument =
-    sharesEnabled && preview.phase === "ready" ? preview.document : null;
+    authIdentity != null && preview.phase === "ready" ? preview.document : null;
 
   const [tocShare, setTocShare] = useState(50);
   const [annotationPopups, setAnnotationPopups] = useState<AnnotationPopup[]>(
@@ -1300,30 +1295,14 @@ export function App({
                   <TooltipContent side="bottom">刷新文档首页</TooltipContent>
                 </Tooltip>
               ) : null}
-              {shareDocument?.documentRef !== undefined ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="toolbar-control"
-                        aria-label="分享文档"
-                        onClick={() => {
-                          if (shareDocument.documentRef !== undefined) {
-                            setShareTarget({
-                              title: shareDocument.title,
-                              documentRef: shareDocument.documentRef,
-                            });
-                          }
-                        }}
-                      />
-                    }
-                  >
-                    <Share2 aria-hidden="true" />
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">分享文档</TooltipContent>
-                </Tooltip>
+              {shareDocument !== null ? (
+                <DocumentShareMenu
+                  key={shareDocument.path}
+                  document={shareDocument}
+                  sharesEnabled={sharesEnabled}
+                  getMarkdown={(api ?? browserAPI).getMarkdown}
+                  onStatus={announceCopyStatus}
+                />
               ) : null}
               {authIdentity !== null &&
               authIdentity !== undefined &&
@@ -1398,12 +1377,6 @@ export function App({
                   <ThemeMenu mode={preview.mode} onChange={preview.setMode} />
                 </>
               )}
-              {sharesEnabled && shareTarget !== null ? (
-                <ShareDialog
-                  target={shareTarget}
-                  onClose={() => setShareTarget(null)}
-                />
-              ) : null}
               {tokensEnabled || sharesEnabled ? (
                 <ManagementDialog
                   open={managementOpen}

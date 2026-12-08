@@ -105,6 +105,7 @@ let codeBlockSequence = 0;
 // shows the stable placeholder plus this message in the top warning.
 export interface RichContentOptions {
   mode: ResolvedMode;
+  printing?: boolean;
   isCurrent?: () => boolean;
   onVisualError?: (message: string) => void;
 }
@@ -113,18 +114,21 @@ export async function renderRichContent(
   root: HTMLElement,
   options: RichContentOptions,
 ): Promise<void> {
-  const { mode, isCurrent, onVisualError } = options;
-  addHeadingPermalinks(root);
-  addCodeCopyButtons(root);
-  addCodeLineNumbers(root);
-  addCollapsibleCodeBlocks(root);
-  addImageEnhancements(root);
-  markStandaloneImageBlocks(root);
+  const { mode, printing, isCurrent, onVisualError } = options;
+  if (!printing) {
+    addHeadingPermalinks(root);
+    addCodeCopyButtons(root);
+    addCodeLineNumbers(root);
+    addCollapsibleCodeBlocks(root);
+    addImageEnhancements(root);
+    markStandaloneImageBlocks(root);
+  }
   // Kick the Tablesort download off before awaiting Mermaid/KaTeX so all
   // needed runtimes load in parallel; the tables themselves are enhanced only
   // after those settle. The reserved indicator space is static CSS, so the
   // enhancement itself never changes table geometry.
-  const tablesortLoad = hasSortableTables(root) ? loadTablesort() : null;
+  const tablesortLoad =
+    !printing && hasSortableTables(root) ? loadTablesort() : null;
   if (hasMermaidBlocks(root)) {
     const mermaid = await prepareMermaid(mode);
     await renderMermaid(mermaid, root, isCurrent, onVisualError);

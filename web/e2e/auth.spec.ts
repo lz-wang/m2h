@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -1867,6 +1867,7 @@ test("public document sharing opens in an anonymous browser and revokes the link
   await login(page, "alice", "password-1");
   await page.goto(`${baseURL}/doc/image-lightbox.md`);
   await page.getByRole("button", { name: "分享文档", exact: true }).click();
+  await page.getByRole("menuitem", { name: "公开分享链接…" }).click();
   const create = page.getByRole("dialog", { name: "确认分享文档？" });
   await expect(create).toHaveCSS("width", "576px");
   const duration = create.getByLabel("分享有效期", { exact: true });
@@ -2020,4 +2021,125 @@ test("public document sharing opens in an anonymous browser and revokes the link
   } finally {
     await anonymous.close();
   }
+});
+
+test("share menu copies and downloads the original Markdown", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: baseURL,
+  });
+  await login(page, "alice", "password-1");
+  await page.goto(`${baseURL}/doc/README.md`);
+  const raw = await (await page.request.get(`${baseURL}/raw/README.md`)).body();
+  const share = page.getByRole("button", { name: "分享文档" });
+
+  await share.click();
+  await page.getByRole("menuitem", { name: "复制 Markdown 原文" }).click();
+  await expect(page.getByText("已复制 Markdown 原文")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    raw.toString("utf8"),
+  );
+
+  await share.click();
+  const pending = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "下载 Markdown 文件" }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("README.md");
+  expect(readFileSync(await download.path())).toEqual(raw);
+});
+
+test("client printing uses a light document without reader controls", async ({
+  browserName,
+  page,
+}, testInfo) => {
+  await login(page, "alice", "password-1");
+  await page.goto(`${baseURL}/doc/README.md`);
+  await page.route("**/api/document?path=README.md", async (route) => {
+    const response = await route.fetch();
+    const steps = Array.from(
+      { length: 16 },
+      (_, index) => `N${index}[Step ${index + 1}]`,
+    );
+    const diagram = [
+      "flowchart TD",
+      ["A[Print diagram start]", ...steps, "Z[Print diagram end]"].join(
+        " --> ",
+      ),
+    ].join("\n");
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        html: `<h1>Print verification</h1>
+          <p>${"First page content. ".repeat(270)}</p>
+          <figure><img loading="lazy" src="/assets/images/portrait.png" alt="Tall visual"><figcaption>Tall visual caption</figcaption></figure>
+          <div class="m2h-tabbed-set"><div class="m2h-tabbed-content"><section class="m2h-tabbed-panel"><p>Print every tab</p></section></div></div>
+          <p>Rendered formula $x^2$</p>
+          <pre><code class="language-mermaid">${diagram}</code></pre>
+          <pre><code>${"Code block line\n".repeat(42)}Complete code block</code></pre>
+          <p>Last page content.</p>`,
+        title: "Print verification",
+        frontmatter: { entries: [{ key: "author", value: "PDF metadata" }] },
+      },
+    });
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "分享文档" }).click();
+  await page.getByRole("menuitem", { name: "打印 / 另存为 PDF…" }).click();
+  const dialog = page.getByRole("dialog", { name: "打印 / 另存为 PDF" });
+  await expect(
+    dialog.getByRole("checkbox", { name: "隐藏 Frontmatter" }),
+  ).toBeChecked();
+  await expect(
+    dialog.getByRole("checkbox", { name: "显示页码" }),
+  ).toBeChecked();
+  await dialog.getByRole("checkbox", { name: "隐藏 Frontmatter" }).uncheck();
+  const pending = page.waitForEvent("popup");
+  await dialog.getByRole("button", { name: "打开打印预览" }).click();
+  const printable = await pending;
+
+  await expect(
+    printable.getByRole("heading", { name: "Print verification" }),
+  ).toHaveCount(1);
+  await expect(printable.getByText("PDF metadata")).toBeVisible();
+  await expect(printable.getByText("Print every tab")).toBeVisible();
+  await expect(printable.locator(".katex")).toHaveCount(1);
+  const diagram = printable.locator(".mermaid > svg");
+  await expect(diagram).toBeVisible();
+  await expect
+    .poll(() =>
+      diagram.evaluate((svg: SVGSVGElement) => ({
+        tallerThanPage: svg.viewBox.baseVal.height > 1000,
+        fitsPage: svg.getBoundingClientRect().height < 950,
+      })),
+    )
+    .toEqual({ tallerThanPage: true, fitsPage: true });
+  await expect(
+    printable.getByText("Complete code block", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    printable.locator(
+      ".reader-toolbar, .reader-navigation, .m2h-lightbox-trigger, aside",
+    ),
+  ).toHaveCount(0);
+  await expect(printable.locator("html")).toHaveClass("m2h-mode-light");
+  const imageHeight = await printable
+    .getByAltText("Tall visual")
+    .evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      await document.fonts.ready;
+      return image.getBoundingClientRect().height;
+    });
+  expect(imageHeight).toBeGreaterThan(0);
+  expect(imageHeight).toBeLessThan(900);
+  await expect(dialog).not.toBeVisible();
+  if (browserName === "chromium") {
+    await printable.pdf({
+      path: testInfo.outputPath("printed.pdf"),
+      preferCSSPageSize: true,
+    });
+  }
+  await printable.close();
 });
