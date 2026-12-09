@@ -2204,7 +2204,9 @@ test("printed PDF preserves long code lines and wide table columns", async ({
             <thead><tr>${columns.map((index) => `<th>Head ${index}</th>`).join("")}</tr></thead>
             <tbody><tr>${columns
               .map((index) =>
-                index === 11 ? "<td>TABLE_LAST_COLUMN_MARKER</td>" : `<td>value ${index}</td>`,
+                index === 11
+                  ? "<td>TABLE_LAST_COLUMN_MARKER</td>"
+                  : `<td>value ${index}</td>`,
               )
               .join("")}</tr></tbody>
           </table>

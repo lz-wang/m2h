@@ -124,7 +124,10 @@ html .markdown-body {
     display: table-header-group;
   }
 
-  html.m2h-print.m2h-print .markdown-body table:not(.m2h-print-frontmatter) :is(th, td) {
+  html.m2h-print.m2h-print
+    .markdown-body
+    table:not(.m2h-print-frontmatter)
+    :is(th, td) {
     white-space: normal;
   }
 
@@ -132,7 +135,11 @@ html .markdown-body {
     padding-right: 0;
   }
 
-  html.m2h-print.m2h-print .markdown-body table:not(.m2h-print-frontmatter) :is(th, td) code {
+  html.m2h-print.m2h-print
+    .markdown-body
+    table:not(.m2h-print-frontmatter)
+    :is(th, td)
+    code {
     white-space: normal;
   }
 
