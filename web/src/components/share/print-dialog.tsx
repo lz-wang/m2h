@@ -26,6 +26,7 @@ export function PrintDialog({
 }) {
   const [hideFrontmatter, setHideFrontmatter] = useState(true);
   const [showPageNumbers, setShowPageNumbers] = useState(true);
+  const [landscape, setLandscape] = useState(false);
   const [pageNumbersSupported] = useState(supportsPrintPageNumbers);
   const [prepared, setPrepared] = useState<PreparedPrint | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -68,6 +69,7 @@ export function PrintDialog({
       await openPrintPreview(popup, document, prepared, {
         hideFrontmatter,
         showPageNumbers: showPageNumbers && pageNumbersSupported,
+        landscape: landscape && prepared.wideTable,
       });
       onClose();
     } catch {
@@ -113,6 +115,16 @@ export function PrintDialog({
             />
             显示页码
           </label>
+          {prepared?.wideTable ? (
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={landscape}
+                onChange={(event) => setLandscape(event.target.checked)}
+              />
+              宽表格横向打印
+            </label>
+          ) : null}
           <p className="text-muted-foreground">
             {pageNumbersSupported
               ? "页码显示在每页底部中央。若预览同时显示浏览器的页眉页脚，可在预览中关闭。"

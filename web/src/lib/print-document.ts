@@ -8,6 +8,13 @@ import { renderRichContent } from "./render-rich-content";
 const pageNumbers =
   '@page { @bottom-center { content: counter(page) "/" counter(pages); font: 10pt sans-serif; } }';
 
+// Landscape paper for wide tables. @page rules cannot be scoped by a
+// selector, so the sheet orientation — and the tighter visual-height budget
+// that goes with the shorter page — is injected as extra CSS instead.
+const landscapePage = `@page { size: A4 landscape; }
+html { --m2h-print-visual-height: 165mm; }
+html .markdown-body figure.m2h-print-visual { --m2h-print-visual-height: 150mm; }`;
+
 export function supportsPrintPageNumbers(): boolean {
   try {
     const sheet = new CSSStyleSheet();
@@ -22,6 +29,9 @@ export function supportsPrintPageNumbers(): boolean {
 export interface PreparedPrint {
   article: HTMLElement;
   warnings: string[];
+  // A table this wide cannot stay readable on A4 portrait even with every
+  // cell wrapped; the dialog offers landscape paper when it is present.
+  wideTable: boolean;
 }
 
 // Decode eager images in the isolated article, including offscreen tab
@@ -106,7 +116,10 @@ export async function preparePrintDocument(
       }
     }
   }
-  return { article, warnings: [...warnings] };
+  const wideTable = [...article.querySelectorAll("table")].some((table) =>
+    [...table.rows].some((row) => row.cells.length >= 8),
+  );
+  return { article, warnings: [...warnings], wideTable };
 }
 
 // Abort waiting promptly even when a browser resource has not settled yet.
@@ -150,7 +163,11 @@ export async function openPrintPreview(
   popup: Window,
   source: DocumentResponse,
   prepared: PreparedPrint,
-  options: { hideFrontmatter: boolean; showPageNumbers: boolean },
+  options: {
+    hideFrontmatter: boolean;
+    showPageNumbers: boolean;
+    landscape: boolean;
+  },
 ): Promise<void> {
   const target = await waitForPrintPage(popup);
   popup.opener = null;
@@ -182,7 +199,9 @@ export async function openPrintPreview(
   );
   const style = target.createElement("style");
   style.textContent =
-    printStyles + (options.showPageNumbers ? pageNumbers : "");
+    printStyles +
+    (options.landscape ? landscapePage : "") +
+    (options.showPageNumbers ? pageNumbers : "");
   target.head.append(style);
 
   const article = target.importNode(prepared.article, true);
