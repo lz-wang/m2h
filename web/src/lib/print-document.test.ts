@@ -279,7 +279,7 @@ it("injects landscape paper and the frontmatter table on request", async () => {
     const style = dom.window.document.querySelector("style");
     expect(style?.textContent).toContain("A4 landscape");
     expect(style?.textContent).not.toContain("@bottom-center");
-    const table = dom.window.document.body.querySelector(
+    const table = dom.window.document.body.querySelector<HTMLTableElement>(
       "table.m2h-print-frontmatter",
     );
     expect(table?.querySelector("caption")?.textContent).toBe("Frontmatter");
