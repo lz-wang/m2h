@@ -131,11 +131,6 @@ export function PrintDialog({
               : "当前浏览器不支持底部居中的自定义页码。仍可打印，也可使用浏览器的页眉页脚。"}
           </p>
         </fieldset>
-        {prepared === null && !preparationFailed ? (
-          <p role="status" className="text-muted-foreground text-sm">
-            正在准备打印内容…
-          </p>
-        ) : null}
         {preparationFailed || prepared?.warnings.length ? (
           <div role="alert" className="text-destructive text-sm">
             {preparationFailed
@@ -148,22 +143,37 @@ export function PrintDialog({
             {openError}
           </p>
         ) : null}
-        <div className="flex flex-wrap justify-end gap-2">
-          <DialogClose render={<Button variant="outline" disabled={opening} />}>
-            取消
-          </DialogClose>
-          {preparationFailed || prepared?.warnings.length ? (
-            <Button variant="outline" onClick={retry} disabled={opening}>
-              重试
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {/* The status slot always renders so its disappearance cannot
+              resize the dialog; it sits at the bottom-left of the row. */}
+          <p
+            role="status"
+            className="text-muted-foreground min-w-0 flex-1 text-sm"
+          >
+            {prepared === null && !preparationFailed ? "正在准备打印内容…" : ""}
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <DialogClose
+              render={<Button variant="outline" disabled={opening} />}
+            >
+              取消
+            </DialogClose>
+            {preparationFailed || prepared?.warnings.length ? (
+              <Button variant="outline" onClick={retry} disabled={opening}>
+                重试
+              </Button>
+            ) : null}
+            <Button
+              onClick={() => void print()}
+              disabled={!prepared || opening}
+            >
+              {opening
+                ? "正在打开预览…"
+                : prepared?.warnings.length
+                  ? "继续打印"
+                  : "打开打印预览"}
             </Button>
-          ) : null}
-          <Button onClick={() => void print()} disabled={!prepared || opening}>
-            {opening
-              ? "正在打开预览…"
-              : prepared?.warnings.length
-                ? "继续打印"
-                : "打开打印预览"}
-          </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
