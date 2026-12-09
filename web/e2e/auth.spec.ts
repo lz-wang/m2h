@@ -2135,16 +2135,30 @@ test("client printing uses a light document without reader controls", async ({
     await printable.evaluate(() => {
       const pre = document.querySelector(".markdown-body pre");
       const code = pre?.querySelector("code");
+      const table = document.querySelector<HTMLTableElement>(
+        ".markdown-body table",
+      );
+      const cell = table?.querySelector("td");
       return {
         preOverflow: pre ? getComputedStyle(pre).overflow : "",
         codeWhitespace: code ? getComputedStyle(code).whiteSpace : "",
         codeOverflowWrap: code ? getComputedStyle(code).overflowWrap : "",
+        tableDisplay: table ? getComputedStyle(table).display : "",
+        tableOverflow: table ? getComputedStyle(table).overflow : "",
+        // The frontmatter table keeps its own pre-wrap cells: the wrap rules
+        // target content tables only.
+        frontmatterCell: table?.classList.contains("m2h-print-frontmatter")
+          ? getComputedStyle(cell ?? table).whiteSpace
+          : "",
       };
     }),
   ).toEqual({
     preOverflow: "visible",
     codeWhitespace: "pre-wrap",
     codeOverflowWrap: "anywhere",
+    tableDisplay: "table",
+    tableOverflow: "visible",
+    frontmatterCell: "pre-wrap",
   });
   await printable.emulateMedia({ media: null });
   const imageHeight = await printable
