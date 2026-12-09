@@ -113,9 +113,16 @@ export function DocumentShareMenu({
                   onClick={() => setDialog("share")}
                 >
                   <Link2 aria-hidden="true" />
-                  公开分享链接…
+                  公开分享文档
                 </Menu.Item>
               ) : null}
+              <Menu.Item
+                className="theme-menu-item"
+                onClick={() => setDialog("print")}
+              >
+                <Printer aria-hidden="true" />
+                打印 / 另存为 PDF
+              </Menu.Item>
               <Menu.Item
                 className="theme-menu-item"
                 disabled={busy}
@@ -131,13 +138,6 @@ export function DocumentShareMenu({
               >
                 <Download aria-hidden="true" />
                 下载 Markdown 文件
-              </Menu.Item>
-              <Menu.Item
-                className="theme-menu-item"
-                onClick={() => setDialog("print")}
-              >
-                <Printer aria-hidden="true" />
-                打印 / 另存为 PDF…
               </Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
