@@ -1868,7 +1868,7 @@ test("public document sharing opens in an anonymous browser and revokes the link
   await login(page, "alice", "password-1");
   await page.goto(`${baseURL}/doc/image-lightbox.md`);
   await page.getByRole("button", { name: "分享文档", exact: true }).click();
-  await page.getByRole("menuitem", { name: "公开分享链接…" }).click();
+  await page.getByRole("menuitem", { name: "公开分享文档" }).click();
   const create = page.getByRole("dialog", { name: "确认分享文档？" });
   await expect(create).toHaveCSS("width", "576px");
   const duration = create.getByLabel("分享有效期", { exact: true });
@@ -2051,6 +2051,44 @@ test("share menu copies and downloads the original Markdown", async ({
   expect(readFileSync(await download.path())).toEqual(raw);
 });
 
+test("print dialog keeps its size while the preparation status clears", async ({
+  page,
+}) => {
+  await login(page, "alice", "password-1");
+  await page.goto(`${baseURL}/doc/README.md`);
+  // Hold the article's only image back so the preparation status stays
+  // visible long enough to measure the dialog in both states.
+  let releaseImage!: () => void;
+  const held = new Promise<void>((resolve) => {
+    releaseImage = resolve;
+  });
+  await page.route("**/api/document?path=README.md", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        html: `<h1>Size check</h1><figure><img src="/assets/images/portrait.png" alt="Held image"><figcaption>Held image</figcaption></figure>`,
+      },
+    });
+  });
+  await page.route("**/assets/images/portrait.png", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "分享文档" }).click();
+  await page.getByRole("menuitem", { name: "打印 / 另存为 PDF" }).click();
+  const dialog = page.getByRole("dialog", { name: "打印 / 另存为 PDF" });
+  await expect(dialog.getByRole("status")).toHaveText("正在准备打印内容…");
+  const whilePreparing = await dialog.boundingBox();
+  releaseImage();
+  await expect(dialog.getByRole("status")).toHaveText("");
+  const ready = await dialog.boundingBox();
+  expect(ready?.height).toBe(whilePreparing?.height);
+  expect(ready?.width).toBe(whilePreparing?.width);
+});
+
 test("client printing uses a light document without reader controls", async ({
   browserName,
   page,
@@ -2088,7 +2126,7 @@ test("client printing uses a light document without reader controls", async ({
   });
   await page.reload();
   await page.getByRole("button", { name: "分享文档" }).click();
-  await page.getByRole("menuitem", { name: "打印 / 另存为 PDF…" }).click();
+  await page.getByRole("menuitem", { name: "打印 / 另存为 PDF" }).click();
   const dialog = page.getByRole("dialog", { name: "打印 / 另存为 PDF" });
   await expect(
     dialog.getByRole("checkbox", { name: "隐藏 Frontmatter" }),
@@ -2217,7 +2255,7 @@ test("printed PDF preserves long code lines and wide table columns", async ({
   });
   await page.reload();
   await page.getByRole("button", { name: "分享文档" }).click();
-  await page.getByRole("menuitem", { name: "打印 / 另存为 PDF…" }).click();
+  await page.getByRole("menuitem", { name: "打印 / 另存为 PDF" }).click();
   const dialog = page.getByRole("dialog", { name: "打印 / 另存为 PDF" });
   const landscape = dialog.getByRole("checkbox", { name: "宽表格横向打印" });
   // The 12-column table is detected as wide and offered landscape paper.

@@ -853,9 +853,7 @@ describe("App directory preview", () => {
 
     const share = screen.getByRole("button", { name: "分享文档" });
     await user.click(share);
-    expect(
-      screen.queryByRole("menuitem", { name: "公开分享链接…" }),
-    ).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "公开分享文档" })).toBeNull();
     expect(
       screen.getByRole("menuitem", { name: "下载 Markdown 文件" }),
     ).toBeTruthy();
@@ -871,7 +869,7 @@ describe("App directory preview", () => {
 
     await user.click(share);
     await user.click(
-      screen.getByRole("menuitem", { name: "打印 / 另存为 PDF…" }),
+      screen.getByRole("menuitem", { name: "打印 / 另存为 PDF" }),
     );
     const printDialog = screen.getByRole("dialog", {
       name: "打印 / 另存为 PDF",

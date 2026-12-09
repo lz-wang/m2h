@@ -146,6 +146,22 @@ it("offers landscape paper only for wide tables and forwards the choice", async 
   expect(printModule.openPreview.mock.calls[0][3].landscape).toBe(true);
 });
 
+it("keeps the preparation status bottom-left without resizing the dialog", async () => {
+  render(<PrintDialog document={doc} onClose={vi.fn()} />);
+  const status = screen.getByRole("status");
+  expect(status.textContent).toBe("正在准备打印内容…");
+  // The status shares the footer row with the action buttons and sits to
+  // their left, instead of occupying its own line above them.
+  const footer = status.parentElement;
+  expect(footer?.firstElementChild).toBe(status);
+  expect(footer?.className).toContain("justify-between");
+  expect(footer?.lastElementChild?.textContent).toContain("取消");
+  // Once preparation finishes the text goes away but the slot stays in the
+  // DOM, so the footer keeps its height and the dialog does not resize.
+  await waitFor(() => expect(status.textContent).toBe(""));
+  expect(screen.getByRole("status")).toBe(status);
+});
+
 it("omits the frontmatter toggle when the document has none", async () => {
   printModule.prepare.mockResolvedValue(prepared());
   render(
