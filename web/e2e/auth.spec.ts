@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { extractText } from "unpdf";
 
 import { stopServerProcess } from "./server-process";
 
@@ -2179,3 +2180,82 @@ test("client printing uses a light document without reader controls", async ({
   }
   await printable.close();
 });
+
+// The computed-style guards above prove the print cascade wins; this test
+// goes one step further and asserts the rendered PDF itself: the sheet
+// actually carries the tail of a wrapped code line and every column of a
+// wide table, which is the content the reading layout used to truncate.
+test("printed PDF preserves long code lines and wide table columns", async ({
+  page,
+}, testInfo) => {
+  await login(page, "alice", "password-1");
+  await page.goto(`${baseURL}/doc/README.md`);
+  const columns = Array.from({ length: 12 }, (_, index) => index);
+  const longLine = `${"m2h".repeat(80)}CODE_LINE_END_MARKER`;
+  await page.route("**/api/document?path=README.md", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        html: `<h1>PDF integrity</h1>
+          <pre><code>${longLine}</code></pre>
+          <table>
+            <thead><tr>${columns.map((index) => `<th>Head ${index}</th>`).join("")}</tr></thead>
+            <tbody><tr>${columns
+              .map((index) =>
+                index === 11 ? "<td>TABLE_LAST_COLUMN_MARKER</td>" : `<td>value ${index}</td>`,
+              )
+              .join("")}</tr></tbody>
+          </table>
+          <p>Body after table.</p>`,
+        title: "PDF integrity",
+      },
+    });
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "分享文档" }).click();
+  await page.getByRole("menuitem", { name: "打印 / 另存为 PDF…" }).click();
+  const dialog = page.getByRole("dialog", { name: "打印 / 另存为 PDF" });
+  const landscape = dialog.getByRole("checkbox", { name: "宽表格横向打印" });
+  // The 12-column table is detected as wide and offered landscape paper.
+  await expect(landscape).toBeVisible();
+  await landscape.check();
+  const pending = page.waitForEvent("popup");
+  await dialog.getByRole("button", { name: "打开打印预览" }).click();
+  const printable = await pending;
+  await expect(
+    printable.getByRole("heading", { name: "PDF integrity" }),
+  ).toHaveCount(1);
+
+  const pdf = await printable.pdf({
+    path: testInfo.outputPath("printed-wide.pdf"),
+    preferCSSPageSize: true,
+  });
+  // Wrapping breaks the markers at arbitrary points, so compare against the
+  // whitespace-stripped text; Chromium encodes the stream, but /MediaBox is
+  // plain text in the page tree dictionaries.
+  const { text } = await extractText(new Uint8Array(pdf), {
+    mergePages: true,
+  });
+  const squashed = text.replace(/\s+/g, "");
+  expect(squashed).toContain("CODE_LINE_END_MARKER");
+  expect(squashed).toContain("TABLE_LAST_COLUMN_MARKER");
+  expect(text).toContain("Body after table.");
+  const box = mediaBoxSize(pdf);
+  expect(box.width).toBeGreaterThan(800); // A4 landscape ≈ 841.89pt wide
+  expect(box.height).toBeLessThan(700); // ...and ≈ 595.28pt tall
+  await printable.close();
+});
+
+function mediaBoxSize(pdf: Buffer): { width: number; height: number } {
+  const match =
+    /\/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/.exec(
+      pdf.toString("latin1"),
+    );
+  if (!match) throw new Error("PDF MediaBox not found");
+  return {
+    width: Number(match[3]) - Number(match[1]),
+    height: Number(match[4]) - Number(match[2]),
+  };
+}
