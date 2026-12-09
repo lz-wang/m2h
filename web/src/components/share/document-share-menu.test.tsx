@@ -177,9 +177,7 @@ it("opens the print dialog from the menu", async () => {
     />,
   );
   await openMenu(user);
-  await user.click(
-    screen.getByRole("menuitem", { name: "打印 / 另存为 PDF…" }),
-  );
+  await user.click(screen.getByRole("menuitem", { name: "打印 / 另存为 PDF" }));
   expect(
     await screen.findByRole("dialog", { name: "打印 / 另存为 PDF" }),
   ).toBeDefined();
@@ -187,6 +185,26 @@ it("opens the print dialog from the menu", async () => {
     doc,
     expect.any(AbortSignal),
   );
+});
+
+it("orders public sharing and print above the markdown exports", async () => {
+  const user = userEvent.setup();
+  render(
+    <DocumentShareMenu
+      document={doc}
+      sharesEnabled
+      getMarkdown={getMarkdown}
+      onStatus={vi.fn()}
+    />,
+  );
+  await openMenu(user);
+  const items = screen.getAllByRole("menuitem");
+  expect(items.map((item) => item.textContent)).toEqual([
+    "公开分享文档",
+    "打印 / 另存为 PDF",
+    "复制 Markdown 原文",
+    "下载 Markdown 文件",
+  ]);
 });
 
 it("shows the share entry only when shares are enabled", async () => {
@@ -200,7 +218,7 @@ it("shows the share entry only when shares are enabled", async () => {
     />,
   );
   await openMenu(user);
-  expect(screen.getByRole("menuitem", { name: "公开分享链接…" })).toBeDefined();
+  expect(screen.getByRole("menuitem", { name: "公开分享文档" })).toBeDefined();
   await user.keyboard("{Escape}");
 
   rerender(
@@ -212,5 +230,5 @@ it("shows the share entry only when shares are enabled", async () => {
     />,
   );
   await openMenu(user);
-  expect(screen.queryByRole("menuitem", { name: "公开分享链接…" })).toBeNull();
+  expect(screen.queryByRole("menuitem", { name: "公开分享文档" })).toBeNull();
 });
