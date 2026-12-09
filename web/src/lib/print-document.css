@@ -88,9 +88,20 @@ html .markdown-body {
     break-after: avoid;
   }
 
-  .markdown-body pre,
-  .markdown-body pre code {
+  /* The web markdown stylesheet scopes the vendored theme under
+   * html:not(.dark)/html.dark .markdown-body, lifting its `pre { overflow:
+   * auto }` to (0,2,2) and `pre>code { white-space: pre }` to (0,2,3) — both
+   * above a plain .markdown-body rule, so the reading-mode scrollport and
+   * no-wrap survived into print and long lines were silently truncated. The
+   * doubled m2h-print class (set on the print page's <html> by
+   * openPrintPreview) lifts these overrides clear of either scope regardless
+   * of stylesheet order — the same deliberate trick as
+   * .m2h-code-frame.m2h-code-frame in layout.css. */
+  html.m2h-print.m2h-print .markdown-body pre {
     overflow: visible;
+  }
+
+  html.m2h-print.m2h-print .markdown-body pre code {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }

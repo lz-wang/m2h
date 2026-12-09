@@ -156,7 +156,7 @@ export async function openPrintPreview(
   popup.opener = null;
   target.title = source.title;
   target.documentElement.lang = document.documentElement.lang;
-  target.documentElement.className = "m2h-mode-light";
+  target.documentElement.className = "m2h-mode-light m2h-print";
 
   const markdownStyles =
     document.querySelector<HTMLLinkElement>("#m2h-markdown-styles")?.href ??
