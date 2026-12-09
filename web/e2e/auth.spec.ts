@@ -2124,7 +2124,29 @@ test("client printing uses a light document without reader controls", async ({
       ".reader-toolbar, .reader-navigation, .m2h-lightbox-trigger, aside",
     ),
   ).toHaveCount(0);
-  await expect(printable.locator("html")).toHaveClass("m2h-mode-light");
+  await expect(printable.locator("html")).toHaveClass(
+    "m2h-mode-light m2h-print",
+  );
+  // The reading stylesheet keeps code blocks as no-wrap scrollports; under
+  // print media the dedicated page must win that cascade so long lines wrap
+  // instead of being truncated at the sheet edge.
+  await printable.emulateMedia({ media: "print" });
+  expect(
+    await printable.evaluate(() => {
+      const pre = document.querySelector(".markdown-body pre");
+      const code = pre?.querySelector("code");
+      return {
+        preOverflow: pre ? getComputedStyle(pre).overflow : "",
+        codeWhitespace: code ? getComputedStyle(code).whiteSpace : "",
+        codeOverflowWrap: code ? getComputedStyle(code).overflowWrap : "",
+      };
+    }),
+  ).toEqual({
+    preOverflow: "visible",
+    codeWhitespace: "pre-wrap",
+    codeOverflowWrap: "anywhere",
+  });
+  await printable.emulateMedia({ media: null });
   const imageHeight = await printable
     .getByAltText("Tall visual")
     .evaluate(async (image: HTMLImageElement) => {
