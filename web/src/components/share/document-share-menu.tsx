@@ -1,5 +1,12 @@
 import { Menu } from "@base-ui/react/menu";
-import { Clipboard, Download, Link2, Printer, Share2 } from "lucide-react";
+import {
+  Clipboard,
+  Download,
+  FolderTree,
+  Link2,
+  Printer,
+  Share2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -130,6 +137,21 @@ export function DocumentShareMenu({
               >
                 <Clipboard aria-hidden="true" />
                 复制 Markdown 原文
+              </Menu.Item>
+              <Menu.Item
+                className="theme-menu-item"
+                onClick={() =>
+                  void copyText(document.path).then((copied) =>
+                    onStatus(
+                      copied
+                        ? "已复制 Markdown 路径"
+                        : "无法复制 Markdown 路径，请重试",
+                    ),
+                  )
+                }
+              >
+                <FolderTree aria-hidden="true" />
+                复制 Markdown 路径
               </Menu.Item>
               <Menu.Item
                 className="theme-menu-item"
