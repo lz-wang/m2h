@@ -118,6 +118,45 @@ it("reports a failed copy request", async () => {
   expect(onStatus).toHaveBeenCalledWith("无法复制 Markdown 原文，请重试");
 });
 
+it("copies the document's root-relative path", async () => {
+  vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
+  const onStatus = vi.fn();
+  const user = userEvent.setup();
+  render(
+    <DocumentShareMenu
+      document={doc}
+      sharesEnabled={false}
+      getMarkdown={getMarkdown}
+      onStatus={onStatus}
+    />,
+  );
+  await openMenu(user);
+  await user.click(
+    screen.getByRole("menuitem", { name: "复制 Markdown 路径" }),
+  );
+  expect(clipboard.copyText).toHaveBeenCalledWith("notes/guide.md");
+  expect(onStatus).toHaveBeenCalledWith("已复制 Markdown 路径");
+});
+
+it("reports a failed path copy", async () => {
+  vi.spyOn(clipboard, "copyText").mockResolvedValue(false);
+  const onStatus = vi.fn();
+  const user = userEvent.setup();
+  render(
+    <DocumentShareMenu
+      document={doc}
+      sharesEnabled={false}
+      getMarkdown={getMarkdown}
+      onStatus={onStatus}
+    />,
+  );
+  await openMenu(user);
+  await user.click(
+    screen.getByRole("menuitem", { name: "复制 Markdown 路径" }),
+  );
+  expect(onStatus).toHaveBeenCalledWith("无法复制 Markdown 路径，请重试");
+});
+
 it("downloads the original file via a blob link", async () => {
   const blob = new Blob(["# raw"], { type: "text/markdown" });
   getMarkdownFile.mockResolvedValue(blob);
@@ -203,6 +242,7 @@ it("orders public sharing and print above the markdown exports", async () => {
     "公开分享文档",
     "打印 / 另存为 PDF",
     "复制 Markdown 原文",
+    "复制 Markdown 路径",
     "下载 Markdown 文件",
   ]);
 });
