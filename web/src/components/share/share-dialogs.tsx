@@ -503,11 +503,6 @@ export function ShareDialog({
           </div>
         </ShareDocumentDetails>
         <div className="grid gap-3">
-          {shares === null && !error ? (
-            <p className="text-muted-foreground text-sm" role="status">
-              正在检查已有分享
-            </p>
-          ) : null}
           {error ? (
             <div
               className="flex items-center justify-between gap-2 text-sm"
@@ -524,16 +519,26 @@ export function ShareDialog({
               {createError}
             </p>
           ) : null}
-          <div className="flex justify-end gap-2">
-            <DialogClose render={<Button variant="outline" />}>
-              取消
-            </DialogClose>
-            <Button
-              disabled={creating || shares === null || error}
-              onClick={() => void create()}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            {/* The status slot always renders so its disappearance cannot
+              resize the dialog; it sits at the bottom-left of the row. */}
+            <p
+              role="status"
+              className="text-muted-foreground min-w-0 flex-1 text-sm"
             >
-              {creating ? "分享中" : "分享"}
-            </Button>
+              {shares === null && !error ? "正在检查已有分享" : ""}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <DialogClose render={<Button variant="outline" />}>
+                取消
+              </DialogClose>
+              <Button
+                disabled={creating || shares === null || error}
+                onClick={() => void create()}
+              >
+                {creating ? "分享中" : "分享"}
+              </Button>
+            </div>
           </div>
         </div>
       </DialogContent>
