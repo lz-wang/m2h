@@ -125,6 +125,23 @@ it("cancels the confirmation without creating a share", async () => {
   expect(request).toHaveBeenCalledTimes(1);
 });
 
+it("keeps the share-check status bottom-left without resizing the dialog", async () => {
+  request.mockResolvedValueOnce(json([]));
+  render(<ShareDialog target={target} onClose={vi.fn()} />);
+  const status = screen.getByRole("status");
+  expect(status.textContent).toBe("正在检查已有分享");
+  // The status shares the footer row with the action buttons and sits to
+  // their left, instead of occupying its own line above them.
+  const footer = status.parentElement;
+  expect(footer?.firstElementChild).toBe(status);
+  expect(footer?.className).toContain("justify-between");
+  expect(footer?.lastElementChild?.textContent).toContain("取消");
+  // Once the check finishes the text goes away but the slot stays in the
+  // DOM, so the footer keeps its height and the dialog does not resize.
+  await waitFor(() => expect(status.textContent).toBe(""));
+  expect(screen.getByRole("status")).toBe(status);
+});
+
 it("reuses the existing link and allows cancellation of revocation", async () => {
   request.mockResolvedValueOnce(json([shared]));
   const user = userEvent.setup();
