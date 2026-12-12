@@ -762,6 +762,26 @@ test.describe("authenticated mode", () => {
     ).toBeVisible();
   });
 
+  test("preferences sync reading controls and offer annotation visibility", async ({
+    page,
+  }) => {
+    await login(page, "alice", "password-1");
+    await page.goto(`${baseURL}/doc/README.md`);
+    const open = async () => {
+      await page.getByRole("button", { name: "设置" }).click();
+      await page.getByRole("menuitem", { name: "管理面板" }).click();
+    };
+    await open();
+    const dialog = page.getByRole("dialog", { name: "管理面板" });
+    await expect(dialog.getByRole("tab").first()).toHaveText("偏好设置");
+    await dialog.getByText("深色主题", { exact: true }).click();
+    await dialog.getByText("宽", { exact: true }).click();
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+    await expect(page.locator(".reader-canvas-wide")).toBeVisible();
+    await expect(dialog.getByLabel("默认隐藏已失效的标注")).toBeVisible();
+    await expect(dialog.getByText("标注颜色顺序")).toHaveCount(0);
+  });
+
   test("token settings offer finite and permanent lifetimes", async ({
     page,
   }) => {
@@ -770,8 +790,9 @@ test.describe("authenticated mode", () => {
     await page.getByRole("menuitem", { name: "管理面板" }).click();
     const dialog = page.getByRole("dialog", { name: "管理面板" });
     await expect(
-      dialog.getByRole("tab", { name: "凭据管理", selected: true }),
+      dialog.getByRole("tab", { name: "偏好设置", selected: true }),
     ).toBeVisible();
+    await dialog.getByRole("tab", { name: "凭据管理" }).click();
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "新建" }).click();
     const createDialog = page.getByRole("dialog", { name: "新建 API 令牌" });
@@ -1190,6 +1211,12 @@ test.describe("authenticated mode", () => {
       .getByRole("button", { name: "定位到正文" });
     await expect(locate).toBeDisabled({ timeout: 10_000 });
 
+    await expect(
+      page.getByRole("button", { name: "复制全部标注（Markdown）" }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: "复制此标注（JSON）" }),
+    ).toBeDisabled();
     await locate.hover();
     await expect(page.getByRole("tooltip")).toHaveText(
       "此标注无法定位，文档可能已经更新",
@@ -1239,6 +1266,83 @@ test.describe("authenticated mode", () => {
     expect((await createOrphan("确认前新增的失效标注")).status()).toBe(201);
     await page.reload();
     await expect(page.getByRole("button", { name: "重新关联" })).toBeVisible();
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"], {
+        origin: baseURL,
+      });
+    const panel = page.getByRole("complementary", { name: "标注面板" });
+    await panel
+      .getByRole("button", { name: "复制全部标注（Markdown）" })
+      .click();
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+    await expect.poll(clipboard).toContain("位置失效的评审意见");
+    expect(await clipboard()).not.toContain("确认前新增的失效标注");
+    await panel.getByRole("button", { name: "更多" }).click();
+    await page.getByRole("menuitem", { name: "复制全部标注（JSON）" }).click();
+    await expect.poll(clipboard).toMatch(/^\s*\{/);
+    expect(JSON.parse(await clipboard()).annotations).toEqual([
+      expect.objectContaining({ comment: "位置失效的评审意见" }),
+    ]);
+    await page.getByRole("button", { name: "设置" }).click();
+    await page.getByRole("menuitem", { name: "管理面板" }).click();
+    await page.getByLabel("默认隐藏已失效的标注").check();
+    await page.reload();
+    await expect(panel.getByText("位置失效的评审意见")).toBeVisible();
+    await expect(panel.getByText("确认前新增的失效标注")).toBeHidden();
+    await panel.getByRole("button", { name: "显示 1 条失效标注" }).click();
+    await expect(panel.getByText("确认前新增的失效标注")).toBeVisible();
+    await page.getByRole("button", { name: "收起标注面板" }).click();
+    await page.getByRole("button", { name: "打开标注面板" }).click();
+    await expect(panel.getByText("确认前新增的失效标注")).toBeHidden();
+    await panel.getByRole("button", { name: "编辑此评论" }).click();
+    const palette = panel.getByRole("group", { name: "标注颜色" });
+    await expect(palette.getByRole("button").first()).toHaveAccessibleName(
+      "琥珀色",
+    );
+    await expect(
+      palette.getByRole("button", { name: "琥珀色" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await panel.getByRole("button", { name: "取消" }).click();
+    await selectFirstParagraph();
+    await page
+      .getByRole("toolbar", { name: "标注选中文本" })
+      .getByRole("button", { name: "标注" })
+      .click();
+    const draft = page.getByRole("region", { name: "新建标注" });
+    await expect(draft.getByRole("button", { name: "琥珀色" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => CSS.highlights.get("m2h-annotation-draft-amber")?.size,
+        ),
+      )
+      .toBe(1);
+    await draft.getByRole("button", { name: "红色" }).click();
+    await draft.getByRole("button", { name: "保存" }).click();
+    await expect(draft).toBeHidden();
+    await page.reload();
+    await expect(panel.getByText("位置失效的评审意见")).toBeVisible();
+    await selectFirstParagraph();
+    await page
+      .getByRole("toolbar", { name: "标注选中文本" })
+      .getByRole("button", { name: "标注" })
+      .click();
+    await expect(draft.getByRole("button", { name: "红色" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => CSS.highlights.get("m2h-annotation-draft-red")?.size,
+        ),
+      )
+      .toBe(1);
+    await draft.getByRole("button", { name: "取消" }).click();
     await page.getByRole("button", { name: "删除此标注" }).first().hover();
     await expect(
       page.getByRole("tooltip").filter({ hasText: /^删除此标注$/ }),

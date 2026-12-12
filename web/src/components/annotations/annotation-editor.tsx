@@ -1,23 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  ANNOTATION_COLORS,
-  type AnnotationColor,
-  DEFAULT_ANNOTATION_COLOR,
-} from "@/api";
-
+import { ANNOTATION_COLORS, type AnnotationColor } from "@/api";
 import { Button } from "@/components/ui/button";
-
-export interface AnnotationEditorProps {
-  // Initial comment text (empty for a fresh annotation).
-  initial?: string;
-  autoFocus?: boolean;
-  initialColor?: AnnotationColor;
-  onColorChange?(color: AnnotationColor): void;
-  pending: boolean;
-  placeholder?: string;
-  onCancel(): void;
-  onSave(comment: string, color: AnnotationColor): void;
-}
 
 const colorLabels: Record<AnnotationColor, string> = {
   amber: "琥珀色",
@@ -27,13 +10,25 @@ const colorLabels: Record<AnnotationColor, string> = {
   blue: "蓝色",
 };
 
+export interface AnnotationEditorProps {
+  // Initial comment text (empty for a fresh annotation).
+  initial?: string;
+  autoFocus?: boolean;
+  initialColor: AnnotationColor;
+  onColorChange?(color: AnnotationColor): void;
+  pending: boolean;
+  placeholder?: string;
+  onCancel(): void;
+  onSave(comment: string, color: AnnotationColor): void;
+}
+
 // AnnotationEditor is the one-box comment editor shared by the selection
 // toolbar and the panel. It is plain text — never markup — and keeps the
 // entered text across a failed save so nothing is retyped.
 export function AnnotationEditor({
   initial = "",
   autoFocus = false,
-  initialColor = DEFAULT_ANNOTATION_COLOR,
+  initialColor,
   onColorChange,
   pending,
   placeholder = "添加评论…",
