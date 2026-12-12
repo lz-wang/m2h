@@ -1023,7 +1023,11 @@ test.describe("authenticated mode", () => {
       (element) => getComputedStyle(element).borderRight,
     );
     expect(divider).toMatch(/^1px solid /);
-    await expect(rail).toHaveCSS("border-left", divider);
+    const rightDivider = await rail.evaluate((element) => {
+      const style = getComputedStyle(element, "::after");
+      return { content: style.content, border: style.borderLeft };
+    });
+    expect(rightDivider).toEqual({ content: '""', border: divider });
     await expect(leftSidebar).toHaveCSS("width", "256px");
     await page.getByRole("button", { name: "打开标注面板" }).click();
 
