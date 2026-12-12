@@ -998,6 +998,11 @@ test.describe("authenticated mode", () => {
     });
     await expect(handle).toBeVisible();
     await expect(rail).toHaveCSS("width", "240px");
+    const divider = await leftSidebar.evaluate(
+      (element) => getComputedStyle(element).borderRight,
+    );
+    expect(divider).toMatch(/^1px solid /);
+    await expect(rail).toHaveCSS("border-left", divider);
     await expect(leftSidebar).toHaveCSS("width", "256px");
     await page.getByRole("button", { name: "打开标注面板" }).click();
 

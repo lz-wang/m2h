@@ -566,7 +566,7 @@ body,
   display: flex;
   flex-direction: column;
   background: var(--background);
-  box-shadow: inset 1px 0 var(--border);
+  @apply border-l;
 }
 .reader-rail-slot[data-open="false"] .reader-rail {
   visibility: hidden;
@@ -2042,7 +2042,6 @@ body,
 @media (max-width: 767px) {
   .reader-rail {
     width: min(85vw, 20rem);
-    border: 0;
   }
 }
 
