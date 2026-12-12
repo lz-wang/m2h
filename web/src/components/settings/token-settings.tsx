@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { appPath } from "@/lib/base-path";
 import { copyText } from "@/lib/clipboard";
+import { cn } from "@/lib/utils";
 import { expiryOptions } from "../../lib/expiry";
 
 function describeScope(token: TokenItem): string {
@@ -269,7 +270,10 @@ export function TokenSettings() {
   return (
     <>
       <div
-        className={`flex items-center justify-between gap-4 pb-4${visibleTokens.length > 0 ? " border-b" : ""}`}
+        className={cn(
+          "flex items-center justify-between gap-4",
+          visibleTokens.length > 0 && "border-b pb-4",
+        )}
       >
         <h2 className="text-sm font-medium">API 令牌</h2>
         <Button

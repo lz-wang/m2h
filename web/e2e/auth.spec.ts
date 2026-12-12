@@ -873,6 +873,18 @@ test.describe("authenticated mode", () => {
     await expect(
       tokenRow.getByRole("cell", { name: "永久", exact: true }),
     ).toBeVisible();
+    const gap = await dialog
+      .getByRole("button", { name: "新建" })
+      .evaluate((button) => {
+        const header = button.parentElement;
+        if (!header) throw new Error("missing token header");
+        return (
+          header.getBoundingClientRect().bottom -
+          button.getBoundingClientRect().bottom -
+          Number.parseFloat(getComputedStyle(header).borderBottomWidth)
+        );
+      });
+    expect(gap).toBeCloseTo(16, 0);
     await tokenRow.getByRole("button", { name: "删除 permanent-e2e" }).click();
     await expect(tokenRow).toHaveCount(0);
   });
