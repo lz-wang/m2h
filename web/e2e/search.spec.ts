@@ -35,9 +35,24 @@ test("a full-text hit deep-links into the matched section", async ({
   await page.goto("/doc/README.md");
   await openDialogWithShortcut(page);
 
+  const search = Promise.withResolvers<void>();
+  await page.route("**/api/search?*", async (route) => {
+    await search.promise;
+    await route.continue();
+  });
   await page.fill(SEARCH_INPUT, "unique-backend-token");
+  await expect(page.getByText("正在搜索…")).toBeVisible();
+  const initial = await page
+    .locator(DIALOG)
+    .evaluate((el: HTMLElement) => [el.offsetWidth, el.offsetHeight]);
+  search.resolve();
   const result = page.getByRole("button", { name: DEMO_RESULT });
   await expect(result).toBeVisible();
+  expect(
+    await page
+      .locator(DIALOG)
+      .evaluate((el: HTMLElement) => [el.offsetWidth, el.offsetHeight]),
+  ).toEqual(initial);
   await result.click();
 
   await expect(page).toHaveURL(/\/doc\/search-demo\.md#backend-search$/);
