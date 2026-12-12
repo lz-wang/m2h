@@ -574,7 +574,7 @@ body,
   z-index: 1;
   pointer-events: none;
   content: "";
-  @apply border-l;
+  @apply border-l border-border;
 }
 .reader-rail-slot[data-open="false"] .reader-rail {
   visibility: hidden;
