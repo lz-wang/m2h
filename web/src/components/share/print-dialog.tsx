@@ -88,7 +88,7 @@ export function PrintDialog({
       }}
     >
       <DialogContent
-        className="max-w-md gap-4 p-5 sm:p-6"
+        className="h-[22rem] max-w-md gap-4 overflow-y-auto [&>*]:shrink-0 p-5 sm:p-6"
         showCloseButton={false}
       >
         <DialogTitle>打印 / 另存为 PDF</DialogTitle>
@@ -143,7 +143,7 @@ export function PrintDialog({
             {openError}
           </p>
         ) : null}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {/* The status slot always renders so its disappearance cannot
               resize the dialog; it sits at the bottom-left of the row. */}
           <p

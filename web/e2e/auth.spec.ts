@@ -806,9 +806,31 @@ test.describe("authenticated mode", () => {
         return Math.abs(popupBox.y + popupBox.height / 2 - viewport.height / 2);
       })
       .toBeLessThan(2);
+    const files = Promise.withResolvers<void>();
+    await page.route(
+      "**/api/files",
+      async (route) => {
+        await files.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
     await createDialog.getByLabel("访问范围").selectOption("指定单篇文档");
+    await expect(createDialog.getByText("正在加载文档列表…")).toBeVisible();
+    const loadingBounds = await createDialog.evaluate((el: HTMLElement) => [
+      el.offsetWidth,
+      el.offsetHeight,
+    ]);
+    files.resolve();
     const rootSelect = createDialog.getByLabel("文档根目录");
     await expect(rootSelect.locator("option")).not.toHaveCount(0);
+    await expect(createDialog.getByLabel("文档路径")).toBeVisible();
+    expect(
+      await createDialog.evaluate((el: HTMLElement) => [
+        el.offsetWidth,
+        el.offsetHeight,
+      ]),
+    ).toEqual(loadingBounds);
     const scopeBox = await createDialog.getByLabel("访问范围").boundingBox();
     const rootBox = await rootSelect.boundingBox();
     const documentBox = await createDialog
@@ -1989,6 +2011,32 @@ test("public document sharing opens in an anonymous browser and revokes the link
     await page.keyboard.press("Escape");
     await expect(shared).toBeHidden();
     await page.setViewportSize({ width: 390, height: 844 });
+    const shares = Promise.withResolvers<void>();
+    await page.route(
+      "**/api/shares*",
+      async (route) => {
+        await shares.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await page.getByRole("button", { name: "分享文档", exact: true }).click();
+    await page.getByRole("menuitem", { name: "公开分享文档" }).click();
+    await expect(create.getByRole("status")).toHaveText("正在检查已有分享");
+    const checking = await create.evaluate((el: HTMLElement) => [
+      el.offsetWidth,
+      el.offsetHeight,
+    ]);
+    shares.resolve();
+    await expect(shared).toBeVisible();
+    expect(
+      await shared.evaluate((el: HTMLElement) => [
+        el.offsetWidth,
+        el.offsetHeight,
+      ]),
+    ).toEqual(checking);
+    await page.keyboard.press("Escape");
+    await expect(shared).toBeHidden();
     await page.getByRole("button", { name: "设置", exact: true }).click();
     await page.getByRole("menuitem", { name: "管理面板" }).click();
     const management = page.getByRole("dialog", { name: "管理面板" });
@@ -2068,7 +2116,7 @@ test("print dialog keeps its size while the preparation status clears", async ({
       response,
       json: {
         ...(await response.json()),
-        html: `<h1>Size check</h1><figure><img src="/assets/images/portrait.png" alt="Held image"><figcaption>Held image</figcaption></figure>`,
+        html: `<h1>Size check</h1><table><tr>${"<td>cell</td>".repeat(8)}</tr></table><figure><img src="/assets/images/portrait.png" alt="Held image"><figcaption>Held image</figcaption></figure>`,
       },
     });
   });
@@ -2081,12 +2129,19 @@ test("print dialog keeps its size while the preparation status clears", async ({
   await page.getByRole("menuitem", { name: "打印 / 另存为 PDF" }).click();
   const dialog = page.getByRole("dialog", { name: "打印 / 另存为 PDF" });
   await expect(dialog.getByRole("status")).toHaveText("正在准备打印内容…");
-  const whilePreparing = await dialog.boundingBox();
+  const whilePreparing = await dialog.evaluate((el: HTMLElement) => [
+    el.offsetWidth,
+    el.offsetHeight,
+  ]);
   releaseImage();
   await expect(dialog.getByRole("status")).toHaveText("");
-  const ready = await dialog.boundingBox();
-  expect(ready?.height).toBe(whilePreparing?.height);
-  expect(ready?.width).toBe(whilePreparing?.width);
+  await expect(dialog.getByLabel("宽表格横向打印")).toBeVisible();
+  expect(
+    await dialog.evaluate((el: HTMLElement) => [
+      el.offsetWidth,
+      el.offsetHeight,
+    ]),
+  ).toEqual(whilePreparing);
 });
 
 test("client printing uses a light document without reader controls", async ({

@@ -91,7 +91,11 @@ export function SearchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} showCloseButton={false}>
+      <DialogContent
+        className="h-[min(28rem,65dvh)]"
+        aria-describedby={undefined}
+        showCloseButton={false}
+      >
         <DialogTitle className="sr-only">全文搜索</DialogTitle>
         <DialogDescription className="sr-only">
           搜索当前文档集的全部内容，回车跳转到匹配章节

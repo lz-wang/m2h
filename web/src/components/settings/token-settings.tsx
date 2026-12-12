@@ -395,7 +395,7 @@ export function TokenSettings() {
           aria-describedby={undefined}
           forceBackdrop
           overlayClassName="z-[60] bg-black/30 supports-backdrop-filter:backdrop-blur-sm"
-          className="top-1/2 z-[61] -translate-y-1/2 gap-4 p-5 data-ending-style:-translate-y-[calc(50%-0.5rem)] data-starting-style:-translate-y-[calc(50%-0.5rem)] sm:max-w-lg"
+          className="top-1/2 z-[61] overflow-y-auto [&>*]:shrink-0 -translate-y-1/2 gap-4 p-5 data-ending-style:-translate-y-[calc(50%-0.5rem)] data-starting-style:-translate-y-[calc(50%-0.5rem)] sm:max-w-lg"
         >
           <DialogTitle>新建 API 令牌</DialogTitle>
           {freshSecret !== null ? (
@@ -517,7 +517,14 @@ export function TokenSettings() {
                     )
                   ) : null}
                 </div>
-                {scopeType === "document" && selectedRoot ? (
+                {scopeType === "document" && !selectedRoot ? (
+                  <p
+                    className="h-9 text-muted-foreground text-sm leading-9"
+                    role="status"
+                  >
+                    {roots === null ? "正在加载文档列表…" : "暂无可选文档"}
+                  </p>
+                ) : scopeType === "document" && selectedRoot ? (
                   <Select.Root
                     value={documentPath || null}
                     onValueChange={(value) => setDocumentPath(value ?? "")}

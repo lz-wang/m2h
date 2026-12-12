@@ -294,7 +294,7 @@ const shareDetailRowClass =
 const shareDetailLabelClass = "text-muted-foreground flex items-center gap-2";
 
 const shareDialogContentClass =
-  "top-1/2 max-w-xl -translate-y-1/2 gap-5 overflow-y-auto p-5 sm:p-6";
+  "top-1/2 h-[23rem] max-w-xl [&>*]:shrink-0 -translate-y-1/2 gap-5 overflow-y-auto p-5 sm:p-6";
 
 function ShareDocumentDetails({
   target,
@@ -384,7 +384,7 @@ function SharedDocumentDialog({
             onRevoked={onRevoked}
           />
         ) : (
-          <div className="flex justify-end gap-2">
+          <div className="mt-auto flex justify-end gap-2">
             <Button variant="destructive" onClick={() => setConfirming(true)}>
               删除
             </Button>
@@ -502,7 +502,7 @@ export function ShareDialog({
             </dd>
           </div>
         </ShareDocumentDetails>
-        <div className="grid gap-3">
+        <div className="mt-auto grid gap-3">
           {error ? (
             <div
               className="flex items-center justify-between gap-2 text-sm"
