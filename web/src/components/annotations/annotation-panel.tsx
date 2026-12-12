@@ -23,6 +23,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { AnnotationDeleteResult } from "@/hooks/use-annotations";
 import type { ExportDocument } from "@/lib/annotation-export";
+import { useAnnotationPreferences } from "../settings/annotation-preferences";
 import { AnnotationAction } from "./annotation-action";
 import { AnnotationCommentMeta } from "./annotation-comment-meta";
 import {
@@ -107,12 +108,18 @@ export function AnnotationPanel({
         12;
   }, [open, selectedId, selectionVersion]);
 
+  const { hideInvalid } = useAnnotationPreferences();
+  const [reveal, setReveal] = useState(false);
+  const valid = items.filter(({ id }) => statuses[id] === "resolved");
+  const invalid = ({ id }: AnnotationItem) =>
+    statuses[id] === "orphaned" || statuses[id] === "ambiguous";
+  const hiddenCount = hideInvalid ? items.filter(invalid).length : 0;
+  useEffect(() => {
+    if (!open || !hideInvalid) setReveal(false);
+  }, [open, hideInvalid]);
+  const visibleItems = hideInvalid && !reveal ? valid : items;
   const ownItems = items.filter((item) => item.mine);
-  const deletionTargets = deleteAll
-    ? ownItems
-    : ownItems.filter(
-        ({ id }) => statuses[id] === "orphaned" || statuses[id] === "ambiguous",
-      );
+  const deletionTargets = deleteAll ? ownItems : ownItems.filter(invalid);
 
   async function deleteRow(id: string) {
     setDeleting(true);
@@ -158,6 +165,16 @@ export function AnnotationPanel({
           {error}
         </p>
       ) : null}
+      {!loading && hiddenCount > 0 ? (
+        <Button
+          variant="ghost"
+          size="xs"
+          className="text-muted-foreground self-start"
+          onClick={() => setReveal(!reveal)}
+        >
+          {reveal ? "隐藏" : "显示"} {hiddenCount} 条失效标注
+        </Button>
+      ) : null}
       {loading ? (
         <p className="text-muted-foreground px-1 text-sm">正在加载标注…</p>
       ) : items.length === 0 ? (
@@ -167,7 +184,7 @@ export function AnnotationPanel({
       ) : (
         <ScrollArea className="min-h-0 flex-1" scrollbarVisibility="scrolling">
           <ol className="flex flex-col gap-2 pr-2">
-            {items.map((item) => {
+            {visibleItems.map((item) => {
               const status = statuses[item.id] ?? "resolved";
               const deleteError = deleteErrors.get(item.id);
               return (
@@ -233,7 +250,11 @@ export function AnnotationPanel({
                         <AnnotationCopyButton
                           format="markdown"
                           label="复制此标注（Markdown）"
-                          disabled={!onCopy || !document}
+                          disabled={
+                            !onCopy ||
+                            !document ||
+                            statuses[item.id] !== "resolved"
+                          }
                           onCopy={() =>
                             onCopy?.("markdown", [item.id]) ??
                             Promise.resolve(false)
@@ -242,7 +263,11 @@ export function AnnotationPanel({
                         <AnnotationCopyButton
                           format="json"
                           label="复制此标注（JSON）"
-                          disabled={!onCopy || !document}
+                          disabled={
+                            !onCopy ||
+                            !document ||
+                            statuses[item.id] !== "resolved"
+                          }
                           onCopy={() =>
                             onCopy?.("json", [item.id]) ??
                             Promise.resolve(false)
@@ -296,13 +321,13 @@ export function AnnotationPanel({
     <div className="reader-rail-header">
       <div className="reader-rail-title">
         本页标注
-        <span>{items.length}</span>
+        <span>{visibleItems.length}</span>
       </div>
       <div className="flex items-center gap-1">
         <AnnotationCopyButton
           format="markdown"
           label="复制全部标注（Markdown）"
-          disabled={!onCopy || !document || items.length === 0}
+          disabled={!onCopy || !document || valid.length === 0}
           onCopy={() => onCopy?.("markdown") ?? Promise.resolve(false)}
         />
         <Dialog
@@ -412,7 +437,7 @@ export function AnnotationPanel({
                   disabled={
                     !onCopy ||
                     !document ||
-                    items.length === 0 ||
+                    valid.length === 0 ||
                     json.state === "pending"
                   }
                   onClick={json.copy}

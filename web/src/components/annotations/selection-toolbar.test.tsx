@@ -8,6 +8,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AnnotationPreferencesProvider } from "@/components/settings/annotation-preferences";
 import { TextIndex } from "@/lib/annotation-selector";
 import {
   SelectionToolbar,
@@ -157,6 +158,49 @@ describe("SelectionToolbar", () => {
     await userEvent.click(await screen.findByRole("button", { name: "标注" }));
     const amber = await screen.findByRole("button", { name: "琥珀色" });
     expect(amber.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("ignores legacy color order and remembers the last saved color", async () => {
+    const key = "m2h.annotation.preferences.test-order";
+    window.localStorage.setItem(
+      key,
+      JSON.stringify({ colors: ["blue", "amber", "green", "red", "purple"] }),
+    );
+    const onAnnotate = vi
+      .fn<SelectionToolbarProps["onAnnotate"]>()
+      .mockResolvedValue(true);
+    render(
+      <AnnotationPreferencesProvider account="test-order">
+        <SelectionToolbar
+          bodyRef={{ current: body }}
+          indexRef={{ current: index }}
+          onAnnotate={onAnnotate}
+        />
+      </AnnotationPreferencesProvider>,
+    );
+    for (const start of [0, 2]) {
+      select(start, 11);
+      await userEvent.click(
+        await screen.findByRole("button", { name: "标注" }),
+      );
+      expect(
+        screen.getByRole("button", {
+          name: start === 0 ? "琥珀色" : "红色",
+          pressed: true,
+        }),
+      ).toBeTruthy();
+      if (start === 0)
+        await userEvent.click(screen.getByRole("button", { name: "红色" }));
+      await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    }
+    expect(onAnnotate.mock.calls.map((call) => call[2])).toEqual([
+      "red",
+      "red",
+    ]);
+    expect(JSON.parse(window.localStorage.getItem(key) ?? "{}").lastColor).toBe(
+      "red",
+    );
+    window.localStorage.removeItem(key);
   });
 
   it("opens the comment editor and submits its text", async () => {

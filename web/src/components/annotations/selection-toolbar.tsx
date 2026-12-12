@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { type AnnotationColor, DEFAULT_ANNOTATION_COLOR } from "@/api";
+import { useAnnotationPreferences } from "@/components/settings/annotation-preferences";
 import { Button } from "@/components/ui/button";
 import { draftHighlightName, HighlightLayer } from "@/lib/annotation-highlight";
 import {
@@ -71,7 +72,9 @@ export function SelectionToolbar({
   disabled = false,
 }: SelectionToolbarProps) {
   const [selector, setSelector] = useState<AnnotationSelector | null>(null);
-  const [color, setColor] = useState<AnnotationColor>(DEFAULT_ANNOTATION_COLOR);
+  const { lastColor, update } = useAnnotationPreferences();
+  const defaultColor = lastColor ?? DEFAULT_ANNOTATION_COLOR;
+  const [color, setColor] = useState<AnnotationColor>(defaultColor);
   const [position, setPosition] = useState<ToolbarPosition | null>(null);
   const [commentPosition, setCommentPosition] = useState<Pick<
     ToolbarPosition,
@@ -274,6 +277,7 @@ export function SelectionToolbar({
     );
     setSaving(false);
     if (saved) {
+      update({ lastColor: color });
       rangeRef.current = null;
       setSelector(null);
       setPosition(null);
@@ -356,6 +360,7 @@ export function SelectionToolbar({
       >
         <AnnotationEditor
           autoFocus
+          initialColor={color}
           onColorChange={setColor}
           pending={saving}
           onCancel={cancelComment}
@@ -374,7 +379,7 @@ export function SelectionToolbar({
 
   function openAnnotation() {
     if (position === null) return;
-    setColor(DEFAULT_ANNOTATION_COLOR);
+    setColor(defaultColor);
     setCommentPinned(false);
     commentBounds.current = null;
     const below = position.bottom + 12;

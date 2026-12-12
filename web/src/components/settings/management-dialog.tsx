@@ -1,7 +1,8 @@
 import { Tabs } from "@base-ui/react/tabs";
-import { KeyRound, Share2 } from "lucide-react";
+import { KeyRound, Share2, SlidersHorizontal } from "lucide-react";
 import { ShareSettings } from "@/components/share/share-dialogs";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Preferences, type ReaderPreferences } from "./preferences";
 import { TokenSettings } from "./token-settings";
 
 const tabClassName =
@@ -12,11 +13,15 @@ const panelClassName =
 export function ManagementDialog({
   open,
   onOpenChange,
+  reader,
+  annotationsEnabled,
   tokensEnabled,
   sharesEnabled,
 }: {
   open: boolean;
   onOpenChange(open: boolean): void;
+  reader: ReaderPreferences;
+  annotationsEnabled: boolean;
   tokensEnabled: boolean;
   sharesEnabled: boolean;
 }) {
@@ -31,13 +36,17 @@ export function ManagementDialog({
         </DialogTitle>
         <Tabs.Root
           orientation="vertical"
-          defaultValue={tokensEnabled ? "tokens" : "shares"}
+          defaultValue="preferences"
           className="flex min-h-0 flex-1"
         >
           <Tabs.List
             aria-label="管理类别"
             className="flex w-20 shrink-0 flex-col gap-1 border-r bg-muted/25 p-2 sm:w-40 sm:p-3"
           >
+            <Tabs.Tab value="preferences" className={tabClassName}>
+              <SlidersHorizontal aria-hidden="true" className="size-4" />
+              偏好设置
+            </Tabs.Tab>
             {tokensEnabled ? (
               <Tabs.Tab value="tokens" className={tabClassName}>
                 <KeyRound aria-hidden="true" className="size-4" />
@@ -51,6 +60,12 @@ export function ManagementDialog({
               </Tabs.Tab>
             ) : null}
           </Tabs.List>
+          <Tabs.Panel value="preferences" className={panelClassName}>
+            <Preferences
+              reader={reader}
+              annotationsEnabled={annotationsEnabled}
+            />
+          </Tabs.Panel>
           {tokensEnabled ? (
             <Tabs.Panel value="tokens" keepMounted className={panelClassName}>
               <TokenSettings />

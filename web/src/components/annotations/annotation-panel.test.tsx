@@ -51,7 +51,7 @@ function renderPanel(
       open
       onOpenChange={onOpenChange}
       items={[item()]}
-      statuses={{}}
+      statuses={{ a1: "resolved" }}
       loading={false}
       error={null}
       selectedId={null}

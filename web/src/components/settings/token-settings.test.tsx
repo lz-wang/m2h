@@ -37,7 +37,7 @@ beforeEach(() => {
   fetchMock.mockReset();
 });
 
-function openDialog() {
+async function openDialog() {
   function Harness() {
     const [open, setOpen] = useState(false);
     return (
@@ -46,6 +46,13 @@ function openDialog() {
           API 令牌设置
         </button>
         <ManagementDialog
+          reader={{
+            mode: "auto",
+            width: "standard",
+            setMode: vi.fn(),
+            setWidth: vi.fn(),
+          }}
+          annotationsEnabled={false}
           open={open}
           onOpenChange={setOpen}
           tokensEnabled
@@ -55,7 +62,8 @@ function openDialog() {
     );
   }
   render(<Harness />);
-  return userEvent.click(screen.getByRole("button", { name: "API 令牌设置" }));
+  await userEvent.click(screen.getByRole("button", { name: "API 令牌设置" }));
+  await userEvent.click(screen.getByRole("tab", { name: "凭据管理" }));
 }
 
 describe("TokenSettings", () => {
@@ -443,8 +451,9 @@ describe("Account settings in the app toolbar", () => {
     await user.click(screen.getByRole("menuitem", { name: "管理面板" }));
     expect(screen.getByRole("dialog", { name: "管理面板" })).toBeTruthy();
     expect(
-      screen.getByRole("tab", { name: "凭据管理", selected: true }),
+      screen.getByRole("tab", { name: "偏好设置", selected: true }),
     ).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "凭据管理" }));
     expect(await screen.findByText("还没有令牌")).toBeTruthy();
     await user.click(screen.getByRole("tab", { name: "分享管理" }));
     expect(screen.getByRole("tabpanel", { name: "分享管理" })).toBeTruthy();

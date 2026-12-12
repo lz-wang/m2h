@@ -65,6 +65,7 @@ import {
   ThemeMenu,
 } from "./components/reader-preferences";
 import { SearchDialog } from "./components/search-dialog";
+import { AnnotationPreferencesProvider } from "./components/settings/annotation-preferences";
 import { ManagementDialog } from "./components/settings/management-dialog";
 import { DocumentShareMenu } from "./components/share/document-share-menu";
 import {
@@ -215,7 +216,19 @@ const defaultLayout: StoredLayout = {
   rightSidebarWidth: 240,
 };
 
-export function App({
+export function App(props: AppProps) {
+  const account = JSON.stringify([
+    props.authIdentity?.provider,
+    props.authIdentity?.username,
+  ]);
+  return (
+    <AnnotationPreferencesProvider key={account} account={account}>
+      <Reader {...props} />
+    </AnnotationPreferencesProvider>
+  );
+}
+
+function Reader({
   api,
   authIdentity,
   onLogout,
@@ -717,7 +730,9 @@ export function App({
       )
         return false;
       const selected = annotations.items.filter(
-        (item) => ids === undefined || ids.includes(item.id),
+        (item) =>
+          annotationStatuses[item.id] === "resolved" &&
+          (ids === undefined || ids.includes(item.id)),
       );
       if (
         selected.length === 0 ||
@@ -765,7 +780,7 @@ export function App({
           comment: item.comment,
           color: item.color,
           selector: item.selector,
-          status: annotationStatuses[item.id] ?? "resolved",
+          status: "resolved" as const,
           createdAt: item.createdAt,
           updatedAt: item.updatedAt,
         }));
@@ -1348,15 +1363,13 @@ export function App({
                             onChange={preview.setWidth}
                           />
                         </PreferenceSubmenu>
-                        {tokensEnabled || sharesEnabled ? (
-                          <Menu.Item
-                            className="theme-menu-item"
-                            onClick={() => setManagementOpen(true)}
-                          >
-                            <Settings2 aria-hidden="true" />
-                            管理面板
-                          </Menu.Item>
-                        ) : null}
+                        <Menu.Item
+                          className="theme-menu-item"
+                          onClick={() => setManagementOpen(true)}
+                        >
+                          <Settings2 aria-hidden="true" />
+                          管理面板
+                        </Menu.Item>
                         <Menu.Item
                           className="theme-menu-item"
                           onClick={() => setLogoutConfirmOpen(true)}
@@ -1377,10 +1390,12 @@ export function App({
                   <ThemeMenu mode={preview.mode} onChange={preview.setMode} />
                 </>
               )}
-              {tokensEnabled || sharesEnabled ? (
+              {authIdentity != null ? (
                 <ManagementDialog
                   open={managementOpen}
                   onOpenChange={setManagementOpen}
+                  reader={preview}
+                  annotationsEnabled={annotationsEnabled}
                   tokensEnabled={tokensEnabled}
                   sharesEnabled={sharesEnabled}
                 />

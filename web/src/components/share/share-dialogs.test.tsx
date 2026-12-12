@@ -176,12 +176,20 @@ it("sorts only active records and removes a revoked share", async () => {
   const user = userEvent.setup();
   render(
     <ManagementDialog
+      reader={{
+        mode: "auto",
+        width: "standard",
+        setMode: vi.fn(),
+        setWidth: vi.fn(),
+      }}
+      annotationsEnabled={false}
       open
       onOpenChange={vi.fn()}
       tokensEnabled={false}
       sharesEnabled
     />,
   );
+  await user.click(screen.getByRole("tab", { name: "分享管理" }));
   const alpha = await screen.findByRole("row", { name: /Alpha/ });
   expect(screen.queryByText("Expired")).toBeNull();
   const name = screen.getByRole("columnheader", { name: "文档名称" });
@@ -257,6 +265,13 @@ it("refreshes expiry labels at their display boundary and removes expired rows",
   await act(async () => {
     render(
       <ManagementDialog
+        reader={{
+          mode: "auto",
+          width: "standard",
+          setMode: vi.fn(),
+          setWidth: vi.fn(),
+        }}
+        annotationsEnabled={false}
         open
         onOpenChange={vi.fn()}
         tokensEnabled={false}
@@ -264,6 +279,7 @@ it("refreshes expiry labels at their display boundary and removes expired rows",
       />,
     );
   });
+  fireEvent.click(screen.getByRole("tab", { name: "分享管理" }));
   const row = screen.getByRole("row", { name: /Temporary/ });
   expect(within(row).getByText("2m", { exact: true })).toBeTruthy();
   act(() => vi.advanceTimersByTime(101));
