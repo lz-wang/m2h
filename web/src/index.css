@@ -566,6 +566,14 @@ body,
   display: flex;
   flex-direction: column;
   background: var(--background);
+}
+/* Paint above panel backgrounds without shrinking the TOC by one pixel. */
+.reader-rail::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  pointer-events: none;
+  content: "";
   @apply border-l;
 }
 .reader-rail-slot[data-open="false"] .reader-rail {
