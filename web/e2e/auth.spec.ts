@@ -571,11 +571,7 @@ test.describe("authenticated mode", () => {
         const rect = element.getBoundingClientRect();
         return rect.top + rect.height / 2;
       });
-    for (const name of [
-      "复制全部标注（Markdown）",
-      "复制全部标注（JSON）",
-      "批量删除标注",
-    ]) {
+    for (const name of ["复制全部标注（Markdown）", "批量删除标注", "更多"]) {
       const icon = await annotationPanel
         .getByRole("button", { name, exact: true })
         .locator("svg")
@@ -583,10 +579,14 @@ test.describe("authenticated mode", () => {
       if (!icon) throw new Error(`missing annotation action: ${name}`);
       expect(Math.abs(icon.y + icon.height / 2 - titleCenter)).toBeLessThan(1);
     }
-    await page.getByRole("button", { name: "复制全部标注（JSON）" }).click();
+    await expect(
+      annotationPanel.locator(".lucide-brush-cleaning"),
+    ).toBeVisible();
+    await annotationPanel.getByRole("button", { name: "更多" }).click();
+    await page.getByRole("menuitem", { name: "复制全部标注（JSON）" }).click();
     await expect(
       page
-        .getByRole("button", { name: "复制全部标注（JSON）" })
+        .getByRole("button", { name: "更多", exact: true })
         .locator(".lucide-check"),
     ).toBeVisible();
     const exported = JSON.parse(
@@ -634,11 +634,11 @@ test.describe("authenticated mode", () => {
       page.getByRole("button", { name: "收起标注面板" }),
     ).toHaveAttribute("aria-pressed", "true");
 
-    await page.getByRole("button", { name: "收起标注面板" }).click();
+    await annotationPanel.getByRole("button", { name: "更多" }).click();
+    await page.getByRole("menuitem", { name: "关闭标注侧边栏" }).click();
+    await expect(annotationPanel).toBeHidden();
     await page.getByRole("button", { name: "打开标注面板" }).click();
-    await expect(
-      page.getByRole("complementary", { name: "标注面板" }),
-    ).toContainText("侧边栏已更新");
+    await expect(annotationPanel).toContainText("侧边栏已更新");
 
     // Reload restores both the annotation and the open panel from the URL.
     await expect(page).toHaveURL(`${baseURL}/doc/README.md?annotations=true`);

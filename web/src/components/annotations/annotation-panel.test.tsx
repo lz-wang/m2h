@@ -164,8 +164,9 @@ describe("AnnotationPanel", () => {
       screen.getByRole("button", { name: "复制全部标注（Markdown）" }),
     );
     await waitFor(() => expect(onCopy).toHaveBeenCalledWith("markdown"));
+    await userEvent.click(screen.getByRole("button", { name: "更多" }));
     await userEvent.click(
-      screen.getByRole("button", { name: "复制全部标注（JSON）" }),
+      await screen.findByRole("menuitem", { name: "复制全部标注（JSON）" }),
     );
     await waitFor(() => expect(onCopy).toHaveBeenCalledWith("json"));
     await userEvent.click(
@@ -190,10 +191,22 @@ describe("AnnotationPanel", () => {
     );
   });
 
-  it("shows the empty state without a header close button", () => {
-    renderPanel({ items: [], document: null });
+  it("allows closing from More even when JSON export is disabled", async () => {
+    const { onOpenChange } = renderPanel({ items: [], document: null });
     expect(screen.getByText(/还没有标注/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "关闭标注面板" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "复制全部标注（JSON）" }),
+    ).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "更多" }));
+    expect(
+      (
+        await screen.findByRole("menuitem", { name: "复制全部标注（JSON）" })
+      ).getAttribute("aria-disabled"),
+    ).toBe("true");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "关闭标注侧边栏" }),
+    );
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("renders nothing when closed on desktop", () => {

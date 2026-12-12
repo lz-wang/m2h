@@ -1,4 +1,14 @@
-import { Crosshair, LocateFixed, Pencil, Trash2 } from "lucide-react";
+import { Menu } from "@base-ui/react/menu";
+import {
+  BrushCleaning,
+  Crosshair,
+  Ellipsis,
+  FileJson,
+  LocateFixed,
+  PanelRightClose,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { AnnotationColor, AnnotationItem } from "@/api";
 import { Button } from "@/components/ui/button";
@@ -18,6 +28,7 @@ import { AnnotationCommentMeta } from "./annotation-comment-meta";
 import {
   AnnotationCopyButton,
   type AnnotationCopyFormat,
+  useAnnotationCopy,
 } from "./annotation-copy-button";
 import { AnnotationEditor } from "./annotation-editor";
 
@@ -51,6 +62,7 @@ export interface AnnotationPanelProps {
 // AnnotationPanel shows the document's shared annotations and the author's editing controls.
 export function AnnotationPanel({
   open,
+  onOpenChange,
   items,
   statuses,
   loading,
@@ -277,6 +289,9 @@ export function AnnotationPanel({
     </div>
   );
 
+  const json = useAnnotationCopy(
+    () => onCopy?.("json") ?? Promise.resolve(false),
+  );
   const header = (
     <div className="reader-rail-header">
       <div className="reader-rail-title">
@@ -289,12 +304,6 @@ export function AnnotationPanel({
           label="复制全部标注（Markdown）"
           disabled={!onCopy || !document || items.length === 0}
           onCopy={() => onCopy?.("markdown") ?? Promise.resolve(false)}
-        />
-        <AnnotationCopyButton
-          format="json"
-          label="复制全部标注（JSON）"
-          disabled={!onCopy || !document || items.length === 0}
-          onCopy={() => onCopy?.("json") ?? Promise.resolve(false)}
         />
         <Dialog
           open={confirming}
@@ -313,10 +322,10 @@ export function AnnotationPanel({
               />
             }
           >
-            <Trash2 aria-hidden="true" />
+            <BrushCleaning aria-hidden="true" />
           </DialogTrigger>
           <DialogContent
-            className="top-1/2 max-w-sm -translate-y-1/2 gap-3 p-4 data-ending-style:-translate-y-1/2 data-starting-style:-translate-y-1/2"
+            className="top-1/2 max-w-sm overflow-y-auto [&>*]:shrink-0 -translate-y-1/2 gap-3 p-4 data-ending-style:-translate-y-1/2 data-starting-style:-translate-y-1/2"
             showCloseButton={false}
           >
             <DialogTitle>批量删除标注</DialogTitle>
@@ -353,12 +362,13 @@ export function AnnotationPanel({
                 删除我在当前文档中的全部标注
               </label>
             )}
-            {deleting ? (
-              <p className="text-muted-foreground text-sm" role="status">
-                正在删除标注…
+            <div className="flex items-center justify-end gap-2">
+              <p
+                className="text-muted-foreground mr-auto truncate text-sm"
+                role="status"
+              >
+                {deleting ? "正在删除标注…" : ""}
               </p>
-            ) : null}
-            <div className="flex justify-end gap-2">
               <DialogClose
                 render={
                   <Button variant="ghost" size="sm" disabled={deleting} />
@@ -379,6 +389,53 @@ export function AnnotationPanel({
             </div>
           </DialogContent>
         </Dialog>
+        <Menu.Root modal={false}>
+          <Menu.Trigger
+            render={
+              <AnnotationAction
+                label="更多"
+                tooltip={json.state === "error" ? "复制失败，请重试" : "更多"}
+              />
+            }
+          >
+            {json.feedback ?? <Ellipsis aria-hidden="true" />}
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner
+              align="end"
+              sideOffset={6}
+              className="theme-menu-positioner"
+            >
+              <Menu.Popup className="theme-menu-popup share-menu-popup">
+                <Menu.Item
+                  className="theme-menu-item"
+                  disabled={
+                    !onCopy ||
+                    !document ||
+                    items.length === 0 ||
+                    json.state === "pending"
+                  }
+                  onClick={json.copy}
+                >
+                  <FileJson aria-hidden="true" />
+                  复制全部标注（JSON）
+                </Menu.Item>
+                <Menu.Item
+                  className="theme-menu-item"
+                  onClick={() => onOpenChange(false)}
+                >
+                  <PanelRightClose aria-hidden="true" />
+                  关闭标注侧边栏
+                </Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+        {json.state === "error" ? (
+          <span className="sr-only" role="alert">
+            复制失败，请重试
+          </span>
+        ) : null}
       </div>
     </div>
   );
