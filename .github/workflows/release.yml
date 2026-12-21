@@ -388,7 +388,7 @@ jobs:
           class M2h < Formula
             desc "Convert and preview Markdown"
             homepage "https://github.com/lz-wang/m2h"
-            license "MIT"
+            license :cannot_represent
 
             on_macos do
               on_arm do

@@ -121,4 +121,4 @@ m2h check docs
 
 ## 许可证
 
-[MIT](LICENSE)
+[MITNC-1.0](LICENSE)（MIT + NO CLAUDE License）
