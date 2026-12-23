@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { APIError, getSharedDocument } from "../../api";
+import { useCopyStatus } from "../../hooks/use-copy-status";
 import { useTheme } from "../../hooks/use-theme";
 import { activateTabForElement } from "../../lib/tabbed";
 import { decodeHeadingHash, encodeHeadingHash, readRoute } from "../../model";
@@ -22,6 +23,7 @@ import {
   TOCToggle,
 } from "../table-of-contents";
 import { TooltipProvider } from "../ui/tooltip";
+import { DocumentShareMenu } from "./document-share-menu";
 
 type PublicDocument = Awaited<ReturnType<typeof getSharedDocument>>;
 type PublicState =
@@ -30,6 +32,7 @@ type PublicState =
   | { phase: "ready"; document: PublicDocument };
 
 export function PublicReader({ id }: { id: string }) {
+  const { copyStatus, announceCopyStatus } = useCopyStatus();
   const [preferences] = useState(() =>
     readRoute(location.pathname, location.search),
   );
@@ -113,6 +116,14 @@ export function PublicReader({ id }: { id: string }) {
             {state.document?.title ?? "公开分享"}
           </span>
           <div className="toolbar-actions">
+            {state.phase === "ready" ? (
+              <DocumentShareMenu
+                key={id}
+                shareId={id}
+                document={state.document}
+                onStatus={announceCopyStatus}
+              />
+            ) : null}
             <DocumentWidthMenu width={width} onChange={setWidth} />
             <ThemeMenu mode={mode} onChange={setMode} />
             {headings.length > 0 ? (
@@ -184,6 +195,11 @@ export function PublicReader({ id }: { id: string }) {
             </div>
           ) : null}
         </main>
+        {copyStatus !== null ? (
+          <div className="copy-status" role="status" aria-live="polite">
+            {copyStatus}
+          </div>
+        ) : null}
       </div>
     </TooltipProvider>
   );

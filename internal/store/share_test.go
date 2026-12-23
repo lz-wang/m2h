@@ -53,11 +53,24 @@ func TestShareLifecycleAndConcurrentCreation(t *testing.T) {
 	if err := dataStore.RevokeShare(ctx, "local:bob", active.ID); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("other owner revoked share: %v", err)
 	}
+	items, err := dataStore.ListShares(ctx, active.OwnerID, now)
+	if err != nil || len(items) != 1 || items[0] != active {
+		t.Fatalf("active share list: %+v, %v", items, err)
+	}
+	lookup := func(at time.Time) (Share, error) {
+		return dataStore.FindDocumentShare(ctx, active.OwnerID, root, active.DocumentPath, at)
+	}
+	if found, err := lookup(now); err != nil || found != active {
+		t.Fatalf("active document share: %+v, %v", found, err)
+	}
 	next := time.UnixMilli(active.ExpiresAt)
+	if _, err := lookup(next); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("expired document share: %v", err)
+	}
 	if _, err := dataStore.FindShare(ctx, active.ID, next); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("expired share lookup: %v", err)
 	}
-	items, err := dataStore.ListShares(ctx, active.OwnerID, next)
+	items, err = dataStore.ListShares(ctx, active.OwnerID, next)
 	if err != nil || len(items) != 0 {
 		t.Fatalf("expired share list: %+v, %v", items, err)
 	}

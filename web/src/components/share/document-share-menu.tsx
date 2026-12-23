@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   type DocumentResponse,
   getMarkdownFile,
+  getSharedMarkdown,
   type PreviewAPI,
 } from "../../api";
 import { copyText } from "../../lib/clipboard";
@@ -26,23 +27,24 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { PrintDialog } from "./print-dialog";
 import { ShareDialog } from "./share-dialogs";
 
-export function DocumentShareMenu({
-  document,
-  sharesEnabled,
-  getMarkdown,
-  onStatus,
-}: {
+type MenuProps = {
   document: DocumentResponse;
-  sharesEnabled: boolean;
-  getMarkdown: PreviewAPI["getMarkdown"];
   onStatus(message: string): void;
-}) {
+} & (
+  | { shareId: string }
+  | { sharesEnabled: boolean; getMarkdown: PreviewAPI["getMarkdown"] }
+);
+
+export function DocumentShareMenu(props: MenuProps) {
+  const { document, onStatus } = props;
+  const publicReader = "shareId" in props;
   const [dialog, setDialog] = useState<"share" | "print" | null>(null);
   const [manualCopy, setManualCopy] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
-  const shareRef = sharesEnabled ? document.documentRef : undefined;
+  const shareRef =
+    !publicReader && props.sharesEnabled ? document.documentRef : undefined;
 
   async function exportMarkdown(action: "copy" | "download") {
     if (pending.current !== null) return;
@@ -52,14 +54,18 @@ export function DocumentShareMenu({
     const { signal } = controller;
     try {
       if (action === "copy") {
-        const raw = await getMarkdown(document.path, signal);
+        const raw = publicReader
+          ? await (await getSharedMarkdown(props.shareId, signal)).text()
+          : await props.getMarkdown(document.path, signal);
         signal.throwIfAborted();
         const copied = await copyText(raw);
         signal.throwIfAborted();
         if (copied) onStatus("已复制 Markdown 原文");
         else setManualCopy(raw);
       } else {
-        const blob = await getMarkdownFile(document.path, signal);
+        const blob = publicReader
+          ? await (await getSharedMarkdown(props.shareId, signal)).blob()
+          : await getMarkdownFile(document.path, signal);
         signal.throwIfAborted();
         const url = URL.createObjectURL(blob);
         const link = window.document.createElement("a");
@@ -138,21 +144,23 @@ export function DocumentShareMenu({
                 <Clipboard aria-hidden="true" />
                 复制 Markdown 原文
               </Menu.Item>
-              <Menu.Item
-                className="theme-menu-item"
-                onClick={() =>
-                  void copyText(document.path).then((copied) =>
-                    onStatus(
-                      copied
-                        ? "已复制 Markdown 路径"
-                        : "无法复制 Markdown 路径，请重试",
-                    ),
-                  )
-                }
-              >
-                <FolderTree aria-hidden="true" />
-                复制 Markdown 路径
-              </Menu.Item>
+              {!publicReader ? (
+                <Menu.Item
+                  className="theme-menu-item"
+                  onClick={() =>
+                    void copyText(document.path).then((copied) =>
+                      onStatus(
+                        copied
+                          ? "已复制 Markdown 路径"
+                          : "无法复制 Markdown 路径，请重试",
+                      ),
+                    )
+                  }
+                >
+                  <FolderTree aria-hidden="true" />
+                  复制 Markdown 路径
+                </Menu.Item>
+              ) : null}
               <Menu.Item
                 className="theme-menu-item"
                 disabled={busy}

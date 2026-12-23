@@ -721,22 +721,32 @@ export async function revokeShare(id: string): Promise<void> {
   await requestMutation(appPath(`/api/shares/${id}`), "DELETE");
 }
 
+export function getSharedMarkdown(id: string, signal: AbortSignal) {
+  return requestMarkdown(
+    appPath(`/api/public/shares/${encodeURIComponent(id)}/raw`),
+    signal,
+  );
+}
+
 export async function getSharedDocument(
   id: string,
   signal?: AbortSignal,
-): Promise<Pick<DocumentResponse, "title" | "html" | "toc">> {
+): Promise<DocumentResponse> {
   const payload = await requestJSON(
     appPath(`/api/public/shares/${encodeURIComponent(id)}`),
     signal,
   );
   if (
     !isRecord(payload) ||
+    typeof payload.filename !== "string" ||
     typeof payload.title !== "string" ||
     typeof payload.html !== "string"
   ) {
     throw new Error("文档响应格式无效");
   }
   return {
+    path: payload.filename,
+    frontmatter: null,
     title: payload.title,
     html: payload.html,
     toc: parseTOC(payload.toc),
