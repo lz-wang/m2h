@@ -362,9 +362,10 @@ func (handler *documentHandler) serveSharedPage(response http.ResponseWriter, re
 }
 
 type publicDocumentResponse struct {
-	Title string             `json:"title"`
-	HTML  string             `json:"html"`
-	TOC   []tocEntryResponse `json:"toc"`
+	Filename string             `json:"filename"`
+	Title    string             `json:"title"`
+	HTML     string             `json:"html"`
+	TOC      []tocEntryResponse `json:"toc"`
 }
 
 func (handler *documentHandler) serveSharedDocument(response http.ResponseWriter, request *http.Request) {
@@ -375,12 +376,36 @@ func (handler *documentHandler) serveSharedDocument(response http.ResponseWriter
 		return
 	}
 	id := strings.TrimPrefix(request.URL.EscapedPath(), shareDocumentPrefix)
+	if id, raw := strings.CutSuffix(id, "/raw"); raw {
+		handler.serveSharedMarkdown(response, request, id)
+		return
+	}
 	document, err := handler.renderPublicShare(request, id)
 	if err != nil {
 		writeShareError(response, err)
 		return
 	}
 	writeJSON(response, http.StatusOK, document)
+}
+
+func (handler *documentHandler) serveSharedMarkdown(response http.ResponseWriter, request *http.Request, id string) {
+	_, root, target, err := handler.loadPublicShare(request, id)
+	if err != nil {
+		writeShareError(response, err)
+		return
+	}
+	contents, err := readShareFile(root, target)
+	if err != nil {
+		writeShareError(response, err)
+		return
+	}
+	if _, _, err := parseShareMarkdown(contents); err != nil {
+		writeShareError(response, err)
+		return
+	}
+	response.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	response.Header().Set("Content-Disposition", "attachment")
+	_, _ = response.Write(contents)
 }
 
 func readShareFile(root workspaceRoot, target string) ([]byte, error) {

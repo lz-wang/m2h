@@ -2021,9 +2021,12 @@ test("public document sharing opens in an anonymous browser and revokes the link
   const duration = create.getByLabel("分享有效期", { exact: true });
   const createLink = create.getByRole("button", { name: "分享", exact: true });
   await expect(duration).toHaveValue("30m");
-  const hint = create.getByText("分享后，此文档将在有效期内可公开访问", {
-    exact: true,
-  });
+  const hint = create.getByText(
+    "有效期内，持链接者可下载原文，含 Frontmatter 和注释。",
+    {
+      exact: true,
+    },
+  );
   await expect(hint).toBeVisible();
   await createLink.click({ trial: true });
   const path = create.getByText("image-lightbox.md", { exact: true });
@@ -2121,6 +2124,47 @@ test("public document sharing opens in an anonymous browser and revokes the link
     expect((await anonymous.request.get(`${baseURL}/api/files`)).status()).toBe(
       401,
     );
+
+    const menu = reader.getByRole("button", { name: "分享文档" });
+    await menu.click();
+    await expect(reader.getByRole("menuitem")).toHaveText([
+      "打印 / 另存为 PDF",
+      "复制 Markdown 原文",
+      "下载 Markdown 文件",
+    ]);
+    const raw = readFileSync(
+      join(import.meta.dirname, "docs/image-lightbox.md"),
+    );
+    await anonymous.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: baseURL,
+    });
+    await reader.getByRole("menuitem", { name: "复制 Markdown 原文" }).click();
+    await expect(reader.getByText("已复制 Markdown 原文")).toBeVisible();
+    expect(await reader.evaluate(() => navigator.clipboard.readText())).toBe(
+      raw.toString("utf8"),
+    );
+    await menu.click();
+    const pendingDownload = reader.waitForEvent("download");
+    await reader.getByRole("menuitem", { name: "下载 Markdown 文件" }).click();
+    const download = await pendingDownload;
+    expect(download.suggestedFilename()).toBe("image-lightbox.md");
+    expect(readFileSync(await download.path())).toEqual(raw);
+    await menu.click();
+    await reader.getByRole("menuitem", { name: "打印 / 另存为 PDF" }).click();
+    const print = reader.getByRole("dialog", { name: "打印 / 另存为 PDF" });
+    const popup = reader.waitForEvent("popup");
+    await print.getByRole("button", { name: "打开打印预览" }).click();
+    const preview = await popup;
+    await expect(
+      preview.getByRole("heading", { name: "图片 Lightbox 回归文档" }),
+    ).toBeVisible();
+    await expect(print).toBeHidden();
+    await preview.close();
+    expect(
+      requests.some(
+        (path) => path.startsWith("/raw/") || path.startsWith("/api/shares"),
+      ),
+    ).toBe(false);
 
     await reader.setViewportSize({ width: 390, height: 844 });
     await reader.getByRole("button", { name: "打开文档目录" }).click();

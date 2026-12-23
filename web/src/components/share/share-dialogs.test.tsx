@@ -56,7 +56,9 @@ it("creates and copies the current document's link", async () => {
       .value,
   ).toBe("30m");
   await user.selectOptions(screen.getByLabelText("分享有效期"), "permanent");
-  expect(screen.getByText("分享后，此文档将在有效期内可公开访问")).toBeTruthy();
+  expect(
+    screen.getByText("有效期内，持链接者可下载原文，含 Frontmatter 和注释。"),
+  ).toBeTruthy();
   await user.click(create);
   const address = `${location.origin}/share/${id}`;
   const input = await screen.findByRole<HTMLInputElement>("textbox", {
@@ -81,7 +83,9 @@ it("creates and copies the current document's link", async () => {
       .querySelector("svg"),
   ).toBeNull();
   expect(
-    within(sharedDialog).queryByText("分享后，此文档将在有效期内可公开访问"),
+    within(sharedDialog).queryByText(
+      "有效期内，持链接者可下载原文，含 Frontmatter 和注释。",
+    ),
   ).toBeNull();
   expect(within(sharedDialog).queryByText(/剩余有效期/)).toBeNull();
   expect(

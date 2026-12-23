@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -141,9 +142,9 @@ func prepareShareRender(id, path string, hash [sha256.Size]byte, contents []byte
 	if err != nil {
 		return shareRenderEntry{}, err
 	}
-	document := publicDocumentResponse{Title: markdown.PreferredTitle(metadata, rendered.Title),
+	document := publicDocumentResponse{Filename: filepath.Base(path), Title: markdown.PreferredTitle(metadata, rendered.Title),
 		HTML: rendered.Body, TOC: tocEntriesFrom(rendered.Headings)}
-	size := len(id) + len(document.Title) + len(document.HTML) + 256
+	size := len(id) + len(document.Filename) + len(document.Title) + len(document.HTML) + 256
 	for reference := range references {
 		size += len(reference) + 32
 	}

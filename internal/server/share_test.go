@@ -213,7 +213,7 @@ func TestPublicShareLifecycleAndIsolation(t *testing.T) {
 	}
 	page := sharePagePrefix + share.ID
 	document := shareDocumentPrefix + share.ID
-	for _, path := range []string{page, document, page + "/assets/pictures/image%20one.png"} {
+	for _, path := range []string{page, document, document + "/raw", page + "/assets/pictures/image%20one.png"} {
 		response := fixture.call(http.MethodGet, path, "", nil, "", "")
 		expectShareStatus(t, response, http.StatusOK)
 		if response.Header().Get("Cache-Control") != "no-store" ||
@@ -225,7 +225,7 @@ func TestPublicShareLifecycleAndIsolation(t *testing.T) {
 	response := fixture.call(http.MethodGet, document, "", nil, "", "")
 	var public publicDocumentResponse
 	decodeJSON(t, response, &public)
-	if public.Title != "Public guide" || len(public.TOC) != 1 {
+	if public.Filename != "guide.md" || public.Title != "Public guide" || len(public.TOC) != 1 {
 		t.Fatalf("wrong public metadata: %+v", public)
 	}
 	for _, want := range []string{"asset.txt", "image%20one.png", "high.png", "#guide", "movie.mp4", "Download"} {
@@ -266,6 +266,7 @@ func TestPublicShareLifecycleAndIsolation(t *testing.T) {
 		t.Fatal("link moved to a different root after rebuild")
 	}
 	expectShareStatus(t, fixture.call(http.MethodDelete, shareManagementPrefix+share.ID, "", alice, shareTestOrigin, ""), http.StatusNoContent)
+	expectShareStatus(t, fixture.call(http.MethodGet, document+"/raw", "", nil, "", ""), http.StatusNotFound)
 	expectShareStatus(t, fixture.call(http.MethodGet, document, "", nil, "", ""), http.StatusNotFound)
 	expectShareStatus(t, fixture.call(http.MethodGet, page, "", nil, "", ""), http.StatusNotFound)
 	if strings.Contains(fixture.logs.String(), share.ID) || !strings.Contains(fixture.logs.String(), "[redacted]") {
@@ -476,5 +477,53 @@ func TestShareRejectsInvalidFrontMatterAndReadsRecreatedPath(t *testing.T) {
 	expectShareStatus(t, request, http.StatusOK)
 	if !strings.Contains(request.Body.String(), "Recreated") {
 		t.Fatal("recreated document did not restore its path-bound share")
+	}
+}
+
+func TestSharedMarkdownOnlyReadsCurrentShare(t *testing.T) {
+	fixture := newShareFixture(t)
+	share := fixture.create(t, fixture.login(t, "alice"), "guide.md", "", http.StatusCreated)
+	route := shareDocumentPrefix + share.ID + "/raw"
+	file := filepath.Join(fixture.docs, "guide.md")
+	const source = "---\ntitle: Guide\n---\n<!-- note -->\r\n[link](private.md)\r\n"
+	writeTestFile(t, file, source)
+	response := fixture.call(http.MethodGet, route+"?path=private.md", "", nil, "", "")
+	expectShareStatus(t, response, http.StatusOK)
+	if response.Body.String() != source || response.Header().Get("Content-Disposition") != "attachment" || response.Header().Get("Content-Type") != "text/markdown; charset=utf-8" {
+		t.Fatal("expected original Markdown as attachment")
+	}
+	expectShareStatus(t, fixture.call(http.MethodPost, route, "", nil, "", ""), http.StatusMethodNotAllowed)
+	expectShareStatus(t, fixture.call(http.MethodGet, route+"/private.md", "", nil, "", ""), http.StatusNotFound)
+	writeTestFile(t, file, "---\ntitle: [\n---\nsecret")
+	expectShareStatus(t, fixture.call(http.MethodGet, route, "", nil, "", ""), http.StatusUnprocessableEntity)
+}
+
+func TestShareLinkDoesNotGrantManagementAccess(t *testing.T) {
+	fixture := newShareFixture(t)
+	alice := fixture.login(t, "alice")
+	share := fixture.create(t, alice, "guide.md", "", http.StatusCreated)
+	item := shareManagementPrefix + share.ID
+	expectShareStatus(t, fixture.call(http.MethodPost, "/api/shares", "{}", nil, shareTestOrigin, ""), http.StatusUnauthorized)
+	expectShareStatus(t, fixture.call(http.MethodDelete, item, "", nil, shareTestOrigin, ""), http.StatusUnauthorized)
+	expectShareStatus(t, fixture.call(http.MethodGet, sharePagePrefix+share.ID+"/raw", "", nil, "", ""), http.StatusNotFound)
+	expectShareStatus(t, fixture.call(http.MethodGet, item, "", alice, "", ""), http.StatusMethodNotAllowed)
+	expectShareStatus(t, fixture.call(http.MethodDelete, shareManagementPrefix+"invalid", "", alice, shareTestOrigin, ""), http.StatusNotFound)
+	expectShareStatus(t, fixture.call(http.MethodDelete, "/api/shares", "", alice, shareTestOrigin, ""), http.StatusMethodNotAllowed)
+	expectShareStatus(t, fixture.call(http.MethodPost, "/api/shares", `{"shareId":"`+share.ID+`"}`, alice, shareTestOrigin, ""), http.StatusBadRequest)
+	expectShareStatus(t, fixture.call(http.MethodGet, shareDocumentPrefix+share.ID+"/raw", "", nil, "", ""), http.StatusOK)
+}
+
+func TestPublicShareFailsClosedWhenStoreUnavailable(t *testing.T) {
+	fixture := newShareFixture(t)
+	share := fixture.create(t, fixture.login(t, "alice"), "guide.md", "", http.StatusCreated)
+	if err := fixture.dataStore.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, route := range []string{sharePagePrefix + share.ID, shareDocumentPrefix + share.ID, shareDocumentPrefix + share.ID + "/raw"} {
+		response := fixture.call(http.MethodGet, route, "", nil, "", "")
+		expectShareStatus(t, response, http.StatusInternalServerError)
+		if strings.Contains(response.Body.String(), "Public guide") {
+			t.Fatal("response exposed document contents")
+		}
 	}
 }

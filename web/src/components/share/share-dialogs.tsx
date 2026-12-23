@@ -471,7 +471,7 @@ export function ShareDialog({
         <div className="space-y-1">
           <DialogTitle>确认分享文档？</DialogTitle>
           <DialogDescription>
-            分享后，此文档将在有效期内可公开访问
+            有效期内，持链接者可下载原文，含 Frontmatter 和注释。
           </DialogDescription>
         </div>
         <ShareDocumentDetails target={target}>

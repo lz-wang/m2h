@@ -101,6 +101,7 @@ import {
   TooltipTrigger,
 } from "./components/ui/tooltip";
 import { useAnnotations } from "./hooks/use-annotations";
+import { useCopyStatus } from "./hooks/use-copy-status";
 import { useIsMobile } from "./hooks/use-mobile";
 import {
   exportAnnotationsJSON,
@@ -301,23 +302,7 @@ function Reader({
     [filteredRoots],
   );
   const multiRoot = preview.roots.length > 1;
-  // Transient feedback for document-tree copy actions. One status line at a
-  // time, cleared by a timer; role=status announces it politely.
-  const [copyStatus, setCopyStatus] = useState<string | null>(null);
-  const copyStatusTimer = useRef(0);
-  const announceCopyStatus = useCallback((message: string) => {
-    setCopyStatus(message);
-    window.clearTimeout(copyStatusTimer.current);
-    copyStatusTimer.current = window.setTimeout(() => {
-      setCopyStatus(null);
-    }, 2_000);
-  }, []);
-  useEffect(
-    () => () => {
-      window.clearTimeout(copyStatusTimer.current);
-    },
-    [],
-  );
+  const { copyStatus, announceCopyStatus } = useCopyStatus();
   // Global search shortcut. The workspace-level search is available before
   // any document is selected — single file, directory and multi-root
   // workspaces alike. Since the top-bar search button was removed,
