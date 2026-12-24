@@ -1553,3 +1553,73 @@ func directoryTestUI() fstest.MapFS {
 		"index.html": &fstest.MapFile{Data: []byte(`<!doctype html><div id="root"></div>`)},
 	}
 }
+
+func TestWorkspaceSkipsDeniedSubtreesOnly(t *testing.T) {
+	first, second := t.TempDir(), t.TempDir()
+	locked := filepath.Join(second, "atlas", "drafts")
+	writeTestFile(t, filepath.Join(first, "orbit.md"), "# Zenith")
+	writeTestFile(t, filepath.Join(locked, "unlisted.md"), "# Zenith")
+	writeTestFile(t, filepath.Join(second, "atlas", "sky", "stars.md"), "# Zenith")
+	var logs bytes.Buffer
+	options := files.DiscoverOptions{Depth: 4, Log: &logs}
+	ws, err := newWorkspace([]files.Input{resolveTestInput(t, first), resolveTestInput(t, second)}, options, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := newDocumentHandler(ws, &logs, directoryTestUI())
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(locked, 0o755); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := os.ReadDir(locked); err == nil {
+		t.Skip("process can read restricted directories")
+	} else if !os.IsPermission(err) {
+		t.Fatal(err)
+	}
+	if _, err := files.Discover(context.Background(), second, options); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("strict discovery: %v", err)
+	}
+	response := performRequest(handler, http.MethodGet, "/api/files")
+	if response.Code != http.StatusOK {
+		t.Fatal(response.Body.String())
+	}
+	var listing fileListResponse
+	decodeJSON(t, response, &listing)
+	if len(listing.Roots) != 2 || len(listing.Roots[0].Files) != 1 || listing.Roots[0].Files[0].Path != "orbit.md" ||
+		len(listing.Roots[1].Files) != 1 || listing.Roots[1].Files[0].Path != "atlas/sky/stars.md" {
+		t.Fatalf("roots = %+v", listing.Roots)
+	}
+	if !strings.Contains(logs.String(), "drafts") {
+		t.Fatalf("missing warning: %s", logs.String())
+	}
+	if results := indexedSearchQuery(t, handler, "zenith").Results; len(results) != 2 {
+		t.Fatalf("results = %+v", results)
+	}
+	options.SkipUnreadableDirs = true
+	if _, err := files.Discover(context.Background(), locked, options); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("restricted root: %v", err)
+	}
+}
+
+func TestFileListLogsRuleErrorsPrivately(t *testing.T) {
+	root := t.TempDir()
+	writeTestFile(t, filepath.Join(root, "map.md"), "# Map")
+	if err := os.Mkdir(filepath.Join(root, ".gitignore"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	ws, err := newWorkspace([]files.Input{resolveTestInput(t, root)}, files.DiscoverOptions{Depth: 4, Log: &logs}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := newDocumentHandler(ws, &logs, directoryTestUI())
+	response := performRequest(handler, http.MethodGet, "/api/files")
+	assertJSONError(t, response, http.StatusInternalServerError)
+	if !strings.Contains(logs.String(), ".gitignore") || strings.Contains(response.Body.String(), ".gitignore") || strings.Contains(response.Body.String(), filepath.Base(root)) {
+		t.Fatalf("logs = %s, body = %s", logs.String(), response.Body.String())
+	}
+}

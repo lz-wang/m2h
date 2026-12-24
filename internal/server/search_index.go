@@ -197,6 +197,9 @@ func (index *searchIndex) acquire(ctx context.Context) (*searchSnapshot, error) 
 // exists.
 func (index *searchIndex) initialBuild(attempt *buildAttempt) {
 	snapshot, err := index.refresh(index.ctx, nil)
+	if err != nil && !errors.Is(err, context.Canceled) {
+		_, _ = fmt.Fprintf(index.logger, "m2h: build search index: %v\n", err)
+	}
 
 	index.mu.Lock()
 	index.refreshing = false

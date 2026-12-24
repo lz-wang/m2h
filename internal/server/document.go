@@ -113,6 +113,7 @@ type documentResponse struct {
 // are addressable: one root behaves exactly like the historical single-input// serving, several roots address documents through virtual root-prefixed
 // paths while each root keeps its own access boundary.
 type documentHandler struct {
+	logger    io.Writer
 	workspace workspace
 	ui        fs.FS
 	version   string
@@ -191,6 +192,7 @@ func newDocumentHandlerWithAuth(
 }
 
 func (handler *documentHandler) routes(logger io.Writer) http.Handler {
+	handler.logger = logger
 	// Tests assemble documentHandler literals directly; routes is the one
 	// constructor every serving path shares, so it fills in the defaults a
 	// fresh handler needs — the workspace discovery function and the search
@@ -276,6 +278,9 @@ func (handler *documentHandler) serveFiles(response http.ResponseWriter, request
 			if errors.Is(err, fs.ErrNotExist) {
 				discovered = files.Discovery{}
 			} else {
+				if handler.logger != nil {
+					_, _ = fmt.Fprintf(handler.logger, "m2h: list documents for %q: %v\n", root.scope.root, err)
+				}
 				writeJSONError(response, http.StatusInternalServerError, "discover Markdown files")
 				return
 			}

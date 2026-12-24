@@ -90,6 +90,7 @@ func (scope rootScope) discover(ctx context.Context) (files.Discovery, error) {
 		}
 		options := scope.discovery
 		options.Ignore = matcher
+		options.SkipUnreadableDirs = true
 		return files.Discover(ctx, scope.root, options)
 	}
 
