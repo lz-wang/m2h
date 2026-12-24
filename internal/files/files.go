@@ -3,6 +3,7 @@ package files
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -48,7 +49,9 @@ type DiscoverOptions struct {
 	// caller's Hidden option decides the value. Protected paths are pruned
 	// regardless of this flag.
 	SkipHidden bool
-	Log        io.Writer
+	// SkipUnreadableDirs permits partial results when a child directory denies access.
+	SkipUnreadableDirs bool
+	Log                io.Writer
 	// Ignore applies the root's publishing rules (.gitignore today) on top
 	// of the structural filters. A nil matcher disables the check entirely,
 	// so single-file inputs and opt-out callers keep their exact behavior.
@@ -155,6 +158,11 @@ func Discover(ctx context.Context, root string, options DiscoverOptions) (Discov
 	result := Discovery{}
 	err = filepath.WalkDir(input.Path, func(current string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
+			if options.SkipUnreadableDirs && current != input.Path && entry != nil &&
+				entry.IsDir() && errors.Is(walkErr, fs.ErrPermission) {
+				_, _ = fmt.Fprintf(logger, "m2h: cannot list %q, skipping subtree: %v\n", current, walkErr)
+				return filepath.SkipDir
+			}
 			return fmt.Errorf("walk %q: %w", current, walkErr)
 		}
 		if err := ctx.Err(); err != nil {
