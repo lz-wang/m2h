@@ -131,9 +131,9 @@ export interface DocumentLightboxProps {
   items: LightboxItem[];
   index: number;
   open: boolean;
-  onIndexChange(index: number): void;
-  onClose(): void;
-  onClosed(): void;
+  onIndexChange(this: void, index: number): void;
+  onClose(this: void): void;
+  onClosed(this: void): void;
 }
 
 export function DocumentLightbox({
@@ -150,7 +150,7 @@ export function DocumentLightbox({
     item: SVGLightboxItem;
   } | null>(null);
   const svgRequest = useRef(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: item changes invalidate pending SVG loads before a later response can replace the current visual.
+  // item changes invalidate pending SVG loads before a later response can replace the current visual.
   useEffect(() => {
     svgRequest.current++;
     return () => {
@@ -324,7 +324,7 @@ export function DocumentLightbox({
   // shows a frame carrying the previous item's transform — and an in-flight
   // drag dies with the switch (dragRef and the panning flag reset too) instead
   // of leaking pointer moves into the new item's pan.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: index is the deliberate re-run trigger — switching items must reset the viewing state even though the body never reads it.
+  // index is the deliberate re-run trigger — switching items must reset the viewing state even though the body never reads it.
   useLayoutEffect(() => {
     dragRef.current = null;
     setPanning(false);
@@ -674,7 +674,7 @@ export function DocumentLightbox({
                       width: `${renderedWidth}px`,
                       height: `${renderedHeight}px`,
                     }}
-                    // biome-ignore lint/security/noDangerouslySetInnerHtml: markup is serialized from the rendered SVG selected from the current document DOM.
+                    // oxlint-disable-next-line react/no-danger -- markup is serialized from the rendered SVG selected from the current document DOM.
                     dangerouslySetInnerHTML={{ __html: item.markup }}
                   />
                 )}

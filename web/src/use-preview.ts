@@ -75,23 +75,23 @@ export interface PreviewState {
   visualError: string | null;
   refresh(): Promise<void>;
   goHome(): void;
-  select(path: string, hash?: string): Promise<void>;
+  select(this: void, path: string, hash?: string): Promise<void>;
   // Fetches the open document's original Markdown source on demand (the
   // share menu's full-text copy); null when nothing is open.
   readCurrentMarkdown(): Promise<string | null>;
-  setMode(mode: Mode): void;
-  setWidth(width: DocumentWidth): void;
-  setTOC(toc: boolean): void;
-  setAnnotationsOpen(open: boolean): void;
-  replaceHash(id: string | null): void;
-  reportVisualError(message: string): void;
+  setMode(this: void, mode: Mode): void;
+  setWidth(this: void, width: DocumentWidth): void;
+  setTOC(this: void, toc: boolean): void;
+  setAnnotationsOpen(this: void, open: boolean): void;
+  replaceHash(this: void, id: string | null): void;
+  reportVisualError(this: void, message: string): void;
   retry(): Promise<void>;
 }
 
 type HistoryAction = "push" | "replace" | "none";
 
 export function usePreview(api: PreviewAPI = browserAPI): PreviewState {
-  const initialRoute = useRef(
+  const [initialRoute] = useState(() =>
     readRoute(
       window.location.pathname,
       window.location.search,
@@ -105,20 +105,18 @@ export function usePreview(api: PreviewAPI = browserAPI): PreviewState {
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [documentResponse, setDocumentResponse] =
     useState<DocumentResponse | null>(null);
-  const [mode, setModeState] = useState<Mode>(initialRoute.current.mode);
+  const [mode, setModeState] = useState<Mode>(initialRoute.mode);
   const resolvedMode = useTheme(mode);
-  const [width, setWidthState] = useState<DocumentWidth>(
-    initialRoute.current.width,
-  );
-  const [toc, setTOCState] = useState<boolean>(initialRoute.current.toc);
+  const [width, setWidthState] = useState<DocumentWidth>(initialRoute.width);
+  const [toc, setTOCState] = useState<boolean>(initialRoute.toc);
   const [annotationsOpen, setAnnotationsOpenState] = useState(
-    initialRoute.current.annotationsOpen,
+    initialRoute.annotationsOpen,
   );
   // A deep link already names its document, so the reader starts on the
   // document request itself; only a document-less URL must consult the file
   // list first (to pick the workspace default).
   const [phase, setPhase] = useState<PreviewPhase>(
-    initialRoute.current.path !== null ? "loading-document" : "loading-files",
+    initialRoute.path !== null ? "loading-document" : "loading-files",
   );
   const [filesLoading, setFilesLoading] = useState(true);
   const [homeRequest, setHomeRequest] = useState({
@@ -134,10 +132,10 @@ export function usePreview(api: PreviewAPI = browserAPI): PreviewState {
   const rootsRef = useRef<RootSummary[]>([]);
   const kindRef = useRef<PreviewKind | null>(null);
   const selectedPathRef = useRef<string | null>(null);
-  const modeRef = useRef<Mode>(initialRoute.current.mode);
-  const widthRef = useRef<DocumentWidth>(initialRoute.current.width);
-  const tocRef = useRef<boolean>(initialRoute.current.toc);
-  const annotationsOpenRef = useRef(initialRoute.current.annotationsOpen);
+  const modeRef = useRef<Mode>(initialRoute.mode);
+  const widthRef = useRef<DocumentWidth>(initialRoute.width);
+  const tocRef = useRef<boolean>(initialRoute.toc);
+  const annotationsOpenRef = useRef(initialRoute.annotationsOpen);
   const listController = useRef<AbortController | null>(null);
   const documentController = useRef<AbortController | null>(null);
   const documentRequest = useRef(0);
@@ -357,7 +355,7 @@ export function usePreview(api: PreviewAPI = browserAPI): PreviewState {
   }, [loadWorkspaceDefault]);
 
   useEffect(() => {
-    const route = initialRoute.current;
+    const route = initialRoute;
     if (route.path !== null) {
       // A deep link names its document: the reader fetches it right away
       // while the sidebar's file list loads beside it — neither waits for
@@ -369,7 +367,7 @@ export function usePreview(api: PreviewAPI = browserAPI): PreviewState {
       return;
     }
     void loadWorkspaceDefault();
-  }, [fetchFileList, loadDocument, loadWorkspaceDefault]);
+  }, [fetchFileList, initialRoute, loadDocument, loadWorkspaceDefault]);
 
   useEffect(() => {
     const handlePopState = () => {

@@ -48,7 +48,7 @@ export default defineConfig({
   webServer: {
     cwd: import.meta.dirname,
     command: [
-      "npm run build",
+      "pnpm run build",
       "cd ..",
       "mkdir -p build/e2e",
       "go build -tags webui -trimpath -buildvcs=false -o build/e2e/m2h .",

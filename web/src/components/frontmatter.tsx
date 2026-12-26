@@ -92,7 +92,7 @@ export function FrontMatterPanel({
         <table className="frontmatter-table">
           <tbody>
             {frontmatter.entries.map((entry, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: frontmatter keys may repeat within one document
+              // frontmatter keys may repeat within one document
               <tr key={`${entry.key}-${index}`}>
                 <th scope="row">{entry.key}</th>
                 <td>

@@ -19,7 +19,7 @@ export function ManagementDialog({
   sharesEnabled,
 }: {
   open: boolean;
-  onOpenChange(open: boolean): void;
+  onOpenChange(this: void, open: boolean): void;
   reader: ReaderPreferences;
   annotationsEnabled: boolean;
   tokensEnabled: boolean;

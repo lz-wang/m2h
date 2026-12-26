@@ -391,13 +391,13 @@ function delayedAnchorSource(): string {
 for (const browserName of ["chromium", "webkit"] as const) {
   test.describe(`asynchronous export anchors in ${browserName}`, () => {
     const engineTest = test.extend<{ enginePage: Page }>({
-      enginePage: async ({ playwright }, use) => {
+      enginePage: async ({ playwright }, providePage) => {
         const browser = await playwright[browserName].launch();
         const page = await browser.newPage({
           baseURL: "http://127.0.0.1:8873",
         });
         try {
-          await use(page);
+          await providePage(page);
         } finally {
           await browser.close();
         }

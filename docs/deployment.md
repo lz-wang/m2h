@@ -5,7 +5,7 @@ tags:
   - 部署
   - 安全
 create_date: 2026-08-30
-update_date: 2026-12-26
+update_date: 2026-12-27
 ---
 
 # VPS 部署指南
@@ -301,9 +301,10 @@ curl -I https://example.com/docs/doc/README.md
 
 ### 独立代理 Smoke
 
-仓库维护者可在安装 Nginx 与 Python 3 后验证实际代理行为：
+仓库维护者可安装 Nginx、Python 3 和 Go 验证实际代理行为。构建还需要 Node.js 26 和 `web/package.json` 指定的 pnpm 版本。
 
 ```console
+make web-ci-install
 make build
 python3 scripts/nginx-smoke.py ./m2h
 ```

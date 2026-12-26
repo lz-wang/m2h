@@ -16,16 +16,16 @@ const minAutoSearchRunes = 2;
 
 export interface UseSearchState {
   query: string;
-  setQuery(query: string): void;
+  setQuery(this: void, query: string): void;
   results: SearchResult[];
   phase: SearchPhase;
   error: string | null;
   // Resets everything back to idle — used when the search dialog closes.
-  reset(): void;
+  reset(this: void): void;
 }
 
 function runeCount(value: string): number {
-  return [...value].length;
+  return Array.from(value).length;
 }
 
 function isAbortError(reason: unknown): boolean {

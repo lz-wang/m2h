@@ -1,3 +1,4 @@
+import { jsonBody } from "@/test/request";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -128,7 +129,7 @@ describe("useAuth", () => {
     const loginCall = fetchMock.mock.calls[2];
     expect(loginCall?.[0]).toBe("/api/auth/login");
     expect(String(loginCall?.[1]?.method)).toBe("POST");
-    const body = JSON.parse(String(loginCall?.[1]?.body)) as {
+    const body = JSON.parse(jsonBody(loginCall?.[1]?.body)) as {
       username: string;
       password: string;
     };

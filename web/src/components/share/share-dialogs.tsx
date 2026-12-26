@@ -46,7 +46,6 @@ function useShareList(open: boolean, document?: DocumentRef) {
   const [revision, setRevision] = useState(0);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    void revision;
     if (!open) {
       setShares(null);
       return;
@@ -132,7 +131,7 @@ function ShareActions({
   onRevoke,
 }: {
   share: DocumentShare;
-  onRevoke(): void;
+  onRevoke(this: void): void;
 }) {
   return (
     <div className="flex items-center justify-center gap-1">
@@ -215,8 +214,8 @@ function ConfirmRevoke({
   modal = false,
 }: {
   share: DocumentShare;
-  onCancel(): void;
-  onRevoked(): void;
+  onCancel(this: void): void;
+  onRevoked(this: void): void;
   modal?: boolean;
 }) {
   const [pending, setPending] = useState(false);
@@ -338,8 +337,8 @@ function SharedDocumentDialog({
 }: {
   target: ShareTarget;
   share: DocumentShare;
-  onClose(): void;
-  onRevoked(): void;
+  onClose(this: void): void;
+  onRevoked(this: void): void;
 }) {
   const [confirming, setConfirming] = useState(false);
   return (
@@ -408,7 +407,7 @@ export function ShareDialog({
   onClose,
 }: {
   target: ShareTarget;
-  onClose(): void;
+  onClose(this: void): void;
 }) {
   const { shares, setShares, error, now, retry } = useShareList(
     true,

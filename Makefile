@@ -7,7 +7,7 @@
 .PHONY: \
 	build build-all build-os dist \
 	test coverage check format setup upgrade clean version help ci \
-	web-install web-ci-install web-lint web-build web-test web-e2e web-format \
+	web-install web-ci-install web-check web-lint web-build web-test web-e2e web-format \
 	_build-platform _install-go-tools _check-go-format _check-go-mod
 
 BINARY_NAME := m2h
@@ -18,7 +18,7 @@ COVERAGE_OUT := coverage.out
 COVERAGE_HTML := coverage.html
 
 GO := go
-NPM := npm
+PNPM ?= pnpm
 TAR := tar
 ZIP := zip
 GOIMPORTS_REVISER := goimports-reviser
@@ -161,7 +161,7 @@ coverage:
 ## Run read-only static checks and tests.
 check: _check-go-format _check-go-mod
 	@$(GO) vet ./...
-	@$(MAKE) --no-print-directory web-lint
+	@$(MAKE) --no-print-directory web-check
 	@$(MAKE) --no-print-directory test
 
 _check-go-format:
@@ -202,35 +202,39 @@ ci: _install-go-tools web-ci-install
 upgrade:
 	@$(GO) get -u ./...
 	@$(GO) mod tidy
-	@cd "$(WEB_DIR)" && $(NPM) update
+	@cd "$(WEB_DIR)" && $(PNPM) update
 
 ## Install Web dependencies locally.
 web-install:
-	@cd "$(WEB_DIR)" && $(NPM) install
+	@cd "$(WEB_DIR)" && $(PNPM) install
 
 ## Install exact Web dependencies in CI.
 web-ci-install:
-	@cd "$(WEB_DIR)" && $(NPM) ci
+	@cd "$(WEB_DIR)" && $(PNPM) install --frozen-lockfile
 
-## Check Web sources with Biome.
+## Check Web lint, types and formatting.
+web-check:
+	@cd "$(WEB_DIR)" && $(PNPM) run check
+
+## Lint Web sources with Oxlint.
 web-lint:
-	@cd "$(WEB_DIR)" && $(NPM) run lint
+	@cd "$(WEB_DIR)" && $(PNPM) run lint
 
 ## Build React WebUI for Go embedding.
 web-build:
-	@cd "$(WEB_DIR)" && $(NPM) run build
+	@cd "$(WEB_DIR)" && $(PNPM) run build
 
 ## Run Web tests with Vitest.
 web-test:
-	@cd "$(WEB_DIR)" && $(NPM) run test
+	@cd "$(WEB_DIR)" && $(PNPM) run test
 
 ## Run WebUI browser regression tests with Playwright.
 web-e2e:
-	@cd "$(WEB_DIR)" && $(NPM) run test:e2e
+	@cd "$(WEB_DIR)" && $(PNPM) run test:e2e
 
-## Format Web sources with Biome.
+## Format Web sources with Oxfmt.
 web-format:
-	@cd "$(WEB_DIR)" && $(NPM) run format
+	@cd "$(WEB_DIR)" && $(PNPM) run format
 
 ## Remove binaries, logs, coverage files and dist/.
 clean:
@@ -266,7 +270,10 @@ help:
 	@echo ""
 	@echo "Web:"
 	@echo "  make web-install    Install Web dependencies"
-	@echo "  make web-lint       Check Web sources"
+	@echo "  make web-ci-install Install Web dependencies from the lockfile"
+	@echo "  make web-check      Check Web lint, types and formatting"
+	@echo "  make web-lint       Lint Web sources"
+	@echo "  make web-format     Format Web sources"
 	@echo "  make web-build      Build WebUI"
 	@echo "  make web-test       Run Web tests"
 	@echo "  make web-e2e        Run WebUI browser regression tests"

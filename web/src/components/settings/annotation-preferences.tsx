@@ -7,7 +7,7 @@ interface Preferences {
 }
 const defaults: Preferences = { hideInvalid: false };
 const Context = createContext<
-  Preferences & { update(change: Partial<Preferences>): void }
+  Preferences & { update(this: void, change: Partial<Preferences>): void }
 >({ ...defaults, update: () => {} });
 export function useAnnotationPreferences() {
   return useContext(Context);

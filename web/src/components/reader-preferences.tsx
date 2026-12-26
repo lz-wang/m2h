@@ -78,7 +78,7 @@ export function PreferenceMenuOptions<Value extends string>({
 }: {
   options: { value: Value; label: string; icon: typeof Sun }[];
   value: Value;
-  onChange(value: Value): void;
+  onChange(this: void, value: Value): void;
 }) {
   return (
     <Menu.RadioGroup
@@ -111,7 +111,7 @@ export function DocumentWidthMenu({
   onChange,
 }: {
   width: DocumentWidth;
-  onChange(width: DocumentWidth): void;
+  onChange(this: void, width: DocumentWidth): void;
 }) {
   const current =
     documentWidths.find((item) => item.value === width) ?? documentWidths[0];
@@ -167,7 +167,7 @@ export function ThemeMenu({
   onChange,
 }: {
   mode: Mode;
-  onChange(mode: Mode): void;
+  onChange(this: void, mode: Mode): void;
 }) {
   const currentLabel = modes.find((item) => item.value === mode)?.label ?? mode;
   const CurrentIcon =

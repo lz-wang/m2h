@@ -29,7 +29,7 @@ import { ShareDialog } from "./share-dialogs";
 
 type MenuProps = {
   document: DocumentResponse;
-  onStatus(message: string): void;
+  onStatus(this: void, message: string): void;
 } & (
   | { shareId: string }
   | { sharesEnabled: boolean; getMarkdown: PreviewAPI["getMarkdown"] }

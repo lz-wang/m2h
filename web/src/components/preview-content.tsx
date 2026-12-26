@@ -41,15 +41,15 @@ interface PreviewContentProps {
   html: string | null;
   frontmatter: FrontMatter | null;
   resolvedMode: ResolvedMode;
-  onRetry(): void;
-  onClick?(event: ReactMouseEvent<HTMLElement>): void;
-  onKeyDown?(event: ReactKeyboardEvent<HTMLElement>): void;
-  onErrorCapture?(event: SyntheticEvent<HTMLElement>): void;
-  onVisualError(message: string): void;
+  onRetry(this: void): void;
+  onClick?(this: void, event: ReactMouseEvent<HTMLElement>): void;
+  onKeyDown?(this: void, event: ReactKeyboardEvent<HTMLElement>): void;
+  onErrorCapture?(this: void, event: SyntheticEvent<HTMLElement>): void;
+  onVisualError(this: void, message: string): void;
   // Notified once the mounted body's rich-content rendering has settled —
   // after Mermaid/KaTeX/table enhancement, so annotation anchoring sees
   // the final DOM shape. Only the "ready" phase fires it.
-  onBodyReady?(root: HTMLElement): void;
+  onBodyReady?(this: void, root: HTMLElement): void;
 }
 
 export function PreviewContent({
@@ -91,7 +91,9 @@ export function PreviewContent({
   const resolvedModeRef = useRef<ResolvedMode>(resolvedMode);
   const renderedModeRef = useRef<ResolvedMode | null>(null);
   const paintedModeRef = useRef<ResolvedMode | null>(null);
-  resolvedModeRef.current = resolvedMode;
+  useLayoutEffect(() => {
+    resolvedModeRef.current = resolvedMode;
+  }, [resolvedMode]);
 
   // React owns the <article> container; the Markdown body DOM is owned by
   // the rich-content renderer. Mounting the parsed body in a layout effect
@@ -174,8 +176,6 @@ export function PreviewContent({
   useEffect(() => {
     // `html` re-arms this effect on every body swap; the generation guard
     // below discards notifications from a body the reader has left.
-    void html;
-    void onVisualError;
     if (phase !== "ready" || !needsBodyIndex) {
       return;
     }
@@ -363,6 +363,7 @@ export function PreviewContent({
           <p>当前文档无内容</p>
         </section>
       ) : (
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Delegate events from links and controls in server-rendered HTML.
         <article
           ref={contentRef}
           className="markdown-body reader-document"

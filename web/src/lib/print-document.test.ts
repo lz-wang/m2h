@@ -170,10 +170,10 @@ it("counts a rich-content failure as a preparation warning", async () => {
 
 it("rejects promptly when the caller aborts", async () => {
   const controller = new AbortController();
-  controller.abort();
+  controller.abort(new Error("print cancelled"));
   await expect(
     preparePrintDocument(source("<p>x</p>"), controller.signal),
-  ).rejects.toThrow();
+  ).rejects.toThrow("print cancelled");
 });
 
 it("removes lightbox controls and marks visual blocks for pagination", async () => {

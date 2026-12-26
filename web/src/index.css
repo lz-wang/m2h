@@ -204,7 +204,7 @@ body,
 }
 
 .tree-scroll [data-slot="scroll-area-viewport"] {
-  /* biome-ignore lint/complexity/noImportantStyles: Base UI sets `overflow: scroll` as an inline style on the viewport; only an important author declaration can forbid the x axis while keeping the tree's boundary in CSS (see the block comment above). */
+  /* Base UI sets `overflow: scroll` as an inline style on the viewport; only an important author declaration can forbid the x axis while keeping the tree's boundary in CSS (see the block comment above). */
   overflow-x: hidden !important;
   overscroll-behavior-y: contain;
   overflow-anchor: none;
@@ -1838,7 +1838,7 @@ body,
 }
 
 .reader-toc-sheet-scroll [data-slot="scroll-area-viewport"] {
-  /* biome-ignore lint/complexity/noImportantStyles: Base UI sets `overflow: scroll` as an inline style on the viewport; only an important author declaration can forbid the x axis (same vertical-only contract as .tree-scroll). */
+  /* Base UI sets `overflow: scroll` as an inline style on the viewport; only an important author declaration can forbid the x axis (same vertical-only contract as .tree-scroll). */
   overflow-x: hidden !important;
   overscroll-behavior-y: contain;
 }

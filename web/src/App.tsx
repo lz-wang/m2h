@@ -383,7 +383,9 @@ function Reader({
     annotationIdentity?.documentHash,
   ]);
   const currentAnnotationIdentity = useRef(annotationIdentity);
-  currentAnnotationIdentity.current = annotationIdentity;
+  useLayoutEffect(() => {
+    currentAnnotationIdentity.current = annotationIdentity;
+  }, [annotationIdentity]);
   const annotations = useAnnotations(annotationsEnabled, annotationIdentity);
   const annotationsOpen =
     annotationsEnabled &&
@@ -440,7 +442,7 @@ function Reader({
   const annotationLayerRef = useRef<AnnotationHighlightLayer | null>(null);
   const annotationPositionsRef = useRef<Map<string, TextPosition>>(new Map());
   const workspaceRoot = preview.selectedPath === null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Reset the floating card when its document changes.
+  // Reset the floating card when its document changes.
   useLayoutEffect(() => {
     setAnnotationPopups([]);
     return () => {
@@ -461,7 +463,9 @@ function Reader({
   // equals the loaded hash may trust its stored position, one from an
   // older version must re-earn it through context.
   const annotationDocumentHashRef = useRef<string | null>(null);
-  annotationDocumentHashRef.current = annotationIdentity?.documentHash ?? null;
+  useLayoutEffect(() => {
+    annotationDocumentHashRef.current = annotationIdentity?.documentHash ?? null;
+  }, [annotationIdentity?.documentHash]);
   if (annotationLayerRef.current === null) {
     annotationLayerRef.current = new AnnotationHighlightLayer();
   }
@@ -1012,7 +1016,9 @@ function Reader({
   // A ref rather than a dep — the effect must key on position changes only,
   // not re-run when the phase flips.
   const spyReadyRef = useRef(false);
-  spyReadyRef.current = preview.phase === "ready";
+  useLayoutEffect(() => {
+    spyReadyRef.current = preview.phase === "ready";
+  }, [preview.phase]);
   useEffect(() => {
     if (!spyReadyRef.current) {
       return;
@@ -1470,7 +1476,7 @@ function Reader({
             </div>
           </header>
 
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: Pointer tracking reads text highlight geometry; existing text remains selectable. */}
+          {/* Pointer tracking reads text highlight geometry; existing text remains selectable. */}
           <div
             className="reader-main"
             ref={readerMainRef}
@@ -1600,7 +1606,7 @@ function Reader({
                 ) : null}
                 {preview.toc && tocItems.length > 0 && annotationsOpen ? (
                   <>
-                    {/* biome-ignore lint/a11y/useSemanticElements: This focusable separator supports pointer and keyboard resizing. */}
+                    {/* This focusable separator supports pointer and keyboard resizing. */}
                     <div
                       role="separator"
                       aria-label="调整目录与标注高度"
@@ -1608,6 +1614,7 @@ function Reader({
                       aria-valuenow={tocShare}
                       aria-valuemin={20}
                       aria-valuemax={80}
+                      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The splitter supports keyboard resizing.
                       tabIndex={0}
                       className="reader-rail-resize sidebar-rail-line"
                       onPointerDown={(event) =>
@@ -1894,9 +1901,9 @@ function SidebarResizeHandle({
   onResizeEnd,
 }: {
   width: number;
-  onResize(width: number): void;
-  onResizeStart(): void;
-  onResizeEnd(): void;
+  onResize(this: void, width: number): void;
+  onResizeStart(this: void): void;
+  onResizeEnd(this: void): void;
 }) {
   const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -1951,7 +1958,7 @@ function RightSidebarResizeHandle({
   onResize,
 }: {
   width: number;
-  onResize(width: number): void;
+  onResize(this: void, width: number): void;
 }) {
   const drag = useRef<{
     inset: HTMLElement;
@@ -1976,7 +1983,7 @@ function RightSidebarResizeHandle({
   );
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: This focusable separator adjusts the width with pointer and keyboard input.
+    // This focusable separator adjusts the width with pointer and keyboard input.
     <div
       role="separator"
       aria-label="调整右侧边栏宽度"
@@ -1984,6 +1991,7 @@ function RightSidebarResizeHandle({
       aria-valuemin={rightSidebarMinWidth}
       aria-valuemax={rightSidebarMaxWidth}
       aria-valuenow={width}
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The splitter supports keyboard resizing.
       tabIndex={0}
       className="reader-rail-width-resize sidebar-rail-line"
       title="拖动或按方向键调整右侧边栏宽度"

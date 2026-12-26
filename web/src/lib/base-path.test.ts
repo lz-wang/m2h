@@ -17,10 +17,9 @@ describe.each(["", "/docs", "/apps/docs"])("deployment prefix %s", (base) => {
     expect(appPath("/api/files")).toBe(`${base}/api/files`);
     expect(stripBasePath(`${base}/doc/a.md`)).toBe("/doc/a.md");
     expect(stripBasePath(base || "/")).toBe("/");
-    if (base !== "") {
-      expect(stripBasePath(`${base}-other/doc/a.md`)).toBeNull();
-      expect(readRoute("/doc/a.md", "").path).toBeNull();
-    }
+    const unrelated = `${base}-other/doc/a.md`;
+    expect(stripBasePath(unrelated)).toBe(base ? null : unrelated);
+    expect(readRoute("/doc/a.md", "").path).toBe(base ? null : "a.md");
     const options = {
       mode: "dark",
       width: "wide",

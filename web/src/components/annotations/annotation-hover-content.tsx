@@ -15,7 +15,7 @@ export function AnnotationHoverList({
   onSelect,
 }: {
   items: AnnotationItem[];
-  onSelect(id: string): void;
+  onSelect(this: void, id: string): void;
 }) {
   return (
     <>
@@ -58,11 +58,11 @@ export function AnnotationHoverDetail({
 }: {
   item: AnnotationItem;
   editing: boolean;
-  onEditingChange(editing: boolean): void;
+  onEditingChange(this: void, editing: boolean): void;
   onBack?: () => void;
   onCopy?: (format: AnnotationCopyFormat) => Promise<boolean>;
-  onSave(comment: string, color: AnnotationColor): Promise<boolean>;
-  onDelete(): void;
+  onSave(this: void, comment: string, color: AnnotationColor): Promise<boolean>;
+  onDelete(this: void): void;
   deleting: boolean;
   deleteError?: string;
 }) {
@@ -101,7 +101,7 @@ export function AnnotationHoverDetail({
           返回标注列表
         </Button>
       ) : null}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: The edit button provides the keyboard equivalent of this shortcut. */}
+      {/* The edit button provides the keyboard equivalent of this shortcut. */}
       <div
         className="annotation-comment-box"
         data-annotation-color={item.color}
