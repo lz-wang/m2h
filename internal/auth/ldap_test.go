@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -265,6 +266,32 @@ func TestLDAPCancelledContextRefuses(t *testing.T) {
 func TestNewLDAPAuthenticatorRequiresCompleteConfig(t *testing.T) {
 	if _, err := NewLDAPAuthenticator(LDAPConfig{}); err == nil {
 		t.Fatalf("empty config accepted")
+	}
+}
+
+func TestDialLDAPPlaintextRequiresOptIn(t *testing.T) {
+	for _, plaintext := range []bool{false, true} {
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Accept TCP but reject StartTLS by closing the connection.
+		go func() {
+			if peer, err := listener.Accept(); err == nil {
+				peer.Close()
+			}
+		}()
+		conn, err := dialLDAP(LDAPConfig{URL: "ldap://" + listener.Addr().String(), Plaintext: plaintext})
+		listener.Close()
+		if conn != nil {
+			conn.Close()
+		}
+		if plaintext && err != nil {
+			t.Fatalf("plaintext dial failed: %v", err)
+		}
+		if !plaintext && (err == nil || !strings.Contains(err.Error(), "StartTLS")) {
+			t.Fatalf("expected StartTLS failure, got %v", err)
+		}
 	}
 }
 

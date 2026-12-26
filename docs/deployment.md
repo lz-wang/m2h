@@ -5,12 +5,12 @@ tags:
   - 部署
   - 安全
 create_date: 2026-08-30
-update_date: 2026-12-23
+update_date: 2026-12-26
 ---
 
 # VPS 部署指南
 
-m2h 是面向**可信 Markdown 内容**的轻量只读 Web 文档服务：它负责安全地把显式指定的文档 root 暴露为 Web 内容；TLS 和公网访问控制由反向代理负责，身份认证既可交给反向代理，也可启用 m2h 内置认证（见[内置认证](#内置认证可选-v0270-起)一节）。本文给出把 m2h 作为 systemd 常驻服务、经 Nginx 对外发布的推荐配置。
+m2h 是面向**可信 Markdown 内容**的轻量只读 Web 文档服务：它负责安全地把显式指定的文档 root 暴露为 Web 内容；TLS 和公网访问控制由反向代理负责，身份认证既可交给反向代理，也可启用 m2h 内置认证（见[内置认证](#内置认证可选v0270-起)一节）。本文给出把 m2h 作为 systemd 常驻服务、经 Nginx 对外发布的推荐配置。
 
 ## 目标架构
 
@@ -324,7 +324,7 @@ m2h 自带可选的认证与协作层。默认启动（不带 `--auth`）保持�
 M2H_LOCAL_USERS_JSON='{"alice":"password-1"}' \
   m2h docs --auth local --host 127.0.0.1 /srv/docs
 
-# LDAP（LDAPS 或 StartTLS + 用户白名单）
+# LDAP（LDAPS + 用户白名单）
 M2H_LDAP_URL=ldaps://ldap.example.internal:636 \
 M2H_LDAP_BIND_DN='uid=service,ou=people,dc=example,dc=internal' \
 M2H_LDAP_BIND_PASSWORD=... \
@@ -334,6 +334,17 @@ M2H_LDAP_ALLOWED_USERS='alice,bob' \
   m2h docs --auth ldap /srv/docs
 ```
 
+使用 StartTLS 时，将示例中的地址改为 `M2H_LDAP_URL=ldap://ldap.example.internal:389`。如果 StartTLS 失败，m2h 会断开连接。
+
+如果目录不支持 TLS，请仅在回环连接或加密隧道内使用明文 LDAP。保留其余 LDAP 参数，将示例中的地址行替换为以下两行。
+
+```console
+M2H_LDAP_URL=ldap://127.0.0.1:389 \
+M2H_LDAP_PLAINTEXT=true \
+```
+
+**警告** 明文 LDAP 会以明文传输服务账号和登录用户的密码。浏览器与 m2h 之间的 HTTPS 无法保护这段连接。
+
 ### 配置一览
 
 | 变量 / 参数 | 作用 |
@@ -341,6 +352,7 @@ M2H_LDAP_ALLOWED_USERS='alice,bob' \
 | `--auth <none\|local\|ldap>` | 认证模式；默认 `none`。仅设置环境变量不会启用认证 |
 | `--data-dir` / `M2H_DATA_DIR` | SQLite 数据目录（默认为各操作系统用户数据目录下的 `m2h`）；不得位于任何发布的文档目录内 |
 | `M2H_LOCAL_USERS_JSON` | 本地账号表，JSON 对象；值支持 `$argon2id$…` PHC 哈希 |
+| `M2H_LDAP_PLAINTEXT` | 默认 `false`。设为 `true` 时，`ldap://` 跳过 StartTLS。与 `ldaps://` 同时启用时，服务拒绝启动 |
 | `M2H_LDAP_*` | LDAP 连接、服务账号、检索基准/过滤器与白名单；过滤器中的 `%s` 会经 `ldap.EscapeFilter` 转义 |
 | `M2H_PUBLIC_URL` | 对外完整 URL（如 `https://docs.example.com/docs`）；为 https 时会话 Cookie 附加 `Secure`。反向代理部署须设置此项，状态变更请求的 Origin 必须匹配其协议、主机和端口。m2h 不信任 `X-Forwarded-Proto` |
 
