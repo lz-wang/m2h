@@ -6,6 +6,7 @@
 
 .PHONY: \
 	build build-all build-os dist \
+	go-check go-test go-build \
 	test coverage check format setup upgrade clean version help ci \
 	web-install web-ci-install web-check web-lint web-build web-test web-e2e web-format \
 	_build-platform _install-go-tools _check-go-format _check-go-mod
@@ -17,7 +18,8 @@ WEB_DIR := web
 COVERAGE_OUT := coverage.out
 COVERAGE_HTML := coverage.html
 
-GO := go
+GO ?= go
+GO_PACKAGES ?= ./...
 PNPM ?= pnpm
 TAR := tar
 ZIP := zip
@@ -147,22 +149,32 @@ dist: clean build-all
 	@echo "[m2h] distributions -> $(DIST_DIR)/"
 
 ## Run Go and Web tests.
-test:
-	@echo "[m2h] test Go"
-	@$(GO) test -timeout 30s ./...
+test: go-test
 	@$(MAKE) --no-print-directory web-test
 
 ## Generate Go coverage files for Codecov and local inspection.
 coverage:
 	@rm -f "$(COVERAGE_OUT)" "$(COVERAGE_HTML)"
-	@$(GO) test -timeout 30s -covermode=atomic -coverprofile="$(COVERAGE_OUT)" ./...
+	@$(GO) test -timeout 30s -covermode=atomic -coverprofile="$(COVERAGE_OUT)" $(GO_PACKAGES)
 	@$(GO) tool cover -html="$(COVERAGE_OUT)" -o "$(COVERAGE_HTML)"
 
 ## Run read-only static checks and tests.
-check: _check-go-format _check-go-mod
-	@$(GO) vet ./...
+check: go-check
 	@$(MAKE) --no-print-directory web-check
 	@$(MAKE) --no-print-directory test
+
+## Run Go format, module and vet checks.
+go-check: _check-go-format _check-go-mod
+	@$(GO) vet $(GO_PACKAGES)
+
+## Run Go tests.
+go-test:
+	@echo "[m2h] test Go"
+	@$(GO) test -timeout 30s $(GO_PACKAGES)
+
+## Compile-check every Go package without the WebUI tag.
+go-build:
+	@$(GO) build $(GO_PACKAGES)
 
 _check-go-format:
 	@$(GOIMPORTS_REVISER) \
@@ -171,7 +183,7 @@ _check-go-format:
 		-imports-order std,general,company,project,blanked,dotted \
 		-list-diff \
 		-set-exit-status \
-		./...
+		$(GO_PACKAGES)
 
 _check-go-mod:
 	@$(GO) mod tidy -diff
@@ -267,6 +279,11 @@ help:
 	@echo "  make clean          Remove generated files"
 	@echo "  make version        Print the embedded version"
 	@echo "  make help           Show this help"
+	@echo ""
+	@echo "Go:"
+	@echo "  make go-check       Run Go format, module and vet checks"
+	@echo "  make go-test        Run Go tests"
+	@echo "  make go-build       Compile-check Go packages without the WebUI tag"
 	@echo ""
 	@echo "Web:"
 	@echo "  make web-install    Install Web dependencies"
