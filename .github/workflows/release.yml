@@ -43,7 +43,7 @@ jobs:
             echo "Error: use a release tag in vX.Y.Z format. Received ${TAG}." >&2
             exit 2
           fi
-          if [[ ! -f go.mod || ! -f web/package-lock.json ]]; then
+          if [[ ! -f go.mod || ! -f web/pnpm-lock.yaml ]]; then
             echo "Error: project implementation manifests are missing"
             exit 2
           fi
@@ -118,12 +118,17 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
         with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package_json_file: web/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Set up Go
         uses: actions/setup-go@v6

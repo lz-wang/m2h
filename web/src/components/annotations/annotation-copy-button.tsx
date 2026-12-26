@@ -19,7 +19,7 @@ export function AnnotationCopyButton({
   format: AnnotationCopyFormat;
   label: string;
   disabled?: boolean;
-  onCopy(): Promise<boolean>;
+  onCopy(this: void): Promise<boolean>;
 }) {
   const { state, copy, feedback } = useAnnotationCopy(onCopy);
   const Icon = format === "markdown" ? FileText : FileJson;

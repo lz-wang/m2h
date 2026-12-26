@@ -158,11 +158,8 @@ describe("renderRichContent", () => {
   });
 
   it("adds a copy control that uses execCommand on HTTP", async () => {
-    const restoreExecCommand = replaceProperty(
-      document,
-      "execCommand",
-      vi.fn(() => true),
-    );
+    const execCommand = vi.fn(() => true);
+    const restoreExecCommand = replaceProperty(document, "execCommand", execCommand);
     try {
       const { renderRichContent } = await import("./render-rich-content");
       const root = document.createElement("div");
@@ -196,7 +193,7 @@ describe("renderRichContent", () => {
         expect(button.getAttribute("aria-label")).toBe("代码已复制"),
       );
       expect(button.title).toBe("已复制");
-      expect(document.execCommand).toHaveBeenCalledWith("copy");
+      expect(execCommand).toHaveBeenCalledWith("copy");
     } finally {
       restoreExecCommand();
     }
@@ -215,11 +212,8 @@ describe("renderRichContent", () => {
     const restoreClipboard = replaceProperty(navigator, "clipboard", {
       writeText,
     });
-    const restoreExecCommand = replaceProperty(
-      document,
-      "execCommand",
-      vi.fn(() => true),
-    );
+    const execCommand = vi.fn(() => true);
+    const restoreExecCommand = replaceProperty(document, "execCommand", execCommand);
     try {
       const { renderRichContent } = await import("./render-rich-content");
       const root = document.createElement("div");
@@ -234,7 +228,7 @@ describe("renderRichContent", () => {
       await waitFor(() =>
         expect(buttons[0]?.getAttribute("aria-label")).toBe("代码已复制"),
       );
-      expect(document.execCommand).toHaveBeenCalledWith("copy");
+      expect(execCommand).toHaveBeenCalledWith("copy");
 
       buttons[1]?.click();
       await waitFor(() =>
@@ -242,7 +236,7 @@ describe("renderRichContent", () => {
       );
       expect(writeText).toHaveBeenCalledWith("first");
       expect(writeText).toHaveBeenCalledWith("second");
-      expect(document.execCommand).toHaveBeenCalledTimes(1);
+      expect(execCommand).toHaveBeenCalledTimes(1);
     } finally {
       restoreExecCommand();
       restoreClipboard();
@@ -1184,7 +1178,7 @@ describe("image lightbox triggers", () => {
       const image = images[i];
       const frame = frames[i];
       if (!image || !frame) {
-        expect.fail("expected two framed images");
+        throw new Error("expected two framed images");
       }
       expect(image.closest(".m2h-image-frame")).toBe(frame);
       expect(frame.querySelector(".m2h-image-name-tooltip")).not.toBeNull();

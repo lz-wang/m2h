@@ -20,11 +20,11 @@ interface HomePageProps {
   getRecent: PreviewAPI["getRecent"];
   revision: number;
   forceRefresh: boolean;
-  onRecentSettled(revision: number): void;
+  onRecentSettled(this: void, revision: number): void;
   fileCount: number;
   roots: RootSummary[];
   options: ViewOptions;
-  onSelect(path: string): void;
+  onSelect(this: void, path: string): void;
 }
 
 export function HomePage({
@@ -160,7 +160,7 @@ function RecentLink({
   directory: string;
   estimated: boolean;
   options: ViewOptions;
-  onSelect(path: string): void;
+  onSelect(this: void, path: string): void;
 }) {
   return (
     <a

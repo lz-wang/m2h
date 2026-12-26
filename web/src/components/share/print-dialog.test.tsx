@@ -34,12 +34,12 @@ function prepared(overrides: Partial<PreparedPrint> = {}): PreparedPrint {
   };
 }
 
-function popup(): Window {
+function popup(close = vi.fn()): Window {
   return {
     closed: false,
     focus: vi.fn(),
     print: vi.fn(),
-    close: vi.fn(),
+    close,
   } as unknown as Window;
 }
 
@@ -100,7 +100,8 @@ it("explains when the browser blocks the print window", async () => {
 
 it("closes the popup and reports when the preview cannot open", async () => {
   printModule.openPreview.mockRejectedValue(new Error("stylesheet failed"));
-  const blocked = popup();
+  const close = vi.fn();
+  const blocked = popup(close);
   open.mockReturnValue(blocked);
   const onClose = vi.fn();
   const user = userEvent.setup();
@@ -109,7 +110,7 @@ it("closes the popup and reports when the preview cannot open", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe(
     "无法打开打印预览。请重试。",
   );
-  expect(blocked.close).toHaveBeenCalled();
+  expect(close).toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
   // The dialog itself stays open for another attempt.
   expect(screen.getByRole("button", { name: "打开打印预览" })).toBeDefined();

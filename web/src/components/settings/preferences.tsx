@@ -20,7 +20,7 @@ function Choices<T extends string>({
   label: string;
   options: { value: T; label: string; icon: LucideIcon }[];
   value: T;
-  onChange(value: T): void;
+  onChange(this: void, value: T): void;
 }) {
   return (
     <fieldset className="min-w-0">

@@ -39,7 +39,7 @@ interface DocumentTreeProps {
   metadata: ReadonlyMap<string, FileMetadata>;
   // Requests the display metadata of one file. Deduplication and caching
   // live upstream (use-preview); this only forwards the virtual key.
-  onRequestMetadata(path: string): void;
+  onRequestMetadata(this: void, path: string): void;
   // The virtual document key of the selection (root-prefixed in a multi-root
   // workspace); it is translated to this tree's root-relative space below.
   selectedPath: string | null;
@@ -53,12 +53,12 @@ interface DocumentTreeProps {
   rootLabel?: string;
   // Reports context-menu copy outcomes to the app-level status line, shared
   // with the toolbar share menu.
-  onCopyStatus?(message: string): void;
+  onCopyStatus?(this: void, message: string): void;
   searching?: boolean;
   // False while the sidebar is collapsed offcanvas: geometry measured there is
   // meaningless, so the reveal waits until the tree becomes visible again.
   visible?: boolean;
-  onSelect(path: string): void;
+  onSelect(this: void, path: string): void;
 }
 
 export function DocumentTree({
@@ -116,7 +116,7 @@ export function DocumentTree({
   // visible top starts below the active file's sticky ancestor rows: once the
   // reveal scrolls, those directories stick to the viewport top and would
   // otherwise cover the very item this just brought into view.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: expanded/tree/searching are deliberate re-run triggers — they reshape the rendered tree the DOM measurement below walks, even though the body never reads them.
+  // expanded/tree/searching are deliberate re-run triggers — they reshape the rendered tree the DOM measurement below walks, even though the body never reads them.
   useLayoutEffect(() => {
     if (
       !visible ||
@@ -177,7 +177,7 @@ export function DocumentTree({
   // before the browser paints instead of trusting it to settle on its own.
   const collapsedPathRef = useRef<string | null>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: expanded is the deliberate re-run trigger — the collapse has already removed the subtree by the time this commit runs, even though the body never reads it.
+  // expanded is the deliberate re-run trigger — the collapse has already removed the subtree by the time this commit runs, even though the body never reads it.
   useLayoutEffect(() => {
     if (collapsedPathRef.current === null) {
       return;
@@ -300,7 +300,7 @@ function RootItem({
   label: string;
   path: string;
   expanded: boolean;
-  onToggle(path: string): void;
+  onToggle(this: void, path: string): void;
   children: ReactNode;
 }) {
   return (
@@ -345,12 +345,12 @@ interface TreeItemProps {
   // keeps the plain root-relative name.
   base: string;
   metadata: ReadonlyMap<string, FileMetadata>;
-  onRequestMetadata(path: string): void;
+  onRequestMetadata(this: void, path: string): void;
   onCopyStatus?: (message: string) => void;
   expanded: Set<string>;
   selectedPath: string | null;
-  onSelect(path: string): void;
-  onToggle(path: string): void;
+  onSelect(this: void, path: string): void;
+  onToggle(this: void, path: string): void;
   searching: boolean;
   depth: number;
 }

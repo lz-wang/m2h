@@ -52,8 +52,8 @@ function ControlledLightbox({
 }: {
   items: LightboxItem[];
   index: number;
-  onClose(): void;
-  onClosed(): void;
+  onClose(this: void): void;
+  onClosed(this: void): void;
 }) {
   const [open, setOpen] = useState(true);
   return (
@@ -302,6 +302,33 @@ describe("DocumentLightbox", () => {
     ).toBe(true);
   });
 
+  function assertImageZoomIn(visual: HTMLElement) {
+      expect(currentScale(visual)).toBeCloseTo(Math.exp(0.008), 5);
+      expect(currentScale(visual)).toBeLessThan(1.01);
+  }
+
+  function assertVectorZoomIn(visual: HTMLElement) {
+      const vector = screen
+        .getByRole("dialog")
+        .querySelector<HTMLElement>(".image-lightbox-vector");
+      expect(Number.parseFloat(vector?.style.width ?? "")).toBeCloseTo(
+        100 * Math.exp(0.008),
+        5,
+      );
+      expect(visual.style.transform).not.toContain("scale");
+  }
+
+  function assertImageZoomOut(visual: HTMLElement) {
+      expect(currentScale(visual)).toBeCloseTo(1, 5);
+  }
+
+  function assertVectorZoomOut(_visual: HTMLElement) {
+      const vector = screen
+        .getByRole("dialog")
+        .querySelector<HTMLElement>(".image-lightbox-vector");
+      expect(vector?.style.width).toBe("100px");
+  }
+
   it.each([
     ["图片", makeItems(1)[0]],
     [
@@ -328,19 +355,7 @@ describe("DocumentLightbox", () => {
     fireEvent(visual, zoomInEvent);
 
     expect(zoomInEvent.defaultPrevented).toBe(true);
-    if (item.kind === "image") {
-      expect(currentScale(visual)).toBeCloseTo(Math.exp(0.008), 5);
-      expect(currentScale(visual)).toBeLessThan(1.01);
-    } else {
-      const vector = screen
-        .getByRole("dialog")
-        .querySelector<HTMLElement>(".image-lightbox-vector");
-      expect(Number.parseFloat(vector?.style.width ?? "")).toBeCloseTo(
-        100 * Math.exp(0.008),
-        5,
-      );
-      expect(visual.style.transform).not.toContain("scale");
-    }
+    (item.kind === "image" ? assertImageZoomIn : assertVectorZoomIn)(visual);
 
     const zoomOutEvent = new WheelEvent("wheel", {
       bubbles: true,
@@ -350,14 +365,7 @@ describe("DocumentLightbox", () => {
     fireEvent(visual, zoomOutEvent);
 
     expect(zoomOutEvent.defaultPrevented).toBe(true);
-    if (item.kind === "image") {
-      expect(currentScale(visual)).toBeCloseTo(1, 5);
-    } else {
-      const vector = screen
-        .getByRole("dialog")
-        .querySelector<HTMLElement>(".image-lightbox-vector");
-      expect(vector?.style.width).toBe("100px");
-    }
+    (item.kind === "image" ? assertImageZoomOut : assertVectorZoomOut)(visual);
   });
 
   it("claims a horizontal-only wheel gesture without zooming", () => {

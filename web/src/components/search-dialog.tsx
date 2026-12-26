@@ -2,7 +2,7 @@ import { LoaderCircle, Search, SearchX, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
-  useEffect,
+  useEffect, useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -17,10 +17,10 @@ import type { UseSearchState } from "@/use-search";
 
 export interface SearchDialogProps {
   open: boolean;
-  onOpenChange(open: boolean): void;
+  onOpenChange(this: void, open: boolean): void;
   search: UseSearchState;
   // Invoked when the reader activates a result; the parent owns navigation.
-  onSelect(result: SearchResult): void;
+  onSelect(this: void, result: SearchResult): void;
 }
 
 // The global full-text search dialog: a transient, workspace-level overlay.
@@ -40,7 +40,9 @@ export function SearchDialog({
   // a ref so the close effect keys on `open` alone instead of re-running with
   // every parent render.
   const searchRef = useRef(search);
-  searchRef.current = search;
+  useLayoutEffect(() => {
+    searchRef.current = search;
+  }, [search]);
 
   // Closing is a full reset: the search is a transient overlay, so a stale
   // query or an in-flight request must not resurface on the next open.
@@ -63,7 +65,7 @@ export function SearchDialog({
   }
 
   const results = search.results;
-  const queryRunes = [...search.query.trim()].length;
+  const queryRunes = Array.from(search.query.trim()).length;
   const selectResult = (result: SearchResult) => {
     onSelect(result);
     onOpenChange(false);
@@ -129,8 +131,8 @@ interface SearchDialogBodyProps {
   search: UseSearchState;
   queryRunes: number;
   activeIndex: number;
-  onActivate(index: number): void;
-  onSelect(result: SearchResult): void;
+  onActivate(this: void, index: number): void;
+  onSelect(this: void, result: SearchResult): void;
 }
 
 function renderBody({

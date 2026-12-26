@@ -266,12 +266,11 @@ describe("tree model", () => {
     expect(tree.map((node) => node.name)).toEqual(["guide", "z.md"]);
     const guide = tree[0];
     expect(guide?.type).toBe("directory");
-    if (guide?.type === "directory") {
-      expect(guide.children.map((node) => node.name)).toEqual([
-        "part2.md",
-        "part10.md",
-      ]);
-    }
+    if (guide?.type !== "directory") throw new Error("Expected a guide directory");
+    expect(guide.children.map((node) => node.name)).toEqual([
+      "part2.md",
+      "part10.md",
+    ]);
     expect(ancestorDirectories("one/two/file.md")).toEqual(["one", "one/two"]);
     expect(ancestorDirectories(null)).toEqual([]);
   });

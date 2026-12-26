@@ -22,7 +22,7 @@ export function PrintDialog({
   onClose,
 }: {
   document: DocumentResponse;
-  onClose(): void;
+  onClose(this: void): void;
 }) {
   const [hideFrontmatter, setHideFrontmatter] = useState(true);
   const [showPageNumbers, setShowPageNumbers] = useState(true);
@@ -35,7 +35,6 @@ export function PrintDialog({
   const [openError, setOpenError] = useState<string | null>(null);
 
   useEffect(() => {
-    void attempt;
     const controller = new AbortController();
     void preparePrintDocument(document, controller.signal).then(
       (result) => {

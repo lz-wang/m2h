@@ -68,9 +68,10 @@ Object.defineProperty(window, "ResizeObserver", {
   value: ResizeObserverStub,
 });
 
+export const scrollIntoViewMock = vi.fn<typeof Element.prototype.scrollIntoView>();
 Object.defineProperty(Element.prototype, "scrollIntoView", {
   configurable: true,
-  value: vi.fn(),
+  value: scrollIntoViewMock,
 });
 
 Object.defineProperty(Element.prototype, "getAnimations", {

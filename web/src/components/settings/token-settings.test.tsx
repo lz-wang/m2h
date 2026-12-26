@@ -1,3 +1,4 @@
+import { jsonBody, requestURL } from "@/test/request";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -141,8 +142,8 @@ describe("TokenSettings", () => {
     expect(await screen.findByText("m2h_secret_once")).toBeTruthy();
 
     const call = fetchMock.mock.calls[1];
-    expect(String(call?.[0])).toBe("/api/tokens");
-    const body = JSON.parse(String(call?.[1]?.body)) as {
+    expect(call?.[0]).toBe("/api/tokens");
+    const body = JSON.parse(jsonBody(call?.[1]?.body)) as {
       kind: string;
       scope: { resource: { type: string } };
     };
@@ -206,7 +207,7 @@ describe("TokenSettings", () => {
     await userEvent.click(await screen.findByRole("button", { name: "新建" }));
     await userEvent.click(screen.getByRole("button", { name: "创建" }));
     await screen.findByText("secret");
-    const body = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body));
+    const body = JSON.parse(jsonBody(fetchMock.mock.calls[1]?.[1]?.body));
     expect(body.name).toMatch(/^[a-f0-9]{7}$/);
     expect(body.expiresInDays).toBe(30 / 1440);
     expect(body.scope.resource.type).toBe("all_published");
@@ -268,7 +269,7 @@ describe("TokenSettings", () => {
         ),
       )
       .mockImplementation(async (input: RequestInfo | URL) => {
-        if (String(input).includes("/api/files")) {
+        if (requestURL(input).includes("/api/files")) {
           return filesResponse;
         }
         return jsonResponse({ tokens: [] });
@@ -293,15 +294,15 @@ describe("TokenSettings", () => {
 
     await waitFor(() =>
       expect(
-        fetchMock.mock.calls.some((call) => String(call[0]) === "/api/files"),
+        fetchMock.mock.calls.some((call) => requestURL(call[0]) === "/api/files"),
       ).toBe(true),
     );
     const createCall = fetchMock.mock.calls.find(
       (call) =>
-        String(call[0]) === "/api/tokens" && String(call[1]?.method) === "POST",
+        requestURL(call[0]) === "/api/tokens" && String(call[1]?.method) === "POST",
     );
     expect(createCall).toBeTruthy();
-    const body = JSON.parse(String(createCall?.[1]?.body)) as {
+    const body = JSON.parse(jsonBody(createCall?.[1]?.body)) as {
       scope: { resource: { type: string; rootId?: string } };
     };
     expect(body.scope.resource.type).toBe("root");
@@ -312,7 +313,7 @@ describe("TokenSettings", () => {
     fetchMock
       .mockResolvedValueOnce(jsonResponse({ tokens: [] }))
       .mockImplementation(async (input: RequestInfo | URL) => {
-        if (String(input).includes("/api/files")) {
+        if (requestURL(input).includes("/api/files")) {
           return jsonResponse({
             kind: "directory",
             version: "test",
@@ -350,11 +351,11 @@ describe("TokenSettings", () => {
     await waitFor(() => {
       const createCall = fetchMock.mock.calls.find(
         (call) =>
-          String(call[0]) === "/api/tokens" &&
+          requestURL(call[0]) === "/api/tokens" &&
           String(call[1]?.method) === "POST",
       );
       expect(createCall).toBeTruthy();
-      const body = JSON.parse(String(createCall?.[1]?.body)) as {
+      const body = JSON.parse(jsonBody(createCall?.[1]?.body)) as {
         scope: {
           resource: { type: string; rootId?: string; path?: string };
         };
@@ -369,7 +370,7 @@ describe("TokenSettings", () => {
     fetchMock
       .mockResolvedValueOnce(jsonResponse({ tokens: [] }))
       .mockImplementation(async (input: RequestInfo | URL) => {
-        if (String(input).includes("/api/files")) {
+        if (requestURL(input).includes("/api/files")) {
           return jsonResponse({ error: "boom" }, 500);
         }
         return jsonResponse({ tokens: [] });
@@ -410,7 +411,7 @@ describe("Account settings in the app toolbar", () => {
     const user = userEvent.setup();
     const fetchCalls = vi.fn<typeof fetch>();
     fetchCalls.mockImplementation(async (input: RequestInfo | URL) => {
-      const url = String(input);
+      const url = requestURL(input);
       if (url.includes("/api/files")) {
         return jsonResponse(initialFiles);
       }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
   type AnnotationColor,
@@ -91,7 +91,9 @@ export function useAnnotations(
   // away and back produces a fresh identity object for the same document,
   // whose late responses still belong.
   const identityRef = useRef<AnnotationIdentity | null>(identity);
-  identityRef.current = identity;
+  useLayoutEffect(() => {
+    identityRef.current = identity;
+  }, [identity]);
 
   useEffect(() => {
     requestRef.current?.abort();

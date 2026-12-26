@@ -47,7 +47,7 @@ export function TOCToggle({ enabled, available, onChange }: TOCToggleProps) {
 interface TOCLinksProps {
   items: TocItem[];
   activeID: string | null;
-  onNavigate(id: string): void;
+  onNavigate(this: void, id: string): void;
 }
 
 // The desktop rail's entries plus its visibility. The rail stays mounted

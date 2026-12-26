@@ -37,7 +37,7 @@ export type AnnotationAnchorStatus = "resolved" | "ambiguous" | "orphaned";
 
 export interface AnnotationPanelProps {
   open: boolean;
-  onOpenChange(open: boolean): void;
+  onOpenChange(this: void, open: boolean): void;
   items: AnnotationItem[];
   statuses: Record<string, AnnotationAnchorStatus>;
   loading: boolean;
@@ -46,16 +46,17 @@ export interface AnnotationPanelProps {
   selectionVersion?: number;
   document: ExportDocument | null;
   // Scrolls the body to the annotation's live position.
-  onLocate(id: string): void;
-  onDelete(ids: string | string[]): Promise<AnnotationDeleteResult>;
+  onLocate(this: void, id: string): void;
+  onDelete(this: void, ids: string | string[]): Promise<AnnotationDeleteResult>;
   onUpdateAnnotation?(
+    this: void,
     id: string,
     comment: string,
     color: AnnotationColor,
   ): Promise<boolean>;
   // Starts the human re-anchor flow for one of the caller's unresolved
   // annotations: the reader switches to "select the new passage" mode.
-  onReanchor?(id: string): void;
+  onReanchor?(this: void, id: string): void;
   // Copies one item or the full list with a document-scoped credential.
   onCopy?: (format: AnnotationCopyFormat, ids?: string[]) => Promise<boolean>;
 }
@@ -92,7 +93,6 @@ export function AnnotationPanel({
   const panelRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     // A second click on the same highlight must scroll its row again.
-    void selectionVersion;
     if (!open || selectedId === null) return;
     const panel = panelRef.current;
     const row = panel?.querySelector<HTMLElement>(

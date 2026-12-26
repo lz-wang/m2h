@@ -104,11 +104,11 @@ export function AnnotationFloatingCard({
   initialSize?: Pick<AnnotationCardBounds, "width" | "height">;
   pinned?: boolean;
   children: ReactNode;
-  onPinnedChange?(pinned: boolean, bounds: AnnotationCardBounds): void;
-  onAdjust?(bounds: AnnotationCardBounds): void;
-  onEnter?(): void;
-  onLeave?(): void;
-  onClose(): void;
+  onPinnedChange?(this: void, pinned: boolean, bounds: AnnotationCardBounds): void;
+  onAdjust?(this: void, bounds: AnnotationCardBounds): void;
+  onEnter?(this: void): void;
+  onLeave?(this: void): void;
+  onClose(this: void): void;
 }) {
   const [bounds, setBounds] = useState(() =>
     fitBounds({
@@ -174,6 +174,7 @@ export function AnnotationFloatingCard({
   }
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Hover keeps the card open while moving between its controls.
     <section
       className="annotation-hover-card"
       style={bounds}

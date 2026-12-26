@@ -15,11 +15,11 @@ export interface AnnotationEditorProps {
   initial?: string;
   autoFocus?: boolean;
   initialColor: AnnotationColor;
-  onColorChange?(color: AnnotationColor): void;
+  onColorChange?(this: void, color: AnnotationColor): void;
   pending: boolean;
   placeholder?: string;
-  onCancel(): void;
-  onSave(comment: string, color: AnnotationColor): void;
+  onCancel(this: void): void;
+  onSave(this: void, comment: string, color: AnnotationColor): void;
 }
 
 // AnnotationEditor is the one-box comment editor shared by the selection

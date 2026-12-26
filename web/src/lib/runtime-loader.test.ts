@@ -7,10 +7,10 @@ import type {
   TablesortConstructor,
 } from "./runtime-loader";
 
-const mermaidRuntime: MermaidRuntime = {
+const mermaidRuntime = {
   initialize: vi.fn(),
   render: vi.fn(async () => ({ svg: "<svg></svg>" })),
-};
+} satisfies MermaidRuntime;
 
 const renderMathInElement: MathAutoRenderer = vi.fn();
 

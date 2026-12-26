@@ -58,7 +58,6 @@ export function PublicReader({ id }: { id: string }) {
   });
 
   useEffect(() => {
-    void revision;
     const controller = new AbortController();
     setState({ phase: "loading-document", document: null });
     setVisualError(null);

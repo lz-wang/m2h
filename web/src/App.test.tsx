@@ -12,6 +12,8 @@ import { App, searchShortcutModifier } from "./App";
 import { APIError, type FileListResponse, type PreviewAPI } from "./api";
 import { readScrollPosition, saveScrollPosition } from "./lib/scroll-position";
 
+import { scrollIntoViewMock } from "./test/setup";
+
 const initialFiles: FileListResponse = {
   kind: "directory",
   version: "0.9.1",
@@ -609,7 +611,7 @@ describe("App directory preview", () => {
     ).toBe("/ui/markdown.css");
     expect(window.location.hash).toBe("#install");
     await waitFor(() =>
-      expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(
+      expect(scrollIntoViewMock).toHaveBeenCalledWith(
         expect.objectContaining({ block: "start" }),
       ),
     );
@@ -1853,7 +1855,7 @@ describe("App directory preview", () => {
     render(<App api={api} />);
     const link = await screen.findByRole("link", { name: "安装" });
     await user.click(link);
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(
+    expect(scrollIntoViewMock).toHaveBeenCalledWith(
       expect.objectContaining({ block: "start" }),
     );
     expect(window.location.hash).toBe(`#${encodeURIComponent("安装")}`);
@@ -1877,7 +1879,7 @@ describe("App directory preview", () => {
     // The fragment resolves inside the open document, so it scrolls in place and
     // updates the hash without fetching the document again.
     expect(getDocument).toHaveBeenCalledTimes(1);
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(
+    expect(scrollIntoViewMock).toHaveBeenCalledWith(
       expect.objectContaining({ block: "start" }),
     );
     expect(window.location.pathname + window.location.hash).toBe(
@@ -1931,14 +1933,14 @@ describe("App directory preview", () => {
     }
     expect(anchor.getAttribute("href")).toBe("#section");
 
-    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+    scrollIntoViewMock.mockClear();
     await act(async () => {
       fireEvent.click(anchor);
     });
     // A permalink is a same-document link: it scrolls and updates the hash
     // without fetching the document again.
     expect(getDocument).toHaveBeenCalledTimes(1);
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(
+    expect(scrollIntoViewMock).toHaveBeenCalledWith(
       expect.objectContaining({ block: "start" }),
     );
     expect(window.location.hash).toBe("#section");
@@ -1962,7 +1964,7 @@ describe("App directory preview", () => {
     render(<App api={api} />);
     await screen.findByRole("heading", { level: 2, name: "安装" });
     await waitFor(() =>
-      expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(
+      expect(scrollIntoViewMock).toHaveBeenCalledWith(
         expect.objectContaining({ block: "start" }),
       ),
     );
@@ -1987,7 +1989,7 @@ describe("App directory preview", () => {
     render(<App api={api} />);
     await screen.findByRole("heading", { level: 2, name: "Second" });
     await waitFor(() =>
-      expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(
+      expect(scrollIntoViewMock).toHaveBeenCalledWith(
         expect.objectContaining({ block: "start" }),
       ),
     );
@@ -2006,7 +2008,7 @@ describe("App directory preview", () => {
     window.history.replaceState(null, "", "/doc/guides/setup.md#install");
     // scrollIntoView is a shared mock in the test setup; reset it so the count
     // reflects only this test's landing decision.
-    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+    scrollIntoViewMock.mockClear();
     const api = createAPI({
       getDocument: vi.fn().mockResolvedValue({
         path: "guides/setup.md",
@@ -2025,7 +2027,7 @@ describe("App directory preview", () => {
     render(<App api={api} />);
     await screen.findByRole("heading", { level: 2, name: "Install" });
     expect(scrollTo).toHaveBeenCalledWith(0, 4287);
-    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    expect(scrollIntoViewMock).not.toHaveBeenCalled();
     // The URL keeps its fragment: the scroll spy resyncs it only from real
     // scroll events once the restore lands.
     expect(window.location.hash).toBe("#install");
@@ -2036,7 +2038,7 @@ describe("App directory preview", () => {
       { type: "reload" } as unknown as PerformanceEntry,
     ]);
     window.history.replaceState(null, "", "/doc/guides/setup.md#install");
-    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+    scrollIntoViewMock.mockClear();
     const api = createAPI({
       getDocument: vi.fn().mockResolvedValue({
         path: "guides/setup.md",
@@ -2048,7 +2050,7 @@ describe("App directory preview", () => {
     });
     render(<App api={api} />);
     await screen.findByRole("heading", { level: 2, name: "Install" });
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(
+    expect(scrollIntoViewMock).toHaveBeenCalledWith(
       expect.objectContaining({ block: "start" }),
     );
   });
@@ -2245,7 +2247,7 @@ describe("App directory preview", () => {
       expect.any(AbortSignal),
     );
     await waitFor(() =>
-      expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(
+      expect(scrollIntoViewMock).toHaveBeenCalledWith(
         expect.objectContaining({ block: "start" }),
       ),
     );

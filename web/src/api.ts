@@ -126,12 +126,17 @@ export interface SearchResponse {
 }
 
 export interface PreviewAPI {
-  listFiles(signal?: AbortSignal): Promise<FileListResponse>;
+  listFiles(this: void, signal?: AbortSignal): Promise<FileListResponse>;
   getRecent(
+    this: void,
     signal?: AbortSignal,
     forceRefresh?: boolean,
   ): Promise<RecentResponse>;
-  getDocument(path: string, signal?: AbortSignal): Promise<DocumentResponse>;
+  getDocument(
+    this: void,
+    path: string,
+    signal?: AbortSignal,
+  ): Promise<DocumentResponse>;
   // Fetches one document's sidebar display metadata (title, description)
   // from /api/file-metadata on demand. Callers dedupe; the endpoint reads
   // exactly the one named Markdown file.
@@ -139,10 +144,14 @@ export interface PreviewAPI {
   // Fetches the document's original Markdown source (frontmatter included)
   // from /raw/<virtual-path> on demand — sharing keeps it out of every
   // /api/document response until the reader actually asks for the full text.
-  getMarkdown(path: string, signal?: AbortSignal): Promise<string>;
+  getMarkdown(this: void, path: string, signal?: AbortSignal): Promise<string>;
   // Runs a workspace-wide full-text query. The server scans the publishable
   // files at request time; the caller aborts superseded queries via signal.
-  search(query: string, signal?: AbortSignal): Promise<SearchResponse>;
+  search(
+    this: void,
+    query: string,
+    signal?: AbortSignal,
+  ): Promise<SearchResponse>;
 }
 
 export class APIError extends Error {

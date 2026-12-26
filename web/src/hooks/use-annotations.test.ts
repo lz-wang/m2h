@@ -1,3 +1,4 @@
+import { jsonBody } from "@/test/request";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -90,9 +91,9 @@ describe("useAnnotations", () => {
     expect(result.current.items.map((entry) => entry.id)).toEqual(["a2"]);
     expect(result.current.items[0]?.color).toBe("green");
     const call = fetchMock.mock.calls[1];
-    expect(String(call?.[0])).toBe("/api/annotations");
+    expect(call?.[0]).toBe("/api/annotations");
     expect(String(call?.[1]?.method)).toBe("POST");
-    expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({
+    expect(JSON.parse(jsonBody(call?.[1]?.body))).toMatchObject({
       color: "green",
     });
   });
@@ -207,8 +208,8 @@ describe("useAnnotations", () => {
     expect(result.current.items[0]?.selector.position.start).toBe(4);
     // The re-anchor states the document version it was made on.
     const call = fetchMock.mock.calls.at(-1);
-    expect(String(call?.[0])).toBe("/api/annotations/a1/anchor");
-    const body = JSON.parse(String(call?.[1]?.body)) as {
+    expect(call?.[0]).toBe("/api/annotations/a1/anchor");
+    const body = JSON.parse(jsonBody(call?.[1]?.body)) as {
       documentHash: string;
     };
     expect(body.documentHash).toBe("sha256:abc");
@@ -264,7 +265,6 @@ describe("useAnnotations", () => {
       await createDone;
     });
     expect(createDone).not.toBeNull();
-    await createDone;
     // The late response belongs to the previous document: the new
     // document's list must stay untouched.
     expect(result.current.items).toHaveLength(0);
@@ -312,7 +312,6 @@ describe("useAnnotations", () => {
       await createDone;
     });
     expect(createDone).not.toBeNull();
-    await createDone;
     expect(result.current.items.map((entry) => entry.id)).toEqual(["applied"]);
   });
 
@@ -460,7 +459,6 @@ describe("useAnnotations", () => {
       await done;
     });
     expect(done).not.toBeNull();
-    await done;
     expect(result.current.items).toHaveLength(0);
     expect(result.current.error).toBeNull();
   });
