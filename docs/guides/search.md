@@ -4,7 +4,7 @@ description: 全文搜索的刷新时机、结果可见性与文档更新行为�
 tags:
   - 使用指南
 create_date: 2026-11-18
-update_date: 2026-11-18
+update_date: 2026-12-27
 ---
 
 # 全文搜索一致性

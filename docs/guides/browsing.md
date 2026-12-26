@@ -4,7 +4,7 @@ description: 浏览选项、局域网访问与 HTML 导出用法。
 tags:
   - 使用指南
 create_date: 2026-11-18
-update_date: 2026-12-24
+update_date: 2026-12-27
 ---
 
 # 浏览与导出 Markdown
@@ -27,7 +27,7 @@ m2h docs,wiki
 
 打开首页时，文件树的一级目录默认折叠。直接打开文档时，文件树会展开该文档所在的路径。
 
-首页优先使用 [Frontmatter 日期字段](demos/frontmatter/00-index.md)。缺少有效日期时使用文件修改日期，创建日期会标为「估算」。单独的 `date` 字段不参与排序。
+首页优先使用 [Frontmatter 日期字段](../demos/frontmatter/00-index.md)。缺少有效日期时使用文件修改日期，创建日期会标为「估算」。单独的 `date` 字段不参与排序。
 
 「最近更新」只列出更新日期与创建日期不同的文档。两个日期都缺失时，文件修改日期用于「最新创建」。
 
