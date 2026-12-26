@@ -12,6 +12,22 @@ update_date: 2026-12-27
 
 先核对[仓库协作约定](../../AGENTS.md)。用户操作见[浏览与导出](../guides/browsing.md)。修改文档检查器时参照[规则样例](../demos/checkers/00-index.md)。
 
+## Go
+
+- 使用 `gofmt` 与 `goimports-reviser`，遵循标准库优先的导入顺序。
+- 除入口装配外，业务逻辑放在 `internal/`。
+- 错误应包含操作与目标上下文，并保留底层错误以支持 `errors.Is/As`。
+- 文件遍历、符号链接、监听和 HTTP handler 必须覆盖成功与失败路径测试。
+
+## Web
+
+- 使用严格 TypeScript，不以 `any` 或非空断言绕过边界校验。
+- 使用仓库根目录 `.node-version` 指定的 Node.js 版本和 `web/package.json` 指定的 pnpm 版本。运行 `make web-ci-install` 安装锁定依赖。
+- 使用 Oxlint 和 Oxfmt 检查与格式化。运行 `make web-check` 检查代码、类型与格式。Vitest 覆盖状态和交互行为。
+- 优先复用 shadcn/base-ui 组件和 lucide 图标，保留键盘操作与可访问名称。
+- Markdown 正文使用 `github-markdown-css`；用户可见的主题与正文宽度选项必须与 README 保持一致。
+- 准备、加载和就绪时保持对话框外框尺寸稳定。为提示、异步选项和结果预留空间。长内容在框内滚动，窄屏换行不得撑大外框。新增或修改此流程时，用 Playwright 延迟响应，比较各状态的实际宽高，覆盖改变内容的返回分支。
+
 ## 验证与交付
 
 - 文档或配置变更至少检查 diff、格式和目标语法。
