@@ -1,6 +1,6 @@
 module github.com/lz-wang/m2h
 
-go 1.26.0
+go 1.27.0
 
 require (
 	github.com/alecthomas/chroma/v2 v2.14.0
@@ -8,7 +8,7 @@ require (
 	github.com/bmatcuk/doublestar/v4 v4.10.0
 	github.com/denormal/go-gitignore v0.0.0-20180930084346-ae8ad1d07817
 	github.com/go-ldap/ldap/v3 v3.4.15
-	github.com/urfave/cli/v3 v3.10.1
+	github.com/urfave/cli/v3 v3.16.3
 	github.com/yuin/goldmark v1.8.5
 	github.com/yuin/goldmark-emoji v1.0.5
 	github.com/yuin/goldmark-highlighting/v2 v2.0.0-20230729083705-37449abec8cc
