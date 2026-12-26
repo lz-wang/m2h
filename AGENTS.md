@@ -1,83 +1,30 @@
-# AGENTS.md
+# m2h 协作约定
 
-本文件是仓库协作入口，只保留所有任务都需要遵守的规则。按需阅读其余文档：
+开发前读[开发与验证](docs/agents/development.md)。修改命令、示例或用户可见行为前，核对 [README](README.md) 与 [CHANGELOG](CHANGELOG.md) 中的未发布变更。
+写文档、更新日志或发布前读[文档与发布](docs/agents/documentation.md)。部署与鉴权见[部署指南](docs/guides/deployment.md)。
 
-- 面向用户的命令契约与示例：`README.md`
-- 新特性与故障修复的未发布及发布记录：`CHANGELOG.md`
+## 代码探索
 
-## 工作原则
+- 优先用 CodeGraph 理解代码结构、定位符号和追踪调用关系。`rg` 和直接阅读源码仅用于补充或核实。
+- 缺少索引时可直接建索引。索引过期或结果不完整时可强制同步。
+- 若 CodeGraph 的 MCP 工具和 CLI 均不可用，先询问用户是否安装并使用，获同意后再安装。
+- MCP 用 `codegraph_explore` 或 `codegraph_node`。CLI 用 `codegraph explore "<问题或符号>"` 或 `codegraph node <符号或文件>`。
 
-- 开始前先阅读 `README.md` 与 `CHANGELOG.md`，确认当前命令契约与未发布变更。
-- 先理解现有调用链和测试，再做范围最小、可验证的修改。
-- 一个提交只包含一个逻辑变更；提交信息使用中文 Conventional Commits。
-- 提交只能署名为仓库所有者；禁止添加任何其他协作者或署名（包括但不限于 Claude、Codex 等），不得在提交信息中加入 `Co-authored-by`、`Signed-off-by` 等协作者 trailer。
-- 不提交密钥、令牌、个人环境配置、构建产物或覆盖率文件。
-- 未实现的能力必须标注为规划，不得在文档中宣称已经可用。
+## 实现边界
 
-## 架构边界
-
-- `internal/markdown` 是标准 GFM 解析、链接重写和 HTML 渲染的唯一核心。
-- HTML export 与 Web 文档服务必须复用 `internal/markdown`，不得维护两套 Markdown 渲染规则。
+- HTML 导出和 Web 服务都通过 `internal/markdown` 解析 GFM、改写链接和渲染 HTML。
 - CLI 参数校验在执行文件或网络操作前完成；未知参数和非法组合必须返回错误。
 - Go 后端负责文件系统、Markdown 渲染和 HTTP API；React 只负责目录预览 UI。
 - Web 构建产物由 Go 嵌入；前后端 API 契约变更必须同时更新两端实现与测试。
 - 文件路径统一以输入根目录为边界，面向 API 和 glob 的相对路径使用 `/` 分隔。
-
-## Go 约定
-
-- 使用 `gofmt` 与 `goimports-reviser`，遵循标准库优先的导入顺序。
-- 包保持职责单一；除入口装配外，业务逻辑放在 `internal/`。
-- 错误应包含操作与目标上下文，并保留底层错误以支持 `errors.Is/As`。
-- 文件遍历、符号链接、监听和 HTTP handler 必须覆盖成功与失败路径测试。
-- 输入边界安全：Markdown 中的 raw HTML 按输入原样渲染；不越过输入根目录，不跟随目录内符号链接递归。
-
-## Web 约定
-
-- 使用严格 TypeScript，不以 `any` 或非空断言绕过边界校验。
-- 使用仓库根目录 `.node-version` 指定的 Node.js 版本和 `web/package.json` 指定的 pnpm 版本。运行 `make web-ci-install` 安装锁定依赖。
-- 使用 Oxlint 和 Oxfmt 检查与格式化。运行 `make web-check` 检查代码、类型与格式。Vitest 覆盖状态和交互行为。
-- 优先复用 shadcn/base-ui 组件和 lucide 图标，保留键盘操作与可访问名称。
-- Markdown 正文使用 `github-markdown-css`；用户可见的主题与正文宽度选项必须与 README 保持一致。
-- 对话框从准备、加载到就绪时必须保持外框宽高稳定。为状态提示、异步选项和结果预留空间，长内容在框内滚动，窄屏换行不得撑大弹框。新增或修改这类流程时，用 Playwright 延迟响应并比较切换前后的实际宽高，覆盖会改变内容的返回分支。
+- Markdown 中的 raw HTML 按原样渲染。禁止越过输入根目录或递归跟随目录内的符号链接。
 - React 不重新解析服务端已返回的 HTML 来推导标题；标题由 API 明确提供。
-
-## 文档与发布同步
-
-- 功能范围、设计决策、依赖、技术基线或已知风险变化时，必须同步更新受影响的代码、测试、workflow 与说明，不得保留失效描述。
-- `README.md` 面向实际用户，每次更新都必须简洁明了。只保留核心命令、启用步骤、关键约定和简短的特性概览。省略实现原理和用户可从界面直接发现的操作。
-- 详细规则、复杂语法和长示例放在相应文档中。演示和示例优先维护在 `docs/demos/`，README 按需用相对链接引用。
-- 新增 Markdown 文档必须在文件开头包含以下 YAML Frontmatter；专门演示错误 Frontmatter 的文档除外：
-
-  ```yaml
-  ---
-  title: 笔记标题
-  description: 一句话简要介绍本文档的内容与用途
-  tags:
-    - 笔记
-  create_date: 2026-08-29
-  update_date: 2026-08-29
-  ---
-  ```
-
-  `title` 作为文档展示标题；`tags` 每篇填写 1–3 个小写英文或中文短语；创建日期首次填写后保持不变，更新文档时同步更新 `update_date`。
-- Markdown 文档中指向本地文件的链接必须使用相对路径，禁止使用以 `/` 开头的绝对路径。
-- CLI、API、默认值、错误消息、输出格式或使用示例变化时，必须同步相关测试与文档。影响 README 中的命令、启用步骤或关键约定时同步更新 README。能力从规划变为可用时移除未实现提示。
-- 支持的 Markdown/GFM 特性、渲染方式或用户可见兼容性限制变动时，必须同步更新 `README.md` 的“Markdown 支持”概览、相关 `docs/demos/` 说明及入口链接。
-- 前后端 API 契约、依赖与锁文件、嵌入资产、支持平台、构建或发布流程变化时，必须同步所有受影响的代码、测试、workflow 和文档。
-
-## CHANGELOG 写作
-
-- 分类按需使用且顺序固定：`新增`、`变更`、`修复`、`移除`、`安全`；没有内容的分类不创建标题。已有能力的行为、CLI、默认值或 UX 改变写入 `变更`，安全边界与访问控制变化写入 `安全`，不塞进 `新增` 或 `修复`。
-- 只记录用户可感知的重要变化；内部实现方式、测试契约、CSS/DOM 细节、故障根因、“保持不变”类说明和 commit 级开发过程一律不写。
-- 每条只描述一个核心变化，尽量一句话，约 20–60 字、极限 100 字；超长时优先删实现细节、拆成两条或移入 PR/文档。
-- 描述结果不描述过程；修复条目写用户看到的故障，不写 root cause。
-- CLI 参数、配置与公开 API 名称必须明确写出，并交代默认值与效果。
-- Breaking change 必须同时说明用户需要采取的迁移动作。
-- 多个 commit 完成同一用户能力时合并为一条；单版本条目数控制在 patch 1–5 条、minor 3–10 条。
-- 面向用户的新特性和故障修复必须在同一变更中写入 `CHANGELOG.md` 的 `## [Unreleased]`；纯重构、测试、构建和文档维护不写发布条目，除非改变用户可见行为。
-- 发布前将 `[Unreleased]` 的实际条目移入对应版本，确保版本号、日期、tag、二进制版本和归档名称一致。
-- GitHub Actions 创建或更新 GitHub Release 时，标题必须与 tag 对应，正文必须逐字使用 `CHANGELOG.md` 对应版本的发布条目（不含 `## [版本] - 日期` 标题行）；发布后必须核对，不一致视为发布未完成。
+- `docs/demos/` 包含错误示例。不要把刻意构造的检查器反例当作普通文档修复。
 
 ## 验证与交付
 
-开始开发前阅读[验证与交付要求](docs/agents/development.md)。部署与鉴权见[部署指南](docs/guides/deployment.md)。演示样例与检查器的反例保留在 `docs/demos/`，不得将刻意构造的错误当作普通文档修复。
+- 仅改文档时检查差异、格式和语法。跨层或发布变更运行 `make check`。推送前 `make test` 和 `make build` 必须通过。
+- 用户可见的新特性和修复在同一变更中更新 `CHANGELOG.md` 的 `[Unreleased]`。纯文档维护不写发布条目，除非行为改变。
+- 一个提交只包含一个逻辑变更；提交信息使用中文 Conventional Commits。
+- 提交只能署名为仓库所有者；禁止添加任何其他协作者或署名（包括但不限于 Claude、Codex 等），不得在提交信息中加入 `Co-authored-by`、`Signed-off-by` 等协作者 trailer。
+- 不提交密钥、令牌、个人环境配置、构建产物或覆盖率文件。
