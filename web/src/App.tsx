@@ -464,7 +464,8 @@ function Reader({
   // older version must re-earn it through context.
   const annotationDocumentHashRef = useRef<string | null>(null);
   useLayoutEffect(() => {
-    annotationDocumentHashRef.current = annotationIdentity?.documentHash ?? null;
+    annotationDocumentHashRef.current =
+      annotationIdentity?.documentHash ?? null;
   }, [annotationIdentity?.documentHash]);
   if (annotationLayerRef.current === null) {
     annotationLayerRef.current = new AnnotationHighlightLayer();

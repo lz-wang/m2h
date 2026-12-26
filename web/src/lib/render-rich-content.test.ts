@@ -159,7 +159,11 @@ describe("renderRichContent", () => {
 
   it("adds a copy control that uses execCommand on HTTP", async () => {
     const execCommand = vi.fn(() => true);
-    const restoreExecCommand = replaceProperty(document, "execCommand", execCommand);
+    const restoreExecCommand = replaceProperty(
+      document,
+      "execCommand",
+      execCommand,
+    );
     try {
       const { renderRichContent } = await import("./render-rich-content");
       const root = document.createElement("div");
@@ -213,7 +217,11 @@ describe("renderRichContent", () => {
       writeText,
     });
     const execCommand = vi.fn(() => true);
-    const restoreExecCommand = replaceProperty(document, "execCommand", execCommand);
+    const restoreExecCommand = replaceProperty(
+      document,
+      "execCommand",
+      execCommand,
+    );
     try {
       const { renderRichContent } = await import("./render-rich-content");
       const root = document.createElement("div");
@@ -1369,9 +1377,8 @@ describe("image lightbox triggers", () => {
   });
 
   it("keeps the lightbox available when a theme repaint fails on an existing SVG", async () => {
-    const { renderRichContent, rerenderMermaid } = await import(
-      "./render-rich-content"
-    );
+    const { renderRichContent, rerenderMermaid } =
+      await import("./render-rich-content");
     const root = document.createElement("div");
     root.innerHTML =
       '<pre><code class="language-mermaid">graph TD\nA--&gt;B</code></pre>';
@@ -1426,9 +1433,8 @@ describe("image lightbox triggers", () => {
   });
 
   it("keeps the mermaid frame, marker and trigger across a theme re-render", async () => {
-    const { renderRichContent, rerenderMermaid } = await import(
-      "./render-rich-content"
-    );
+    const { renderRichContent, rerenderMermaid } =
+      await import("./render-rich-content");
     const root = document.createElement("div");
     root.innerHTML =
       '<pre><code class="language-mermaid">graph TD\nA--&gt;B</code></pre>';
@@ -1664,9 +1670,8 @@ describe("lazy image presentation", () => {
   });
 
   it("fills the metadata and re-enables the Lightbox on reveal", async () => {
-    const { renderRichContent, revealLazyImage } = await import(
-      "./render-rich-content"
-    );
+    const { renderRichContent, revealLazyImage } =
+      await import("./render-rich-content");
     const root = mountPrepared('<p><img src="/assets/big.png" alt="大图"></p>');
     const image = root.querySelector("img");
     if (!(image instanceof HTMLImageElement)) {
@@ -1697,9 +1702,8 @@ describe("lazy image presentation", () => {
   });
 
   it("corrects the metadata when the real load lands after an early reveal", async () => {
-    const { renderRichContent, revealLazyImage } = await import(
-      "./render-rich-content"
-    );
+    const { renderRichContent, revealLazyImage } =
+      await import("./render-rich-content");
     const root = mountPrepared('<p><img src="/assets/big.png" alt="大图"></p>');
     const image = root.querySelector("img");
     if (!(image instanceof HTMLImageElement)) {
@@ -1735,9 +1739,8 @@ describe("lazy image presentation", () => {
   });
 
   it("keeps a multi-image link's Lightbox withheld after reveal", async () => {
-    const { renderRichContent, revealLazyImage } = await import(
-      "./render-rich-content"
-    );
+    const { renderRichContent, revealLazyImage } =
+      await import("./render-rich-content");
     const root = mountPrepared(
       '<p><a href="/doc/other.md"><img src="/a.png" alt="A"><img src="/b.png" alt="B"></a></p>',
     );
@@ -1801,9 +1804,8 @@ describe("rerenderMermaid", () => {
   });
 
   it("regenerates only mermaid diagrams in the new theme, leaving the body intact", async () => {
-    const { renderRichContent, rerenderMermaid } = await import(
-      "./render-rich-content"
-    );
+    const { renderRichContent, rerenderMermaid } =
+      await import("./render-rich-content");
     const root = document.createElement("div");
     root.innerHTML =
       '<pre><code class="language-mermaid">graph TD\nA--&gt;B</code></pre><p>keep me</p>';
@@ -1848,9 +1850,8 @@ describe("rerenderMermaid", () => {
   });
 
   it("keeps the previous SVG when a theme re-render throws", async () => {
-    const { renderRichContent, rerenderMermaid } = await import(
-      "./render-rich-content"
-    );
+    const { renderRichContent, rerenderMermaid } =
+      await import("./render-rich-content");
     const root = document.createElement("div");
     root.innerHTML =
       '<pre><code class="language-mermaid">graph TD\nA--&gt;B</code></pre>';
@@ -1871,9 +1872,8 @@ describe("rerenderMermaid", () => {
   });
 
   it("aborts the remaining diagrams once the render is no longer current", async () => {
-    const { renderRichContent, rerenderMermaid } = await import(
-      "./render-rich-content"
-    );
+    const { renderRichContent, rerenderMermaid } =
+      await import("./render-rich-content");
     const root = document.createElement("div");
     root.innerHTML =
       '<pre><code class="language-mermaid">graph TD\nA</code></pre><pre><code class="language-mermaid">graph TD\nB</code></pre>';
@@ -2152,9 +2152,8 @@ describe("sortable tables", () => {
   });
 
   it("keeps the sort state when only the theme changes", async () => {
-    const { renderRichContent, rerenderMermaid } = await import(
-      "./render-rich-content"
-    );
+    const { renderRichContent, rerenderMermaid } =
+      await import("./render-rich-content");
     const root = document.createElement("div");
     root.innerHTML = `${DEMO_TABLE}<pre><code class="language-mermaid">graph TD</code></pre>`;
     await renderRichContent(root, { mode: "light" });
@@ -2239,9 +2238,8 @@ describe("removed renderer code blocks", () => {
   ])(
     "keeps %s source, copy, line numbers and folding across themes",
     async (language, prefix) => {
-      const { renderRichContent, rerenderMermaid } = await import(
-        "./render-rich-content"
-      );
+      const { renderRichContent, rerenderMermaid } =
+        await import("./render-rich-content");
       const root = document.createElement("div");
       const source = `${prefix}\n${Array.from({ length: 30 }, (_, index) => `source line ${index}`).join("\n")}\n`;
       const pre = document.createElement("pre");
@@ -2268,9 +2266,8 @@ describe("removed renderer code blocks", () => {
   );
 
   it("renders ordinary Mermaid mentioning zenuml alongside excluded blocks", async () => {
-    const { renderRichContent, rerenderMermaid } = await import(
-      "./render-rich-content"
-    );
+    const { renderRichContent, rerenderMermaid } =
+      await import("./render-rich-content");
     const root = document.createElement("div");
     root.innerHTML =
       '<pre><code class="language-mermaid">zenuml\nAlice-&gt;Bob: Hello</code></pre><pre><code class="language-mermaid">flowchart LR\nA[zenuml label]--&gt;B</code></pre>';

@@ -273,7 +273,7 @@ export function utf16OffsetAt(data: string, cp: number): number {
 
 function codePointCount(data: string): number {
   let count = 0;
-  for (let index = 0; index < data.length; ) {
+  for (let index = 0; index < data.length;) {
     const codePoint = data.codePointAt(index);
     if (codePoint === undefined) {
       break;

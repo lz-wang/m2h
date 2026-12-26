@@ -186,7 +186,7 @@ function refreshSelector(
 
 function runeLength(value: string): number {
   let count = 0;
-  for (let index = 0; index < value.length; ) {
+  for (let index = 0; index < value.length;) {
     const codePoint = value.codePointAt(index);
     if (codePoint === undefined) {
       break;
