@@ -148,13 +148,32 @@ func TestLoadConfigLDAP(t *testing.T) {
 			t.Fatalf("allowlist = %v, want [alice bob]", config.LDAP.AllowedUsers)
 		}
 	})
-	t.Run("ldap URL with StartTLS scheme", func(t *testing.T) {
-		values := maps.Clone(complete)
-		values[EnvLDAPURL] = "ldap://ldap.example.internal:389"
-		if _, err := LoadConfig(ModeLDAP, env(values)); err != nil {
-			t.Fatalf("LoadConfig(ldap) failed: %v", err)
-		}
-	})
+	for _, tc := range []struct {
+		name, scheme, value string
+		plaintext, wantErr  bool
+	}{
+		{"default StartTLS", "ldap", "", false, false},
+		{"explicit StartTLS", "ldap", "false", false, false},
+		{"plaintext", "ldap", "true", true, false},
+		{"invalid plaintext value", "ldap", "yes", false, true},
+		{"plaintext conflicts with LDAPS", "ldaps", "true", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			values := maps.Clone(complete)
+			values[EnvLDAPURL] = tc.scheme + "://ldap.example.internal"
+			values[EnvLDAPPlaintext] = tc.value
+			config, err := LoadConfig(ModeLDAP, env(values))
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), EnvLDAPPlaintext) {
+					t.Fatalf("expected %s error, got %v", EnvLDAPPlaintext, err)
+				}
+				return
+			}
+			if err != nil || config.LDAP.Plaintext != tc.plaintext {
+				t.Fatalf("plaintext = %t, err = %v", config.LDAP.Plaintext, err)
+			}
+		})
+	}
 	required := []struct {
 		name string
 		key  string

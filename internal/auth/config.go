@@ -51,6 +51,7 @@ type User struct {
 // LDAPConfig is the directory-connection half of ModeLDAP.
 type LDAPConfig struct {
 	URL          string
+	Plaintext    bool
 	BindDN       string
 	BindPassword string
 	UserBaseDN   string
@@ -75,6 +76,7 @@ type Config struct {
 const (
 	EnvLocalUsersJSON = "M2H_LOCAL_USERS_JSON"
 	EnvLDAPURL        = "M2H_LDAP_URL"
+	EnvLDAPPlaintext  = "M2H_LDAP_PLAINTEXT"
 	EnvLDAPBindDN     = "M2H_LDAP_BIND_DN"
 	EnvLDAPBindPW     = "M2H_LDAP_BIND_PASSWORD"
 	EnvLDAPUserBaseDN = "M2H_LDAP_USER_BASE_DN"
@@ -243,6 +245,16 @@ func parseLDAPConfig(lookup func(string) string) (LDAPConfig, error) {
 	}
 	if parsed.Scheme != "ldap" && parsed.Scheme != "ldaps" {
 		return LDAPConfig{}, fmt.Errorf("invalid %s: scheme must be ldap or ldaps", EnvLDAPURL)
+	}
+	switch strings.TrimSpace(lookup(EnvLDAPPlaintext)) {
+	case "", "false":
+	case "true":
+		if parsed.Scheme != "ldap" {
+			return LDAPConfig{}, fmt.Errorf("%s=true requires an ldap:// URL in %s", EnvLDAPPlaintext, EnvLDAPURL)
+		}
+		config.Plaintext = true
+	default:
+		return LDAPConfig{}, fmt.Errorf("invalid %s: expected true or false", EnvLDAPPlaintext)
 	}
 	if !strings.Contains(config.UserFilter, "%s") {
 		return LDAPConfig{}, fmt.Errorf("%s must contain %%s where the username is inserted", EnvLDAPUserFilter)

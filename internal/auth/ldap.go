@@ -46,9 +46,8 @@ func NewLDAPAuthenticator(config LDAPConfig) (*LDAPAuthenticator, error) {
 	return &LDAPAuthenticator{config: config, dial: dialLDAP}, nil
 }
 
-// dialLDAP connects to the configured directory. ldaps:// talks TLS from
-// the first byte; ldap:// upgrades with StartTLS before any credentials
-// travel. Certificates are always verified — there is no insecure mode.
+// dialLDAP uses TLS for ldaps:// and requires StartTLS for ldap://
+// unless the operator explicitly enables plaintext.
 func dialLDAP(config LDAPConfig) (ldapConn, error) {
 	parsed, err := url.Parse(config.URL)
 	if err != nil || parsed.Host == "" ||
@@ -62,7 +61,7 @@ func dialLDAP(config LDAPConfig) (ldapConn, error) {
 		return nil, fmt.Errorf("connect LDAP server: %w", err)
 	}
 	connection.SetTimeout(ldapTimeout)
-	if parsed.Scheme == "ldap" {
+	if parsed.Scheme == "ldap" && !config.Plaintext {
 		if err := connection.StartTLS(&tls.Config{ServerName: parsed.Hostname()}); err != nil {
 			connection.Close()
 			return nil, fmt.Errorf("upgrade LDAP connection with StartTLS: %w", err)
