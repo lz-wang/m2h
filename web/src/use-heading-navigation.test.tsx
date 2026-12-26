@@ -63,7 +63,7 @@ describe("useHeadingNavigation", () => {
 
   it("scrolls the in-body heading to the top and rewrites the hash", () => {
     matchMedia(false);
-    const updateHash = vi.fn();
+    const updateHash = vi.fn<(id: string | null) => void>();
     const scrollIntoView = vi
       .spyOn(Element.prototype, "scrollIntoView")
       .mockImplementation(() => {});
@@ -88,7 +88,7 @@ describe("useHeadingNavigation", () => {
   });
 
   it("lands on the matched panel when its heading is outside that tab", () => {
-    const updateHash = vi.fn();
+    const updateHash = vi.fn<(id: string | null) => void>();
     const scroll = vi
       .spyOn(Element.prototype, "scrollIntoView")
       .mockImplementation(() => {});
@@ -108,7 +108,7 @@ describe("useHeadingNavigation", () => {
   });
 
   it("leaves the URL untouched when updateURL is false", () => {
-    const updateHash = vi.fn();
+    const updateHash = vi.fn<(id: string | null) => void>();
     vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
     render(
       <Harness
@@ -125,7 +125,7 @@ describe("useHeadingNavigation", () => {
 
   it("collapses to instant scrolling under prefers-reduced-motion", () => {
     matchMedia(true);
-    const updateHash = vi.fn();
+    const updateHash = vi.fn<(id: string | null) => void>();
     const scrollIntoView = vi
       .spyOn(Element.prototype, "scrollIntoView")
       .mockImplementation(() => {});

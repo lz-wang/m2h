@@ -26,9 +26,9 @@ function authState(overrides: Partial<UseAuthResult>): UseAuthResult {
     logoutError: null,
     loginPending: false,
     loginError: null,
-    login: vi.fn(),
-    logout: vi.fn(),
-    retryBoot: vi.fn(),
+    login: vi.fn<UseAuthResult["login"]>(),
+    logout: vi.fn<UseAuthResult["logout"]>(),
+    retryBoot: vi.fn<UseAuthResult["retryBoot"]>(),
     ...overrides,
   };
 }
@@ -58,7 +58,7 @@ describe("AuthGate", () => {
   });
 
   it("shows a retry screen when the boot probe failed — never the reader", () => {
-    const retryBoot = vi.fn();
+    const retryBoot = vi.fn<UseAuthResult["retryBoot"]>();
     render(
       <AuthGate
         useAuthHook={() =>
@@ -78,7 +78,9 @@ describe("AuthGate", () => {
   });
 
   it("fires the boot retry from the error screen", async () => {
-    const retryBoot = vi.fn().mockResolvedValue(undefined);
+    const retryBoot = vi
+      .fn<UseAuthResult["retryBoot"]>()
+      .mockResolvedValue(undefined);
     render(
       <AuthGate
         useAuthHook={() =>
@@ -91,7 +93,7 @@ describe("AuthGate", () => {
   });
 
   it("surfaces a failed logout over the reader and offers a retry", async () => {
-    const logout = vi.fn();
+    const logout = vi.fn<UseAuthResult["logout"]>();
     render(
       <AuthGate
         useAuthHook={() =>

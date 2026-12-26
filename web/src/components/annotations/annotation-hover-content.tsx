@@ -72,7 +72,7 @@ export function AnnotationHoverDetail({
       <AnnotationEditor
         initial={item.comment}
         initialColor={item.color}
-        autoFocus
+        focusOnMount
         pending={saving}
         onCancel={() => onEditingChange(false)}
         onSave={(comment, color) => {

@@ -10,6 +10,7 @@ import type {
   MathAutoRenderOptions,
   MermaidRenderResult,
   MermaidRuntime,
+  TablesortConstructor,
 } from "./runtime-loader";
 
 const mermaidMock = vi.hoisted(() => ({
@@ -24,14 +25,16 @@ const renderMathInElementMock = vi.hoisted(() =>
 );
 
 const loadMermaidMock = vi.hoisted(() =>
-  vi.fn(async (): Promise<MermaidRuntime> => mermaidMock),
+  vi.fn<() => Promise<MermaidRuntime>>(async () => mermaidMock),
 );
 
 const loadKatexMock = vi.hoisted(() =>
-  vi.fn(async (): Promise<MathAutoRenderer> => renderMathInElementMock),
+  vi.fn<() => Promise<MathAutoRenderer>>(async () => renderMathInElementMock),
 );
 
-const loadTablesortMock = vi.hoisted(() => vi.fn());
+const loadTablesortMock = vi.hoisted(() =>
+  vi.fn<() => Promise<TablesortConstructor>>(),
+);
 
 vi.mock("./runtime-loader", () => ({
   loadMermaid: loadMermaidMock,
@@ -158,7 +161,7 @@ describe("renderRichContent", () => {
   });
 
   it("adds a copy control that uses execCommand on HTTP", async () => {
-    const execCommand = vi.fn(() => true);
+    const execCommand = vi.fn<typeof document.execCommand>(() => true);
     const restoreExecCommand = replaceProperty(
       document,
       "execCommand",
@@ -216,7 +219,7 @@ describe("renderRichContent", () => {
     const restoreClipboard = replaceProperty(navigator, "clipboard", {
       writeText,
     });
-    const execCommand = vi.fn(() => true);
+    const execCommand = vi.fn<typeof document.execCommand>(() => true);
     const restoreExecCommand = replaceProperty(
       document,
       "execCommand",
@@ -600,7 +603,7 @@ describe("collapsible code blocks", () => {
     const restoreExecCommand = replaceProperty(
       document,
       "execCommand",
-      vi.fn(() => {
+      vi.fn<typeof document.execCommand>(() => {
         copiedValue =
           document.querySelector<HTMLTextAreaElement>(
             "textarea[aria-hidden='true']",
@@ -677,7 +680,7 @@ describe("code line numbers", () => {
     const restoreExecCommand = replaceProperty(
       document,
       "execCommand",
-      vi.fn(() => {
+      vi.fn<typeof document.execCommand>(() => {
         copiedValue =
           document.querySelector<HTMLTextAreaElement>(
             "textarea[aria-hidden='true']",
@@ -1994,7 +1997,7 @@ describe("sortable tables", () => {
 
     const header = headerAt(root, 0);
     const button = sortButtonAt(root, 0);
-    const bubbled = vi.fn();
+    const bubbled = vi.fn<(event: Event) => void>();
     root.addEventListener("click", bubbled);
     header.click();
     expect(bubbled).toHaveBeenCalledOnce();
@@ -2100,7 +2103,7 @@ describe("sortable tables", () => {
     expect(headerAt(root, 1).getAttribute("aria-sort")).toBe("ascending");
 
     sortButtonAt(root, 1).click();
-    const afterSort = vi.fn();
+    const afterSort = vi.fn<(event: Event) => void>();
     root.addEventListener("afterSort", afterSort, true);
     sortButtonAt(root, 1).click();
     expect(columnValues(root, 0)).toEqual(["Alpha", "Beta", "Gamma"]);
@@ -2248,7 +2251,7 @@ describe("removed renderer code blocks", () => {
       code.textContent = source;
       pre.append(code);
       root.append(pre);
-      const onVisualError = vi.fn();
+      const onVisualError = vi.fn<(message: string) => void>();
       await renderRichContent(root, { mode: "light", onVisualError });
       await rerenderMermaid(root, "dark", undefined, onVisualError);
       await renderRichContent(root, { mode: "dark", onVisualError });

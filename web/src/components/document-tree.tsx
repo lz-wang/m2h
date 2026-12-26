@@ -94,18 +94,28 @@ export function DocumentTree({
 
   // A new selection only ever ADDS expansion: its ancestors (and its own root
   // row in a multi-root workspace) merge into whatever the reader has already
-  // opened.
-  useLayoutEffect(() => {
-    if (selectedRelative === null) return;
-    const next = selectionExpandedPaths(selectedRelative, rootRowPath);
-    setExpanded((current) => {
-      const merged = new Set(current);
-      for (const ancestor of next) {
-        merged.add(ancestor);
-      }
-      return merged;
-    });
-  }, [selectedRelative, rootRowPath]);
+  // opened. Merged during render (the documented "adjust state when a prop
+  // changes" pattern) so the expanded set never lags a selection by a render.
+  const [seenSelection, setSeenSelection] = useState({
+    selectedRelative,
+    rootRowPath,
+  });
+  if (
+    seenSelection.selectedRelative !== selectedRelative ||
+    seenSelection.rootRowPath !== rootRowPath
+  ) {
+    setSeenSelection({ selectedRelative, rootRowPath });
+    if (selectedRelative !== null) {
+      const next = selectionExpandedPaths(selectedRelative, rootRowPath);
+      setExpanded((current) => {
+        const merged = new Set(current);
+        for (const ancestor of next) {
+          merged.add(ancestor);
+        }
+        return merged;
+      });
+    }
+  }
 
   // Reveal the active file inside the sidebar's scroll viewport. Deliberately
   // only the viewport's own scrollTop is adjusted — scrollIntoView() could
@@ -168,7 +178,15 @@ export function DocumentTree({
     }
 
     revealedPathRef.current = selectedRelative;
-  }, [visible, selectedRelative, expanded, tree, searching]);
+  }, [
+    visible,
+    selectedRelative,
+    expanded,
+    tree,
+    searching,
+    rootBase,
+    hasRootRow,
+  ]);
 
   // Collapsing a directory unmounts its whole subtree in one commit while the
   // viewport may be scrolled deep into it: scrollHeight/scrollWidth and the

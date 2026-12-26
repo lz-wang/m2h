@@ -442,9 +442,16 @@ function Reader({
   const annotationLayerRef = useRef<AnnotationHighlightLayer | null>(null);
   const annotationPositionsRef = useRef<Map<string, TextPosition>>(new Map());
   const workspaceRoot = preview.selectedPath === null;
-  // Reset the floating card when its document changes.
-  useLayoutEffect(() => {
+  // Reset the floating card when its document changes. The state reset is
+  // adjusted during render (same paint as the identity change); the pending
+  // hover timers stay in the layout effect's cleanup.
+  const [seenAnnotationIdentity, setSeenAnnotationIdentity] =
+    useState(annotationIdentity);
+  if (seenAnnotationIdentity !== annotationIdentity) {
+    setSeenAnnotationIdentity(annotationIdentity);
     setAnnotationPopups([]);
+  }
+  useLayoutEffect(() => {
     return () => {
       cancelHoverFrame();
       clearHoverTimer();
@@ -456,8 +463,12 @@ function Reader({
     annotationBodyRef.current = null;
     annotationIndexRef.current = null;
     annotationPositionsRef.current.clear();
-    setAnnotationStatuses({});
   }, [workspaceRoot]);
+  const [seenWorkspaceRoot, setSeenWorkspaceRoot] = useState(workspaceRoot);
+  if (seenWorkspaceRoot !== workspaceRoot) {
+    setSeenWorkspaceRoot(workspaceRoot);
+    if (workspaceRoot) setAnnotationStatuses({});
+  }
   // The loaded document's content hash, read through a ref so the rebuild
   // callback keys on list changes only: an annotation whose stored hash
   // equals the loaded hash may trust its stored position, one from an
@@ -951,6 +962,10 @@ function Reader({
     }
   }, [documentPath, preview.phase, navigateToHeading]);
 
+  // Destructured so the exhaustive-deps list below names a stable function
+  // (useCallback in usePreview) instead of the whole preview object, whose
+  // identity changes every render.
+  const { replaceHash } = preview;
   useEffect(() => {
     const root = readerMainRef.current;
     if (root === null || preview.phase !== "ready") return;
@@ -961,11 +976,11 @@ function Reader({
         decodeHeadingHash(window.location.hash),
       );
       if (heading !== null && isElementInInactiveTab(heading))
-        preview.replaceHash(null);
+        replaceHash(null);
     };
     root.addEventListener("change", changed);
     return () => root.removeEventListener("change", changed);
-  }, [preview.phase, preview.replaceHash]);
+  }, [preview.phase, replaceHash]);
 
   // Persist the window's scroll offset per document — rAF-throttled so a long
   // scroll writes at most once per frame, and flushed synchronously on
@@ -1029,8 +1044,8 @@ function Reader({
     if (nextID === currentID) {
       return;
     }
-    preview.replaceHash(activeHeadingID);
-  }, [activeHeadingID, preview.replaceHash]);
+    replaceHash(activeHeadingID);
+  }, [activeHeadingID, replaceHash]);
 
   useEffect(() => {
     try {
@@ -1529,10 +1544,10 @@ function Reader({
           >
             <div className={`reader-canvas reader-canvas-${preview.width}`}>
               {preview.visualError !== null ? (
-                <div className="asset-warning" role="status">
+                <output className="asset-warning">
                   <ImageOff aria-hidden="true" />
                   <span>{preview.visualError}</span>
-                </div>
+                </output>
               ) : null}
               {preview.phase === "home" ? (
                 <HomePage
@@ -1609,6 +1624,7 @@ function Reader({
                   <>
                     {/* This focusable separator supports pointer and keyboard resizing. */}
                     <div
+                      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A focusable, value-bearing splitter is the ARIA APG window-splitter pattern; a static <hr> cannot carry aria-valuenow/keyboard resizing.
                       role="separator"
                       aria-label="调整目录与标注高度"
                       aria-orientation="horizontal"
@@ -1783,7 +1799,7 @@ function Reader({
           {annotationsEnabled ? (
             <>
               {reanchorPending !== null ? (
-                <div className="copy-status" role="status" aria-live="polite">
+                <output className="copy-status" aria-live="polite">
                   请在正文中选中要关联的新文本（按 Esc 取消）
                   <Button
                     variant="ghost"
@@ -1793,7 +1809,7 @@ function Reader({
                   >
                     取消
                   </Button>
-                </div>
+                </output>
               ) : null}
               <SelectionToolbar
                 key={annotationDocumentKey}
@@ -1830,9 +1846,9 @@ function Reader({
             <ReaderNavigation tocVisible={tocVisible || annotationsOpen} />
           ) : null}
           {copyStatus !== null ? (
-            <div className="copy-status" role="status" aria-live="polite">
+            <output className="copy-status" aria-live="polite">
               {copyStatus}
-            </div>
+            </output>
           ) : null}
           {/* The workspace-level full-text search overlay. Always mounted so
            * the shortcut and toolbar trigger work from any reading state;
@@ -1986,6 +2002,7 @@ function RightSidebarResizeHandle({
   return (
     // This focusable separator adjusts the width with pointer and keyboard input.
     <div
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A focusable, value-bearing splitter is the ARIA APG window-splitter pattern; a static <hr> cannot carry aria-valuenow/keyboard resizing.
       role="separator"
       aria-label="调整右侧边栏宽度"
       aria-orientation="vertical"

@@ -59,8 +59,6 @@ export function PublicReader({ id }: { id: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    setState({ phase: "loading-document", document: null });
-    setVisualError(null);
     void getSharedDocument(id, controller.signal).then(
       (document) => {
         if (!controller.signal.aborted) setState({ phase: "ready", document });
@@ -140,15 +138,15 @@ export function PublicReader({ id }: { id: string }) {
         <main className="reader-main" ref={container}>
           <div className={`reader-canvas reader-canvas-${width}`}>
             {visualError !== null ? (
-              <div className="asset-warning" role="status">
+              <output className="asset-warning">
                 <ImageOff aria-hidden="true" />
                 <span>{visualError}</span>
-              </div>
+              </output>
             ) : null}
             {state.phase === "not-found" ? (
-              <section className="state-panel" role="status">
-                <p>此分享链接不可用。</p>
-              </section>
+              <output className="state-panel">
+                <span className="state-title">此分享链接不可用。</span>
+              </output>
             ) : (
               <PreviewContent
                 phase={state.phase}
@@ -156,7 +154,13 @@ export function PublicReader({ id }: { id: string }) {
                 frontmatter={null}
                 error={state.phase === "error" ? state.message : null}
                 resolvedMode={resolvedMode}
-                onRetry={() => setRevision((value) => value + 1)}
+                onRetry={() => {
+                  // The retry event owns the transient resets — id never
+                  // changes in-mount, so this is the only refetch path.
+                  setState({ phase: "loading-document", document: null });
+                  setVisualError(null);
+                  setRevision((value) => value + 1);
+                }}
                 onVisualError={setVisualError}
                 onBodyReady={restoreAnchor}
                 onClick={(event) => {
@@ -195,9 +199,9 @@ export function PublicReader({ id }: { id: string }) {
           ) : null}
         </main>
         {copyStatus !== null ? (
-          <div className="copy-status" role="status" aria-live="polite">
+          <output className="copy-status" aria-live="polite">
             {copyStatus}
-          </div>
+          </output>
         ) : null}
       </div>
     </TooltipProvider>

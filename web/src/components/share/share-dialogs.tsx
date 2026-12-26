@@ -40,19 +40,15 @@ export interface ShareTarget {
   title: string;
 }
 
-function useShareList(open: boolean, document?: DocumentRef) {
+// The hook mounts only while its host dialog is open (call sites render it
+// conditionally), so closing is unmounting: no reset-on-close branch exists.
+function useShareList(document?: DocumentRef) {
   const [shares, setShares] = useState<DocumentShare[] | null>(null);
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (!open) {
-      setShares(null);
-      return;
-    }
     const controller = new AbortController();
-    setError(false);
-    setNow(Date.now());
     void listShares(controller.signal, document).then(
       (items) => {
         if (!controller.signal.aborted) {
@@ -65,9 +61,9 @@ function useShareList(open: boolean, document?: DocumentRef) {
       },
     );
     return () => controller.abort();
-  }, [open, revision, document]);
+  }, [revision, document]);
   useEffect(() => {
-    if (!open || shares === null) return;
+    if (shares === null) return;
     const next = shares.reduce(
       (earliest, share) =>
         share.expiresAt > now ? Math.min(earliest, share.expiresAt) : earliest,
@@ -78,13 +74,19 @@ function useShareList(open: boolean, document?: DocumentRef) {
     const delay = Math.min(Math.max(next - Date.now(), 0), 2_147_483_647);
     const timer = window.setTimeout(() => setNow(Date.now()), delay);
     return () => window.clearTimeout(timer);
-  }, [open, shares, now]);
+  }, [shares, now]);
   return {
     shares,
     setShares,
     error,
     now,
-    retry: () => setRevision((value) => value + 1),
+    // The retry event owns the transient resets so the fetch effect stays a
+    // pure subscription to [revision, document].
+    retry: () => {
+      setError(false);
+      setNow(Date.now());
+      setRevision((value) => value + 1);
+    },
   };
 }
 
@@ -410,7 +412,6 @@ export function ShareDialog({
   onClose(this: void): void;
 }) {
   const { shares, setShares, error, now, retry } = useShareList(
-    true,
     target.documentRef,
   );
   const [duration, setDuration] = useState("30m");
@@ -521,12 +522,9 @@ export function ShareDialog({
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             {/* The status slot always renders so its disappearance cannot
               resize the dialog; it sits at the bottom-left of the row. */}
-            <p
-              role="status"
-              className="text-muted-foreground min-w-0 flex-1 text-sm"
-            >
+            <output className="text-muted-foreground min-w-0 flex-1 text-sm">
               {shares === null && !error ? "正在检查已有分享" : ""}
-            </p>
+            </output>
             <div className="flex flex-wrap justify-end gap-2">
               <DialogClose render={<Button variant="outline" />}>
                 取消
@@ -546,7 +544,7 @@ export function ShareDialog({
 }
 
 export function ShareSettings() {
-  const { shares, setShares, error, now, retry } = useShareList(true);
+  const { shares, setShares, error, now, retry } = useShareList();
   const [sort, setSort] = useState<{
     key: "title" | "expiry";
     ascending: boolean;
@@ -586,9 +584,9 @@ export function ShareSettings() {
         </div>
       ) : null}
       {shares === null && !error ? (
-        <p role="status" className="text-muted-foreground text-sm">
+        <output className="text-muted-foreground block text-sm">
           正在加载分享
-        </p>
+        </output>
       ) : null}
       {shares !== null && active.length === 0 && !error ? (
         <p className="text-muted-foreground py-10 text-center text-sm">

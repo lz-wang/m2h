@@ -40,12 +40,16 @@ const document_ = {
   hash: "sha256:abc",
 };
 
+type PanelProps = Parameters<typeof AnnotationPanel>[0];
+
 function renderPanel(
   overrides: Partial<Parameters<typeof AnnotationPanel>[0]> = {},
 ) {
-  const onLocate = vi.fn();
-  const onDelete = vi.fn().mockResolvedValue({ deletedIds: [], failures: [] });
-  const onOpenChange = vi.fn();
+  const onLocate = vi.fn<PanelProps["onLocate"]>();
+  const onDelete = vi
+    .fn<PanelProps["onDelete"]>()
+    .mockResolvedValue({ deletedIds: [], failures: [] });
+  const onOpenChange = vi.fn<PanelProps["onOpenChange"]>();
   const view = render(
     <AnnotationPanel
       open
@@ -140,7 +144,9 @@ describe("AnnotationPanel", () => {
   });
 
   it("edits the author's comment and color from the list without showing metadata", async () => {
-    const onUpdateAnnotation = vi.fn().mockResolvedValue(true);
+    const onUpdateAnnotation = vi
+      .fn<NonNullable<PanelProps["onUpdateAnnotation"]>>()
+      .mockResolvedValue(true);
     renderPanel({ onUpdateAnnotation });
     await userEvent.click(screen.getByRole("button", { name: "编辑此评论" }));
     expect(document.querySelector("time")).toBeNull();
@@ -158,7 +164,9 @@ describe("AnnotationPanel", () => {
   });
 
   it("exports the whole set as Markdown and JSON via the clipboard", async () => {
-    const onCopy = vi.fn().mockResolvedValue(true);
+    const onCopy = vi
+      .fn<NonNullable<PanelProps["onCopy"]>>()
+      .mockResolvedValue(true);
     renderPanel({ onCopy });
     await userEvent.click(
       screen.getByRole("button", { name: "复制全部标注（Markdown）" }),
@@ -177,7 +185,9 @@ describe("AnnotationPanel", () => {
   });
 
   it("shows an error when copying fails instead of a success check", async () => {
-    const onCopy = vi.fn().mockResolvedValue(false);
+    const onCopy = vi
+      .fn<NonNullable<PanelProps["onCopy"]>>()
+      .mockResolvedValue(false);
     renderPanel({ onCopy });
     const button = screen.getByRole("button", {
       name: "复制全部标注（Markdown）",
@@ -215,7 +225,7 @@ describe("AnnotationPanel", () => {
   });
 
   it("offers re-anchoring for the author's unresolved annotation", async () => {
-    const onReanchor = vi.fn();
+    const onReanchor = vi.fn<NonNullable<PanelProps["onReanchor"]>>();
     renderPanel({
       statuses: { a1: "orphaned" },
       onReanchor,
@@ -227,14 +237,14 @@ describe("AnnotationPanel", () => {
   it("offers no re-anchoring for resolved annotations or others' items", () => {
     renderPanel({
       statuses: { a1: "resolved" },
-      onReanchor: vi.fn(),
+      onReanchor: vi.fn<NonNullable<PanelProps["onReanchor"]>>(),
     });
     expect(screen.queryByRole("button", { name: "重新关联" })).toBeNull();
 
     renderPanel({
       items: [item({ mine: false })],
       statuses: { a1: "orphaned" },
-      onReanchor: vi.fn(),
+      onReanchor: vi.fn<NonNullable<PanelProps["onReanchor"]>>(),
     });
     expect(screen.queryByRole("button", { name: "重新关联" })).toBeNull();
   });

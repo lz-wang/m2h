@@ -63,7 +63,9 @@ export function TokenSettings() {
     );
     return () => window.clearTimeout(timer);
   }, [tokens, now]);
-  const [loading, setLoading] = useState(false);
+  // The token list fetch starts with the first render, so loading begins
+  // true instead of flipping on after an effect pass.
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [expiresInDays, setExpiresInDays] = useState(String(30 / 1440));
@@ -86,8 +88,6 @@ export function TokenSettings() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
     listTokens(controller.signal)
       .then((items) => {
         if (!controller.signal.aborted) {
@@ -120,7 +120,6 @@ export function TokenSettings() {
       return;
     }
     const controller = new AbortController();
-    setRootsError(null);
     void fetch(appPath("/api/files"), { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) {
@@ -497,7 +496,12 @@ export function TokenSettings() {
                           variant="ghost"
                           size="xs"
                           aria-label="重试加载文档列表"
-                          onClick={() => setRoots(null)}
+                          onClick={() => {
+                            // The retry event owns the reset; the effect
+                            // refetches once roots is null again.
+                            setRootsError(null);
+                            setRoots(null);
+                          }}
                         >
                           重试
                         </Button>
@@ -522,12 +526,9 @@ export function TokenSettings() {
                   ) : null}
                 </div>
                 {scopeType === "document" && !selectedRoot ? (
-                  <p
-                    className="h-9 text-muted-foreground text-sm leading-9"
-                    role="status"
-                  >
+                  <output className="text-muted-foreground h-9 text-sm leading-9">
                     {roots === null ? "正在加载文档列表…" : "暂无可选文档"}
-                  </p>
+                  </output>
                 ) : scopeType === "document" && selectedRoot ? (
                   <Select.Root
                     value={documentPath || null}

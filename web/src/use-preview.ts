@@ -213,21 +213,26 @@ export function usePreview(api: PreviewAPI = browserAPI): PreviewState {
   // The sidebar's own fetch: request the file list and update only
   // file-tree state. It never touches the reader's phase — a slow or failing
   // listing must not hold the document hostage (or evict it once shown).
+  // A fresh listing invalidates the sidebar's transient state: the loading
+  // flag flips back on, a previous failure clears, and every cached metadata
+  // entry drops (files may have changed on disk, and the "refresh reads the
+  // latest state" rule leaves no room for stale titles — no watcher, no
+  // mtime bookkeeping). Event-driven callers own this reset; the mount path
+  // skips it because the initial state already IS the reset state.
+  const resetListState = useCallback(() => {
+    setFilesLoading(true);
+    setFilesError(null);
+    metadataGeneration.current += 1;
+    metadataRef.current.clear();
+    metadataRequestsRef.current.clear();
+    setMetadata(new Map());
+  }, []);
+
   const fetchFileList =
     useCallback(async (): Promise<FileListResponse | null> => {
       listController.current?.abort();
       const controller = new AbortController();
       listController.current = controller;
-      setFilesLoading(true);
-      setFilesError(null);
-      // A fresh listing invalidates every cached metadata entry: files may
-      // have changed on disk, and the "refresh reads the latest state" rule
-      // leaves no room for stale titles. No watcher, no mtime bookkeeping —
-      // a reload is the invalidation.
-      metadataGeneration.current += 1;
-      metadataRef.current.clear();
-      metadataRequestsRef.current.clear();
-      setMetadata(new Map());
       try {
         const loaded = await api.listFiles(controller.signal);
         if (controller.signal.aborted) {
@@ -312,6 +317,7 @@ export function usePreview(api: PreviewAPI = browserAPI): PreviewState {
         setError(null);
         setVisualError(null);
         setPhase("loading-files");
+        resetListState();
         writeRoute(null, navigation);
       }
 
@@ -342,7 +348,7 @@ export function usePreview(api: PreviewAPI = browserAPI): PreviewState {
       );
       writeRoute(null, "replace");
     },
-    [fetchFileList, loadDocument, writeRoute],
+    [fetchFileList, loadDocument, resetListState, writeRoute],
   );
 
   const goHome = useCallback(() => {
@@ -361,6 +367,7 @@ export function usePreview(api: PreviewAPI = browserAPI): PreviewState {
       // while the sidebar's file list loads beside it — neither waits for
       // the other. allSettled so one failure cannot cancel the other.
       void Promise.allSettled([
+        // oxlint-disable-next-line react/set-state-in-effect -- Deep-link boot: this effect synchronizes the reader with the backend API. loadDocument's synchronous prelude (selection, loading phase, route write) either matches the initial state or derives the route target, and shares one code path with event-driven loads — duplicating a reset-free boot variant would fork request bookkeeping and error handling.
         fetchFileList(),
         loadDocument(route.path, "none", route.hash),
       ]);
@@ -417,6 +424,7 @@ export function usePreview(api: PreviewAPI = browserAPI): PreviewState {
   // never blanks a document that reloaded fine (and vice versa). With no
   // document open the workspace root reloads from a fresh list.
   const refresh = useCallback(async () => {
+    resetListState();
     const path = selectedPathRef.current;
     if (path === null) {
       await loadWorkspaceDefault(undefined, true);
@@ -426,7 +434,7 @@ export function usePreview(api: PreviewAPI = browserAPI): PreviewState {
       fetchFileList(),
       loadDocument(path, "none", window.location.hash),
     ]);
-  }, [fetchFileList, loadDocument, loadWorkspaceDefault]);
+  }, [fetchFileList, loadDocument, loadWorkspaceDefault, resetListState]);
 
   // The share menu's lazy fetch of the open document's raw Markdown. It uses
   // the injected API so tests keep full control, and reports null rather than

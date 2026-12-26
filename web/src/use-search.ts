@@ -83,22 +83,15 @@ export function useSearch(api: PreviewAPI = browserAPI): UseSearchState {
   useEffect(() => {
     const trimmed = query.trim();
     if (runeCount(trimmed) < minAutoSearchRunes) {
-      invalidate();
-      setResults([]);
-      setError(null);
-      setPhase("idle");
       return;
     }
-    // The spinner starts with typing, not with the request: the debounce is
-    // invisible latency, feedback should not be.
-    setPhase("searching");
     const timer = window.setTimeout(() => {
       void runSearch(trimmed);
     }, searchDebounceMs);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [query, invalidate, runSearch]);
+  }, [query, runSearch]);
 
   // Unmount invalidates the in-flight request; the effect above covers the
   // query-change paths.
@@ -109,9 +102,25 @@ export function useSearch(api: PreviewAPI = browserAPI): UseSearchState {
     [invalidate],
   );
 
-  const setQuery = useCallback((next: string) => {
-    setQueryState(next);
-  }, []);
+  // The keystroke is the event that drives the transient state: clearing or
+  // starting the spinner right in the handler keeps it in the same render as
+  // the query change, instead of a second pass from an effect.
+  const setQuery = useCallback(
+    (next: string) => {
+      setQueryState(next);
+      if (runeCount(next.trim()) < minAutoSearchRunes) {
+        invalidate();
+        setResults([]);
+        setError(null);
+        setPhase("idle");
+        return;
+      }
+      // The spinner starts with typing, not with the request: the debounce is
+      // invisible latency, feedback should not be.
+      setPhase("searching");
+    },
+    [invalidate],
+  );
 
   const reset = useCallback(() => {
     invalidate();

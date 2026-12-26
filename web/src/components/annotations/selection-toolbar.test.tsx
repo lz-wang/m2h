@@ -76,7 +76,7 @@ describe("SelectionToolbar", () => {
         bodyRef={{ current: body }}
         readerToolbarRef={{ current: header }}
         indexRef={{ current: index }}
-        onAnnotate={vi.fn()}
+        onAnnotate={vi.fn<SelectionToolbarProps["onAnnotate"]>()}
       />,
     );
 
@@ -231,7 +231,7 @@ describe("SelectionToolbar", () => {
       <SelectionToolbar
         bodyRef={{ current: body }}
         indexRef={{ current: index }}
-        onAnnotate={vi.fn()}
+        onAnnotate={vi.fn<SelectionToolbarProps["onAnnotate"]>()}
       />,
     );
     select(2, 11);
@@ -271,7 +271,7 @@ describe("SelectionToolbar", () => {
       <SelectionToolbar
         bodyRef={{ current: body }}
         indexRef={{ current: index }}
-        onAnnotate={vi.fn()}
+        onAnnotate={vi.fn<SelectionToolbarProps["onAnnotate"]>()}
       />,
     );
     select(3, 3);
@@ -283,7 +283,7 @@ describe("SelectionToolbar", () => {
       <SelectionToolbar
         bodyRef={{ current: body }}
         indexRef={{ current: index }}
-        onAnnotate={vi.fn()}
+        onAnnotate={vi.fn<SelectionToolbarProps["onAnnotate"]>()}
         disabled
       />,
     );
@@ -295,12 +295,48 @@ describe("SelectionToolbar", () => {
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
+  it("discards a tracked selection the moment disabled flips on", async () => {
+    // The disable transition (the document stops being annotatable) must
+    // drop the toolbar in the same render, without waiting for the next
+    // selectionchange — and a re-enable must not resurrect the stale
+    // selection.
+    const view = render(
+      <SelectionToolbar
+        bodyRef={{ current: body }}
+        indexRef={{ current: index }}
+        onAnnotate={vi.fn<SelectionToolbarProps["onAnnotate"]>()}
+      />,
+    );
+    select(2, 11);
+    expect(
+      await screen.findByRole("toolbar", { name: "标注选中文本" }),
+    ).toBeTruthy();
+    view.rerender(
+      <SelectionToolbar
+        bodyRef={{ current: body }}
+        indexRef={{ current: index }}
+        onAnnotate={vi.fn<SelectionToolbarProps["onAnnotate"]>()}
+        disabled
+      />,
+    );
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    view.rerender(
+      <SelectionToolbar
+        bodyRef={{ current: body }}
+        indexRef={{ current: index }}
+        onAnnotate={vi.fn<SelectionToolbarProps["onAnnotate"]>()}
+      />,
+    );
+    // No new selectionchange: the old selection stays discarded.
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
   it("dismisses on Escape", async () => {
     render(
       <SelectionToolbar
         bodyRef={{ current: body }}
         indexRef={{ current: index }}
-        onAnnotate={vi.fn()}
+        onAnnotate={vi.fn<SelectionToolbarProps["onAnnotate"]>()}
       />,
     );
     select(0, 3);
@@ -310,7 +346,7 @@ describe("SelectionToolbar", () => {
   });
 
   it("re-anchor mode saves the new selection as the confirmed anchor", async () => {
-    const onAnnotate = vi.fn();
+    const onAnnotate = vi.fn<SelectionToolbarProps["onAnnotate"]>();
     const onReanchor = vi.fn<(selector: unknown) => Promise<boolean>>();
     onReanchor.mockResolvedValue(true);
     render(
@@ -343,12 +379,12 @@ describe("SelectionToolbar", () => {
   });
 
   it("re-anchor mode cancels on Escape", async () => {
-    const onReanchorCancel = vi.fn();
+    const onReanchorCancel = vi.fn<() => void>();
     render(
       <SelectionToolbar
         bodyRef={{ current: body }}
         indexRef={{ current: index }}
-        onAnnotate={vi.fn()}
+        onAnnotate={vi.fn<SelectionToolbarProps["onAnnotate"]>()}
         reanchorPending={{ quote: "旧版本的引用" }}
         onReanchorCancel={onReanchorCancel}
       />,
@@ -362,12 +398,12 @@ describe("SelectionToolbar", () => {
   it("re-anchor mode cancels on Escape with NO selection yet", async () => {
     // The banner promises "press Esc to cancel" — most of the flow is
     // spent with nothing selected, so Escape must work in that state too.
-    const onReanchorCancel = vi.fn();
+    const onReanchorCancel = vi.fn<() => void>();
     render(
       <SelectionToolbar
         bodyRef={{ current: body }}
         indexRef={{ current: index }}
-        onAnnotate={vi.fn()}
+        onAnnotate={vi.fn<SelectionToolbarProps["onAnnotate"]>()}
         reanchorPending={{ quote: "旧版本的引用" }}
         onReanchorCancel={onReanchorCancel}
       />,

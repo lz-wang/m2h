@@ -8,13 +8,13 @@ import type {
 } from "./runtime-loader";
 
 const mermaidRuntime = {
-  initialize: vi.fn(),
-  render: vi.fn(async () => ({ svg: "<svg></svg>" })),
+  initialize: vi.fn<MermaidRuntime["initialize"]>(),
+  render: vi.fn<MermaidRuntime["render"]>(async () => ({ svg: "<svg></svg>" })),
 } satisfies MermaidRuntime;
 
-const renderMathInElement: MathAutoRenderer = vi.fn();
+const renderMathInElement: MathAutoRenderer = vi.fn<MathAutoRenderer>();
 
-const tablesortCtor = vi.fn() as unknown as TablesortConstructor;
+const tablesortCtor = vi.fn<() => void>() as unknown as TablesortConstructor;
 
 const TABLESORT_SCRIPTS = [
   "/runtime/tablesort.min.js",

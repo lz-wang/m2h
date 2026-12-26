@@ -2,9 +2,6 @@ import { LoaderCircle, Search, SearchX, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
-  useEffect,
-  useLayoutEffect,
-  useRef,
   useState,
 } from "react";
 import type { SearchResult } from "@/api";
@@ -37,22 +34,18 @@ export function SearchDialog({
   onSelect,
 }: SearchDialogProps) {
   const [activeIndex, setActiveIndex] = useState(0);
-  // The search state object is recreated every render; the reset goes through
-  // a ref so the close effect keys on `open` alone instead of re-running with
-  // every parent render.
-  const searchRef = useRef(search);
-  useLayoutEffect(() => {
-    searchRef.current = search;
-  }, [search]);
 
   // Closing is a full reset: the search is a transient overlay, so a stale
-  // query or an in-flight request must not resurface on the next open.
-  useEffect(() => {
-    if (!open) {
-      searchRef.current.reset();
+  // query or an in-flight request must not resurface on the next open. The
+  // close event itself drives the reset — every close path (Escape, backdrop,
+  // DialogClose, result activation) funnels through onOpenChange.
+  const handleOpenChange = (next: boolean): void => {
+    if (!next) {
+      search.reset();
       setActiveIndex(0);
     }
-  }, [open]);
+    onOpenChange(next);
+  };
 
   // A new result set restarts the selection at the strongest match. The
   // adjustment happens during render (React's documented "derive state from
@@ -69,7 +62,7 @@ export function SearchDialog({
   const queryRunes = Array.from(search.query.trim()).length;
   const selectResult = (result: SearchResult) => {
     onSelect(result);
-    onOpenChange(false);
+    handleOpenChange(false);
   };
 
   const handleInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -93,7 +86,7 @@ export function SearchDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         className="h-[min(28rem,65dvh)]"
         aria-describedby={undefined}

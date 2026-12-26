@@ -33,7 +33,7 @@ describe("copyText", () => {
       .fn<(value: string) => Promise<void>>()
       .mockResolvedValue(undefined);
     replaceProperty(navigator, "clipboard", { writeText });
-    const execCommand = vi.fn(() => true);
+    const execCommand = vi.fn<typeof document.execCommand>(() => true);
     replaceProperty(document, "execCommand", execCommand);
 
     await expect(copyText("# 计划 doc.md")).resolves.toBe(true);
@@ -47,7 +47,7 @@ describe("copyText", () => {
       .fn<(value: string) => Promise<void>>()
       .mockRejectedValue(new DOMException("denied", "NotAllowedError"));
     replaceProperty(navigator, "clipboard", { writeText });
-    const execCommand = vi.fn(() => true);
+    const execCommand = vi.fn<typeof document.execCommand>(() => true);
     replaceProperty(document, "execCommand", execCommand);
 
     await expect(copyText("body")).resolves.toBe(true);
@@ -58,7 +58,7 @@ describe("copyText", () => {
     replaceProperty(window, "isSecureContext", false);
     const writeText = vi.fn<(value: string) => Promise<void>>();
     replaceProperty(navigator, "clipboard", { writeText });
-    const execCommand = vi.fn(() => true);
+    const execCommand = vi.fn<typeof document.execCommand>(() => true);
     replaceProperty(document, "execCommand", execCommand);
 
     await expect(copyText("http://192.168.1.4:8793 reader")).resolves.toBe(
@@ -70,7 +70,7 @@ describe("copyText", () => {
 
   it("reports failure when every path fails and cleans up the textarea", async () => {
     replaceProperty(window, "isSecureContext", false);
-    const execCommand = vi.fn(() => {
+    const execCommand = vi.fn<typeof document.execCommand>(() => {
       throw new Error("unsupported");
     });
     replaceProperty(document, "execCommand", execCommand);

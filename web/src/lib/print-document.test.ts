@@ -12,7 +12,7 @@ import {
 import { renderRichContent } from "./render-rich-content";
 
 vi.mock("./render-rich-content", () => ({
-  renderRichContent: vi.fn(),
+  renderRichContent: vi.fn<typeof renderRichContent>(),
 }));
 
 // Vitest replaces CSS imports (including ?inline) with empty strings; stub
@@ -55,8 +55,8 @@ function printPopup(bodyId = "m2h-print-page") {
   const popup = {
     closed: false,
     document: dom.window.document,
-    focus: vi.fn(),
-    print: vi.fn(),
+    focus: vi.fn<() => void>(),
+    print: vi.fn<() => void>(),
     opener: {} as unknown,
   };
   Object.defineProperty(popup.document, "fonts", {

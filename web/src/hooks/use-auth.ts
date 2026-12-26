@@ -75,69 +75,73 @@ export function useAuth(): UseAuthResult {
     };
   }, []);
 
-  // probeBoot resolves the deployment's auth mode and the caller's
-  // session. It is the boot path and the retry path in one: a network
-  // failure answering the capability probe is an ERROR, never a silent
-  // downgrade to the unauthenticated reader — a server that actually runs
-  // authenticated would then answer every document request with 401s.
-  const probeBoot = useCallback(async (signal?: AbortSignal) => {
-    setPhase("booting");
-    let config: SiteConfig;
-    try {
-      config = await fetchSiteConfig(signal);
-    } catch (error) {
-      if (signal?.aborted || !mounted.current) {
-        return;
-      }
-      setBootError(
-        error instanceof Error && error.message !== ""
-          ? error.message
-          : "无法连接服务，请检查网络后重试。",
-      );
-      setPhase("error");
-      return;
-    }
-    if (signal?.aborted || !mounted.current) {
-      return;
-    }
-    setBootError(null);
-    setAuthMode(config.authMode);
-    setFeatures(config.features);
-    if (config.authMode === "none") {
-      setPhase("off");
-      return;
-    }
-    try {
-      const current = await fetchCurrentIdentity(signal);
-      if (signal?.aborted || !mounted.current) {
-        return;
-      }
-      if (current !== null) {
-        setIdentity(current);
-        setPhase("authenticated");
-      } else {
-        setPhase("anonymous");
-      }
-    } catch {
-      if (!signal?.aborted && mounted.current) {
-        // The session check failing hard is an anonymous boot; the next
-        // login attempt surfaces real errors.
-        setPhase("anonymous");
-      }
-    }
-  }, []);
-
+  // The boot probe resolves the deployment's auth mode and the caller's
+  // session. It runs on mount and again whenever a retry bumps the
+  // revision. A network failure answering the capability probe is an
+  // ERROR, never a silent downgrade to the unauthenticated reader — a
+  // server that actually runs authenticated would then answer every
+  // document request with 401s.
+  const [bootRevision, setBootRevision] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    void probeBoot(controller.signal);
+    const signal = controller.signal;
+    const probeBoot = async (): Promise<void> => {
+      let config: SiteConfig;
+      try {
+        config = await fetchSiteConfig(signal);
+      } catch (error) {
+        if (signal.aborted || !mounted.current) {
+          return;
+        }
+        setBootError(
+          error instanceof Error && error.message !== ""
+            ? error.message
+            : "无法连接服务，请检查网络后重试。",
+        );
+        setPhase("error");
+        return;
+      }
+      if (signal.aborted || !mounted.current) {
+        return;
+      }
+      setBootError(null);
+      setAuthMode(config.authMode);
+      setFeatures(config.features);
+      if (config.authMode === "none") {
+        setPhase("off");
+        return;
+      }
+      try {
+        const current = await fetchCurrentIdentity(signal);
+        if (signal.aborted || !mounted.current) {
+          return;
+        }
+        if (current !== null) {
+          setIdentity(current);
+          setPhase("authenticated");
+        } else {
+          setPhase("anonymous");
+        }
+      } catch {
+        if (!signal.aborted && mounted.current) {
+          // The session check failing hard is an anonymous boot; the next
+          // login attempt surfaces real errors.
+          setPhase("anonymous");
+        }
+      }
+    };
+    void probeBoot();
     return () => {
       controller.abort();
     };
-  }, [probeBoot]);
+  }, [bootRevision]);
 
+  // Flipping back to "booting" belongs to the retry event; the mount path
+  // already starts there.
   const retryBoot = useCallback(async () => {
-    await probeBoot();
-  }, [probeBoot]);
+    setPhase("booting");
+    setBootRevision((value) => value + 1);
+  }, []);
 
   // A protected request answering 401 mid-reading ends the session: swap
   // straight to the login page instead of leaving the reader accumulating

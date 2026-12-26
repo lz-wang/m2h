@@ -182,8 +182,9 @@ export function TableOfContentsSheet({
             contentProps={{
               style: { minWidth: 0, width: "100%" },
             }}
-            role="navigation"
-            aria-label="文档目录"
+            // A real <nav> root instead of role="navigation" on the div the
+            // wrapper renders — the same landmark the desktop rail uses.
+            render={<nav aria-label="文档目录" />}
           >
             <TOCLinks items={items} activeID={activeID} onNavigate={navigate} />
           </ScrollArea>

@@ -100,10 +100,10 @@ export function HomePage({
         </dl>
 
         {loading ? (
-          <p className="document-home-status" role="status">
+          <output className="document-home-status">
             <LoaderCircle className="is-spinning" aria-hidden="true" />
             正在加载最近文档…
-          </p>
+          </output>
         ) : null}
         {recent === "error" ? (
           <div className="document-home-status" role="alert">

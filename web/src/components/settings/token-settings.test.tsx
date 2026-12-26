@@ -5,6 +5,7 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as clipboard from "@/lib/clipboard";
 import { ManagementDialog } from "./management-dialog";
+import type { ReaderPreferences } from "./preferences";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -50,8 +51,8 @@ async function openDialog() {
           reader={{
             mode: "auto",
             width: "standard",
-            setMode: vi.fn(),
-            setWidth: vi.fn(),
+            setMode: vi.fn<ReaderPreferences["setMode"]>(),
+            setWidth: vi.fn<ReaderPreferences["setWidth"]>(),
           }}
           annotationsEnabled={false}
           open={open}
@@ -410,7 +411,7 @@ describe("Account settings in the app toolbar", () => {
       frontmatter: null,
       toc: [],
     };
-    const onLogout = vi.fn();
+    const onLogout = vi.fn<() => void>();
     const user = userEvent.setup();
     const fetchCalls = vi.fn<typeof fetch>();
     fetchCalls.mockImplementation(async (input: RequestInfo | URL) => {

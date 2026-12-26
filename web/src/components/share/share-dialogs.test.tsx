@@ -9,6 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ManagementDialog } from "@/components/settings/management-dialog";
+import type { ReaderPreferences } from "@/components/settings/preferences";
 import * as clipboard from "../../lib/clipboard";
 import { ShareDialog } from "./share-dialogs";
 
@@ -47,7 +48,7 @@ it("creates and copies the current document's link", async () => {
     .mockResolvedValueOnce(json(shared, 201));
   vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
   const user = userEvent.setup();
-  render(<ShareDialog target={target} onClose={vi.fn()} />);
+  render(<ShareDialog target={target} onClose={vi.fn<() => void>()} />);
   const create = screen.getByRole<HTMLButtonElement>("button", {
     name: "分享",
   });
@@ -112,14 +113,16 @@ it("creates and copies the current document's link", async () => {
   expect(copy.getAttribute("data-copy-state")).toBe("success");
   expect(copy.querySelector(".lucide-check")).not.toBeNull();
   expect(screen.queryByText("已复制")).toBeNull();
-  act(() => vi.advanceTimersByTime(2_000));
+  act(() => {
+    vi.advanceTimersByTime(2_000);
+  });
   expect(copy.getAttribute("data-copy-state")).toBeNull();
   expect(copy.getAttribute("aria-label")).toBe("复制分享链接");
 });
 
 it("cancels the confirmation without creating a share", async () => {
   request.mockResolvedValueOnce(json([]));
-  const onClose = vi.fn();
+  const onClose = vi.fn<() => void>();
   render(<ShareDialog target={target} onClose={onClose} />);
   const dialog = screen.getByRole("dialog", { name: "确认分享文档？" });
   expect(within(dialog).getByText(target.documentRef.path)).toBeTruthy();
@@ -131,7 +134,7 @@ it("cancels the confirmation without creating a share", async () => {
 
 it("keeps the share-check status bottom-left without resizing the dialog", async () => {
   request.mockResolvedValueOnce(json([]));
-  render(<ShareDialog target={target} onClose={vi.fn()} />);
+  render(<ShareDialog target={target} onClose={vi.fn<() => void>()} />);
   const status = screen.getByRole("status");
   expect(status.textContent).toBe("正在检查已有分享");
   // The status shares the footer row with the action buttons and sits to
@@ -149,7 +152,7 @@ it("keeps the share-check status bottom-left without resizing the dialog", async
 it("reuses the existing link and allows cancellation of revocation", async () => {
   request.mockResolvedValueOnce(json([shared]));
   const user = userEvent.setup();
-  render(<ShareDialog target={target} onClose={vi.fn()} />);
+  render(<ShareDialog target={target} onClose={vi.fn<() => void>()} />);
   await screen.findByRole("textbox", { name: "公开链接" });
   expect(screen.queryByRole("button", { name: "分享" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "删除" }));
@@ -183,12 +186,12 @@ it("sorts only active records and removes a revoked share", async () => {
       reader={{
         mode: "auto",
         width: "standard",
-        setMode: vi.fn(),
-        setWidth: vi.fn(),
+        setMode: vi.fn<ReaderPreferences["setMode"]>(),
+        setWidth: vi.fn<ReaderPreferences["setWidth"]>(),
       }}
       annotationsEnabled={false}
       open
-      onOpenChange={vi.fn()}
+      onOpenChange={vi.fn<(open: boolean) => void>()}
       tokensEnabled={false}
       sharesEnabled
     />,
@@ -245,7 +248,7 @@ it("retries failed list and create requests", async () => {
     .mockResolvedValueOnce(json([]))
     .mockResolvedValueOnce(json({}, 503));
   const user = userEvent.setup();
-  render(<ShareDialog target={target} onClose={vi.fn()} />);
+  render(<ShareDialog target={target} onClose={vi.fn<() => void>()} />);
   await user.click(await screen.findByRole("button", { name: "重试" }));
   const create = screen.getByRole<HTMLButtonElement>("button", {
     name: "分享",
@@ -272,12 +275,12 @@ it("refreshes expiry labels at their display boundary and removes expired rows",
         reader={{
           mode: "auto",
           width: "standard",
-          setMode: vi.fn(),
-          setWidth: vi.fn(),
+          setMode: vi.fn<ReaderPreferences["setMode"]>(),
+          setWidth: vi.fn<ReaderPreferences["setWidth"]>(),
         }}
         annotationsEnabled={false}
         open
-        onOpenChange={vi.fn()}
+        onOpenChange={vi.fn<(open: boolean) => void>()}
         tokensEnabled={false}
         sharesEnabled
       />,
@@ -286,11 +289,17 @@ it("refreshes expiry labels at their display boundary and removes expired rows",
   fireEvent.click(screen.getByRole("tab", { name: "分享管理" }));
   const row = screen.getByRole("row", { name: /Temporary/ });
   expect(within(row).getByText("2m", { exact: true })).toBeTruthy();
-  act(() => vi.advanceTimersByTime(101));
+  act(() => {
+    vi.advanceTimersByTime(101);
+  });
   expect(within(row).getByText("1m", { exact: true })).toBeTruthy();
-  act(() => vi.advanceTimersByTime(119_998));
+  act(() => {
+    vi.advanceTimersByTime(119_998);
+  });
   expect(within(row).getByText("不足 1 分钟", { exact: true })).toBeTruthy();
-  act(() => vi.advanceTimersByTime(1));
+  act(() => {
+    vi.advanceTimersByTime(1);
+  });
   expect(screen.queryByRole("row", { name: /Temporary/ })).toBeNull();
   expect(screen.getByText("永久", { exact: true })).toBeTruthy();
 });

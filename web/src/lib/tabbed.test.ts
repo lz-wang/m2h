@@ -28,7 +28,7 @@ describe("native tab DOM helpers", () => {
     const root = tabFixture();
     const second = root.querySelector<HTMLElement>("#two");
     if (second === null) throw new Error("fixture");
-    const listener = vi.fn();
+    const listener = vi.fn<(event: Event) => void>();
     root.addEventListener(TAB_ACTIVATED_EVENT, listener);
     expect(isElementInInactiveTab(second)).toBe(true);
     expect(activateTabForElement(second)).toBe(true);
