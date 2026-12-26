@@ -11,9 +11,8 @@ describe.each(["", "/docs", "/apps/docs"])("deployment prefix %s", (base) => {
     vi.resetModules();
     document.head.innerHTML = `<meta name="m2h-base-path" content="${base}">`;
     const { appPath, stripBasePath } = await import("./base-path");
-    const { routeURL, readRoute, documentURL, markdownURL } = await import(
-      "../model"
-    );
+    const { routeURL, readRoute, documentURL, markdownURL } =
+      await import("../model");
     expect(appPath("/api/files")).toBe(`${base}/api/files`);
     expect(stripBasePath(`${base}/doc/a.md`)).toBe("/doc/a.md");
     expect(stripBasePath(base || "/")).toBe("/");
@@ -69,9 +68,8 @@ describe.each(["", "/docs", "/apps/docs"])("deployment prefix %s", (base) => {
       `${base}/api/search?q=hello+world`,
       `${base}/raw/a%20b.md`,
     ]);
-    const { IMAGE_LOADING_SRC, prepareLazyImages } = await import(
-      "./lazy-images"
-    );
+    const { IMAGE_LOADING_SRC, prepareLazyImages } =
+      await import("./lazy-images");
     expect(IMAGE_LOADING_SRC).toBe(`${base}/ui/image-loading.svg`);
     expect(
       prepareLazyImages('<img src="logo.png">')

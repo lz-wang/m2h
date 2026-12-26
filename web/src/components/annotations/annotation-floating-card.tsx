@@ -104,7 +104,11 @@ export function AnnotationFloatingCard({
   initialSize?: Pick<AnnotationCardBounds, "width" | "height">;
   pinned?: boolean;
   children: ReactNode;
-  onPinnedChange?(this: void, pinned: boolean, bounds: AnnotationCardBounds): void;
+  onPinnedChange?(
+    this: void,
+    pinned: boolean,
+    bounds: AnnotationCardBounds,
+  ): void;
   onAdjust?(this: void, bounds: AnnotationCardBounds): void;
   onEnter?(this: void): void;
   onLeave?(this: void): void;

@@ -294,12 +294,15 @@ describe("TokenSettings", () => {
 
     await waitFor(() =>
       expect(
-        fetchMock.mock.calls.some((call) => requestURL(call[0]) === "/api/files"),
+        fetchMock.mock.calls.some(
+          (call) => requestURL(call[0]) === "/api/files",
+        ),
       ).toBe(true),
     );
     const createCall = fetchMock.mock.calls.find(
       (call) =>
-        requestURL(call[0]) === "/api/tokens" && String(call[1]?.method) === "POST",
+        requestURL(call[0]) === "/api/tokens" &&
+        String(call[1]?.method) === "POST",
     );
     expect(createCall).toBeTruthy();
     const body = JSON.parse(jsonBody(createCall?.[1]?.body)) as {

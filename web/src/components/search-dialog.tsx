@@ -2,7 +2,8 @@ import { LoaderCircle, Search, SearchX, TriangleAlert } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
-  useEffect, useLayoutEffect,
+  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
