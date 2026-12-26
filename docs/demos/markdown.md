@@ -1,4 +1,13 @@
-# m2h 支持Markdown语法完整示例
+---
+title: Markdown 语法综合示例
+description: 对照标题、列表、链接、表格和行内格式的渲染效果。
+tags:
+  - markdown
+create_date: 2026-08-12
+update_date: 2026-12-27
+---
+
+# Markdown 语法综合示例
 
 
 ## 1. 标题
@@ -92,7 +101,7 @@
 
 [GitHub](https://github.com)  
 [带标题提示的链接](https://github.com "GitHub 首页")  
-[相对链接](../docs/readme.md)  
+[相对链接](../../README.md)<br>
 [带格式的链接文本](https://example.com **粗体**)
 
 ### 引用式链接
@@ -273,9 +282,9 @@ GFM（GitHub）支持脚注[^1]，也支持多次引用[^note]和[^note]复用�
 
 ## 15. 标题 ID 与锚点链接
 
-### 自定义锚点 {#custom-anchor}
+### 自定义锚点
 
-[跳转到自定义锚点](#custom-anchor)  
+[跳转到自定义锚点](#自定义锚点)<br>
 [跳转到第 1 节](#1-标题)  
 [跳转到第 7 节](#7-代码)
 
@@ -357,7 +366,7 @@ m2h 在 GFM 之外额外支持一套行内与块级扩展标记，语义借鉴 [
 
 `++键+键++` 渲染为一组按键，用 `+` 连接多个键。按键数据库与 [PyMdown Extensions](https://facelessuser.github.io/pymdown-extensions/extensions/keys/) 的 English US 键盘一致，覆盖字母、数字、标点、导航、编辑、数字小键盘、修饰键、F1–F24、媒体、浏览器与鼠标按键；别名（如 `ctrl`、`cmd`、`pg-up`）统一归一化为标准键名，未知按键保留原文。
 
-实时示例：复制用 ++ctrl+c++，切换窗口用 ++alt+tab++，三键组合 ++ctrl+shift+esc++ 打开任务管理器。全部按键与别名的完整渲染效果见[键盘按键全览](docs/demos/pymarkdown/keyboards.md)。
+实时示例：复制用 ++ctrl+c++，切换窗口用 ++alt+tab++，三键组合 ++ctrl+shift+esc++ 打开任务管理器。全部按键与别名的完整渲染效果见[键盘按键全览](pymarkdown/keyboards.md)。
 
 > 注意：`C++`、`a + b` 等普通文本里的 `+` 不会被识别为按键。
 
@@ -400,7 +409,7 @@ m2h 在 GFM 之外额外支持一套行内与块级扩展标记，语义借鉴 [
 
 --}
 
-全部标记与行为边界的完整展示见 [Critic 协作标记全览](docs/demos/pymarkdown/critic.md)。
+全部标记与行为边界的完整展示见 [Critic 协作标记全览](pymarkdown/critic.md)。
 
 ## 20. 组合用法综合示例
 

@@ -67,7 +67,7 @@ m2h docs wiki notes.md
 m2h export README.md
 ```
 
-更多用法见 [浏览与导出 Markdown](docs/browsing.md)，全部选项见 `m2h --help`。
+更多用法见 [浏览与导出 Markdown](docs/guides/browsing.md)，全部选项见 `m2h --help`。
 
 ### 标注 Markdown
 
@@ -78,7 +78,7 @@ M2H_LOCAL_USERS_JSON='{"alice":"请替换为你的密码"}' m2h docs --auth loca
 ```
 
 登录后，选中正文并点击「标注」。可选琥珀、绿、红、紫、蓝五色，浏览器按账号记住上次新建标注的颜色。首次使用默认选中琥珀色。可在「偏好设置」中隐藏失效标注。复制标注时仅包含可定位的内容。
-LDAP 默认使用 LDAPS 或 StartTLS。明文连接需显式启用，配置见 [内置认证](docs/deployment.md#内置认证可选v0270-起)。
+LDAP 默认使用 LDAPS 或 StartTLS。明文连接需显式启用，配置见 [内置认证](docs/guides/deployment.md#内置认证可选v0270-起)。
 
 ### 分享文档
 
@@ -86,7 +86,7 @@ LDAP 默认使用 LDAPS 或 StartTLS。明文连接需显式启用，配置见 [
 
 公开链接默认有效 30 分钟。持链接者无需登录，可阅读、打印或另存为 PDF，也可复制和下载完整的 Markdown 原文（含 Frontmatter、注释和原始链接）。打印使用浏览器预览，默认隐藏 Frontmatter，并在支持的浏览器中显示底部居中的页码。
 
-公开范围及部署说明见 [公开分享](docs/deployment.md#公开分享)。
+公开范围及部署说明见 [公开分享](docs/guides/deployment.md#公开分享)。
 
 ### 检查 Markdown
 
@@ -102,12 +102,15 @@ m2h check docs
 
 ### 高级主题
 
-- [VPS 部署](docs/deployment.md)
-- [.gitignore 过滤](docs/gitignore.md)
-- [隐藏文件发布](docs/hidden.md)
-- [全文搜索一致性](docs/search.md)
+- [VPS 部署](docs/guides/deployment.md)
+- [.gitignore 过滤](docs/guides/gitignore.md)
+- [隐藏文件发布](docs/guides/hidden.md)
+- [全文搜索一致性](docs/guides/search.md)
+- [Agent 知识库接入](docs/guides/agent-access.md)
 
 ## Markdown 支持
+
+[Markdown 语法综合示例](docs/demos/markdown.md)
 
 | 类别 | 支持内容与演示 |
 | --- | --- |

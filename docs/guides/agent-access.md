@@ -5,7 +5,7 @@ tags:
   - agent
   - api
 create_date: 2026-11-18
-update_date: 2026-11-28
+update_date: 2026-12-27
 ---
 
 # Agent 知识库接入
@@ -45,7 +45,7 @@ curl -fsS \
 
 对 Agent 侧 Skill 的工具语义建议：
 
-```
+```text
 search_documents(query)   → GET /api/search?q=…
 read_document(path)       → GET /raw/<path>
 list_documents()          → GET /api/files
