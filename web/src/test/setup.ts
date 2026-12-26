@@ -45,16 +45,18 @@ ensureLocalStorage();
 
 Object.defineProperty(window, "matchMedia", {
   configurable: true,
-  value: vi.fn().mockImplementation((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  })),
+  value: vi
+    .fn<(query: string) => MediaQueryList>()
+    .mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn<() => void>(),
+      removeEventListener: vi.fn<() => void>(),
+      addListener: vi.fn<() => void>(),
+      removeListener: vi.fn<() => void>(),
+      dispatchEvent: vi.fn<() => boolean>(),
+    })),
 });
 
 class ResizeObserverStub implements ResizeObserver {
@@ -77,7 +79,7 @@ Object.defineProperty(Element.prototype, "scrollIntoView", {
 
 Object.defineProperty(Element.prototype, "getAnimations", {
   configurable: true,
-  value: vi.fn(() => []),
+  value: vi.fn<() => Animation[]>(() => []),
 });
 
 Object.defineProperty(window, "requestAnimationFrame", {

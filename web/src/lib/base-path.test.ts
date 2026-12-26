@@ -50,7 +50,7 @@ describe.each(["", "/docs", "/apps/docs"])("deployment prefix %s", (base) => {
     vi.resetModules();
     document.head.innerHTML = `<meta name="m2h-base-path" content="${base}">`;
     const fetch = vi
-      .fn()
+      .fn<typeof globalThis.fetch>()
       .mockResolvedValue(new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetch);
     const { browserAPI } = await import("../api");

@@ -77,12 +77,27 @@ export function useAnnotations(
   enabled: boolean,
   identity: AnnotationIdentity | null,
 ): UseAnnotationsResult {
-  const [state, setState] = useState<AnnotationState>({
-    items: [],
-    loading: false,
-    error: null,
-    selectedId: null,
-  });
+  const emptyState = useCallback(
+    (): AnnotationState => ({
+      items: [],
+      loading: enabled && identity !== null,
+      error: null,
+      selectedId: null,
+    }),
+    [enabled, identity],
+  );
+  const [state, setState] = useState<AnnotationState>(emptyState);
+  // The identity changed: the previous document's annotations are stale
+  // immediately, not when the fetch resolves — old highlights must never
+  // ride along onto the new document. Resetting during render (the
+  // documented "adjust state when a prop changes" pattern) keeps the very
+  // first paint of the new document clean, without a second render pass
+  // from an effect.
+  const [resetFor, setResetFor] = useState({ enabled, identity });
+  if (resetFor.enabled !== enabled || resetFor.identity !== identity) {
+    setResetFor({ enabled, identity });
+    setState(emptyState());
+  }
 
   const requestRef = useRef<AbortController | null>(null);
   const pendingWrites = useRef<{
@@ -105,7 +120,6 @@ export function useAnnotations(
     requestRef.current?.abort();
     if (!enabled || identity === null) {
       pendingWrites.current = null;
-      setState({ items: [], loading: false, error: null, selectedId: null });
       return;
     }
     const controller = new AbortController();
@@ -115,10 +129,6 @@ export function useAnnotations(
       changes: new Map<string, AnnotationItem | null>(),
     };
     pendingWrites.current = writes;
-    // The identity changed: the previous document's annotations are stale
-    // immediately, not when the fetch resolves — old highlights must never
-    // ride along onto the new document.
-    setState({ items: [], loading: true, error: null, selectedId: null });
     void (async () => {
       try {
         const items = await listAnnotations(identity.path, controller.signal);

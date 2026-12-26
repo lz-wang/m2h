@@ -25,19 +25,23 @@ function createAPIMock(): {
 } {
   const calls: Array<{ query: string; signal: AbortSignal }> = [];
   const api: PreviewAPI = {
-    listFiles: vi.fn(),
-    getRecent: vi.fn().mockResolvedValue({ created: [], updated: [] }),
-    getDocument: vi.fn(),
-    getMarkdown: vi.fn(),
-    getFileMetadata: vi.fn(),
-    search: vi.fn((_query: string, signal?: AbortSignal) => {
-      const response: SearchResponse = { query: "", results: [] };
-      calls.push({
-        query: _query,
-        signal: signal ?? new AbortController().signal,
-      });
-      return Promise.resolve(response);
-    }),
+    listFiles: vi.fn<PreviewAPI["listFiles"]>(),
+    getRecent: vi
+      .fn<PreviewAPI["getRecent"]>()
+      .mockResolvedValue({ created: [], updated: [] }),
+    getDocument: vi.fn<PreviewAPI["getDocument"]>(),
+    getMarkdown: vi.fn<PreviewAPI["getMarkdown"]>(),
+    getFileMetadata: vi.fn<PreviewAPI["getFileMetadata"]>(),
+    search: vi.fn<PreviewAPI["search"]>(
+      (_query: string, signal?: AbortSignal) => {
+        const response: SearchResponse = { query: "", results: [] };
+        calls.push({
+          query: _query,
+          signal: signal ?? new AbortController().signal,
+        });
+        return Promise.resolve(response);
+      },
+    ),
   };
   return { api, calls };
 }

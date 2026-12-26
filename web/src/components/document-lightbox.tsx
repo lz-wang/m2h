@@ -154,6 +154,7 @@ export function DocumentLightbox({
   useEffect(() => {
     svgRequest.current++;
     return () => {
+      // oxlint-disable-next-line react-hooks/exhaustive-deps -- svgRequest is a request-generation counter, not a React-managed node ref: the cleanup must bump the LIVE value so any promotion capturing an older generation fails its freshness check. Copying to a local would resurrect exactly the stale responses this guard exists to drop.
       svgRequest.current++;
     };
   }, [sourceItem]);
@@ -187,6 +188,7 @@ export function DocumentLightbox({
   // starting style exactly like every later open of the same Root.
   const [primed, setPrimed] = useState(false);
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- The two-phase mount IS the mechanism: Base UI plays the enter transition only when `open` flips false→true on an already-mounted Root, and no event exists to carry that flip — the flag must change one commit after mount.
     setPrimed(true);
   }, []);
 
@@ -319,14 +321,16 @@ export function DocumentLightbox({
   );
 
   // Every item starts from the fitted baseline: zoom, rotation, and pan are
-  // per-item viewing state, not document-wide state. The reset runs as a
-  // layout effect so it lands before the browser paints — the new item never
-  // shows a frame carrying the previous item's transform — and an in-flight
-  // drag dies with the switch (dragRef and the panning flag reset too) instead
-  // of leaking pointer moves into the new item's pan.
-  // index is the deliberate re-run trigger — switching items must reset the viewing state even though the body never reads it.
-  useLayoutEffect(() => {
-    dragRef.current = null;
+  // per-item viewing state, not document-wide state. The reset is adjusted
+  // during render (the documented "adjust state when a prop changes"
+  // pattern) so it lands in the same commit as the index change — the new
+  // item never shows a frame carrying the previous item's transform — and
+  // the in-flight drag dies with the switch (dragRef resets in the layout
+  // effect below, the panning flag here) instead of leaking pointer moves
+  // into the new item's pan.
+  const [seenIndex, setSeenIndex] = useState(index);
+  if (seenIndex !== index) {
+    setSeenIndex(index);
     setPanning(false);
     setZoom(MIN_ZOOM);
     setRotation(0);
@@ -335,11 +339,16 @@ export function DocumentLightbox({
     setNaturalSize(null);
     setNaturalFormat(null);
     setInfoOpen(false);
+  }
+  useLayoutEffect(() => {
+    dragRef.current = null;
   }, [index]);
 
-  useLayoutEffect(() => {
+  const [seenOpen, setSeenOpen] = useState(open);
+  if (seenOpen !== open) {
+    setSeenOpen(open);
     if (!open) setInfoOpen(false);
-  }, [open]);
+  }
 
   const rotated = rotation === 90 || rotation === 270;
   const visualLayout =
@@ -393,16 +402,9 @@ export function DocumentLightbox({
   );
 
   // Shrinking the image or turning it back upright shrinks the draggable
-  // range; re-clamp so the image never parks half off-screen.
-  useEffect(() => {
-    setPan((previous) => {
-      const next = clampPan(previous.x, previous.y);
-      if (next.x === previous.x && next.y === previous.y) {
-        return previous;
-      }
-      return next;
-    });
-  }, [clampPan]);
+  // range; the pan is clamped during render so the image never parks half
+  // off-screen, and a fresh drag starts from the clamped origin.
+  const clampedPan = clampPan(pan.x, pan.y);
 
   const hasPrevious = index > 0;
   const hasNext = index < items.length - 1;
@@ -467,8 +469,8 @@ export function DocumentLightbox({
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      originX: pan.x,
-      originY: pan.y,
+      originX: clampedPan.x,
+      originY: clampedPan.y,
     };
     setPanning(true);
   };
@@ -630,7 +632,7 @@ export function DocumentLightbox({
                   promoteLoadedSVG(event.currentTarget);
                 }}
                 style={{
-                  transform: `translate3d(${pan.x}px, ${pan.y}px, 0) rotate(${rotation}deg) scale(${scale})`,
+                  transform: `translate3d(${clampedPan.x}px, ${clampedPan.y}px, 0) rotate(${rotation}deg) scale(${scale})`,
                   cursor: panning ? "grabbing" : undefined,
                 }}
                 data-panning={panning ? "true" : undefined}
@@ -643,11 +645,12 @@ export function DocumentLightbox({
               <div
                 ref={handleVisualRef}
                 className="image-lightbox-vector-transform"
+                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- This wrapper carries live vector markup (embedded links, selectable text, pan handlers), not a raster source — an <img> element cannot host DOM children, so role="img" is the only way to name the composite visual.
                 role="img"
                 aria-label={item.alt}
                 title={item.title ?? undefined}
                 style={{
-                  transform: `translate3d(${pan.x}px, ${pan.y}px, 0) rotate(${rotation}deg)`,
+                  transform: `translate3d(${clampedPan.x}px, ${clampedPan.y}px, 0) rotate(${rotation}deg)`,
                   cursor: panning ? "grabbing" : undefined,
                 }}
                 data-panning={panning ? "true" : undefined}

@@ -51,9 +51,9 @@ it("restores hidden headings on initial hash and hashchange without CDN", () => 
 it("renders hidden Mermaid offscreen once and isolates failed diagrams", async () => {
   document.body.innerHTML = `<article class="markdown-body"><section style="display:none"><pre><code class="language-mermaid">graph TD; A--&gt;B</code></pre><pre><code class="language-mermaid">bad diagram</code></pre></section><pre><code class="language-mermaid">graph TD; C--&gt;D</code></pre></article>`;
   const mermaid = {
-    initialize: vi.fn(),
+    initialize: vi.fn<(config: unknown) => void>(),
     render: vi
-      .fn()
+      .fn<(id: string, text: string) => Promise<{ svg: string }>>()
       .mockResolvedValueOnce({ svg: '<svg viewBox="0 0 100 50"></svg>' })
       .mockRejectedValueOnce(new Error("bad diagram"))
       .mockResolvedValueOnce({ svg: "<svg></svg>" }),

@@ -27,8 +27,9 @@ function renderLightbox(
   index: number,
   handlers?: { onIndexChange?: (index: number) => void; onClose?: () => void },
 ) {
-  const onIndexChange = handlers?.onIndexChange ?? vi.fn();
-  const onClose = handlers?.onClose ?? vi.fn();
+  const onIndexChange =
+    handlers?.onIndexChange ?? vi.fn<(index: number) => void>();
+  const onClose = handlers?.onClose ?? vi.fn<() => void>();
   const view = render(
     <DocumentLightbox
       items={items}
@@ -36,7 +37,7 @@ function renderLightbox(
       open
       onIndexChange={onIndexChange}
       onClose={onClose}
-      onClosed={vi.fn()}
+      onClosed={vi.fn<() => void>()}
     />,
   );
   return { onIndexChange, onClose, unmount: view.unmount };
@@ -501,7 +502,7 @@ describe("DocumentLightbox", () => {
 
   it("loads a lazy SVG image into the native vector viewer using its selected source", async () => {
     const fetcher = vi
-      .fn()
+      .fn<typeof fetch>()
       .mockResolvedValue(
         new Response(
           '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><text>普通 SVG</text></svg>',
@@ -533,7 +534,7 @@ describe("DocumentLightbox", () => {
     let finish: (response: Response) => void = () => {};
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockImplementation(
+      vi.fn<typeof fetch>().mockImplementation(
         () =>
           new Promise<Response>((resolve) => {
             finish = resolve;
@@ -679,8 +680,8 @@ describe("DocumentLightbox", () => {
 
   it("resets zoom, rotation, and pan when the item changes", async () => {
     const items = makeItems(2);
-    const onIndexChange = vi.fn();
-    const onClose = vi.fn();
+    const onIndexChange = vi.fn<(index: number) => void>();
+    const onClose = vi.fn<() => void>();
     const view = render(
       <DocumentLightbox
         items={items}
@@ -688,7 +689,7 @@ describe("DocumentLightbox", () => {
         open
         onIndexChange={onIndexChange}
         onClose={onClose}
-        onClosed={vi.fn()}
+        onClosed={vi.fn<() => void>()}
       />,
     );
 
@@ -714,7 +715,7 @@ describe("DocumentLightbox", () => {
         open
         onIndexChange={onIndexChange}
         onClose={onClose}
-        onClosed={vi.fn()}
+        onClosed={vi.fn<() => void>()}
       />,
     );
 
@@ -757,8 +758,8 @@ describe("DocumentLightbox", () => {
   });
 
   it("reports the finished exit transition so the parent can drop the state", async () => {
-    const onClose = vi.fn();
-    const onClosed = vi.fn();
+    const onClose = vi.fn<() => void>();
+    const onClosed = vi.fn<() => void>();
     render(
       <ControlledLightbox
         items={makeItems(2)}
@@ -809,9 +810,9 @@ describe("DocumentLightbox", () => {
     const props = {
       items,
       index: 0,
-      onIndexChange: vi.fn(),
-      onClose: vi.fn(),
-      onClosed: vi.fn(),
+      onIndexChange: vi.fn<(index: number) => void>(),
+      onClose: vi.fn<() => void>(),
+      onClosed: vi.fn<() => void>(),
     };
     const view = render(<DocumentLightbox {...props} open />);
     fireEvent.load(currentItem());
@@ -928,7 +929,7 @@ describe("DocumentLightbox", () => {
         open
         onIndexChange={() => {}}
         onClose={() => {}}
-        onClosed={vi.fn()}
+        onClosed={vi.fn<() => void>()}
       />,
     );
 
@@ -957,7 +958,7 @@ describe("DocumentLightbox", () => {
         open
         onIndexChange={() => {}}
         onClose={() => {}}
-        onClosed={vi.fn()}
+        onClosed={vi.fn<() => void>()}
       />,
     );
 

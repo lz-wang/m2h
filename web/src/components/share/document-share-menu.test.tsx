@@ -1,18 +1,33 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { DocumentResponse } from "../../api";
+import type { DocumentResponse, PreviewAPI } from "../../api";
 import * as api from "../../api";
 import * as clipboard from "../../lib/clipboard";
+import type { PreparedPrint } from "../../lib/print-document";
 import { DocumentShareMenu } from "./document-share-menu";
 
 const printModule = vi.hoisted(() => ({
-  prepare: vi.fn(),
+  prepare:
+    vi.fn<
+      (source: DocumentResponse, signal: AbortSignal) => Promise<PreparedPrint>
+    >(),
 }));
 
 vi.mock("../../lib/print-document", () => ({
   preparePrintDocument: printModule.prepare,
-  openPrintPreview: vi.fn(),
+  openPrintPreview: vi.fn<
+    (
+      popup: Window,
+      source: DocumentResponse,
+      prepared: PreparedPrint,
+      options: {
+        hideFrontmatter: boolean;
+        showPageNumbers: boolean;
+        landscape: boolean;
+      },
+    ) => Promise<void>
+  >(),
   printPageURL: () => "/ui/print.html",
   supportsPrintPageNumbers: () => true,
 }));
@@ -26,7 +41,7 @@ const doc: DocumentResponse = {
   documentRef: { rootId: "root", path: "notes/guide.md" },
 };
 
-const getMarkdown = vi.fn(async () => "# raw");
+const getMarkdown = vi.fn<PreviewAPI["getMarkdown"]>(async () => "# raw");
 
 let createObjectURL: ReturnType<typeof vi.spyOn>;
 let getMarkdownFile: ReturnType<typeof vi.spyOn>;
@@ -59,7 +74,7 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>) {
 
 it("copies the raw Markdown through the clipboard", async () => {
   vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
-  const onStatus = vi.fn();
+  const onStatus = vi.fn<(message: string) => void>();
   const user = userEvent.setup();
   render(
     <DocumentShareMenu
@@ -78,7 +93,7 @@ it("copies the raw Markdown through the clipboard", async () => {
 
 it("falls back to a manual copy dialog when the clipboard refuses", async () => {
   vi.spyOn(clipboard, "copyText").mockResolvedValue(false);
-  const onStatus = vi.fn();
+  const onStatus = vi.fn<(message: string) => void>();
   const user = userEvent.setup();
   render(
     <DocumentShareMenu
@@ -101,7 +116,7 @@ it("falls back to a manual copy dialog when the clipboard refuses", async () => 
 
 it("reports a failed copy request", async () => {
   getMarkdown.mockRejectedValue(new Error("network"));
-  const onStatus = vi.fn();
+  const onStatus = vi.fn<(message: string) => void>();
   const user = userEvent.setup();
   render(
     <DocumentShareMenu
@@ -120,7 +135,7 @@ it("reports a failed copy request", async () => {
 
 it("copies the document's root-relative path", async () => {
   vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
-  const onStatus = vi.fn();
+  const onStatus = vi.fn<(message: string) => void>();
   const user = userEvent.setup();
   render(
     <DocumentShareMenu
@@ -140,7 +155,7 @@ it("copies the document's root-relative path", async () => {
 
 it("reports a failed path copy", async () => {
   vi.spyOn(clipboard, "copyText").mockResolvedValue(false);
-  const onStatus = vi.fn();
+  const onStatus = vi.fn<(message: string) => void>();
   const user = userEvent.setup();
   render(
     <DocumentShareMenu
@@ -163,7 +178,7 @@ it("downloads the original file via a blob link", async () => {
   const click = vi
     .spyOn(HTMLAnchorElement.prototype, "click")
     .mockImplementation(() => {});
-  const onStatus = vi.fn();
+  const onStatus = vi.fn<(message: string) => void>();
   const user = userEvent.setup();
   render(
     <DocumentShareMenu
@@ -188,7 +203,7 @@ it("downloads the original file via a blob link", async () => {
 
 it("reports a failed download request", async () => {
   getMarkdownFile.mockRejectedValue(new Error("network"));
-  const onStatus = vi.fn();
+  const onStatus = vi.fn<(message: string) => void>();
   const user = userEvent.setup();
   render(
     <DocumentShareMenu
@@ -212,7 +227,7 @@ it("opens the print dialog from the menu", async () => {
       document={doc}
       sharesEnabled={false}
       getMarkdown={getMarkdown}
-      onStatus={vi.fn()}
+      onStatus={vi.fn<(message: string) => void>()}
     />,
   );
   await openMenu(user);
@@ -233,7 +248,7 @@ it("orders public sharing and print above the markdown exports", async () => {
       document={doc}
       sharesEnabled
       getMarkdown={getMarkdown}
-      onStatus={vi.fn()}
+      onStatus={vi.fn<(message: string) => void>()}
     />,
   );
   await openMenu(user);
@@ -254,7 +269,7 @@ it("shows the share entry only when shares are enabled", async () => {
       document={doc}
       sharesEnabled
       getMarkdown={getMarkdown}
-      onStatus={vi.fn()}
+      onStatus={vi.fn<(message: string) => void>()}
     />,
   );
   await openMenu(user);
@@ -266,7 +281,7 @@ it("shows the share entry only when shares are enabled", async () => {
       document={doc}
       sharesEnabled={false}
       getMarkdown={getMarkdown}
-      onStatus={vi.fn()}
+      onStatus={vi.fn<(message: string) => void>()}
     />,
   );
   await openMenu(user);

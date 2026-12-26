@@ -160,7 +160,7 @@ describe("usePreview decoupled loading", () => {
       .mockResolvedValueOnce({ created: [entry], updated: [entry] })
       .mockReturnValueOnce(stale.promise)
       .mockResolvedValueOnce({ created: [latest], updated: [latest] });
-    const onRecentSettled = vi.fn();
+    const onRecentSettled = vi.fn<(revision: number) => void>();
 
     function PreviewHarness() {
       const preview = usePreview(api);
@@ -177,7 +177,7 @@ describe("usePreview decoupled loading", () => {
             fileCount={preview.files.length}
             roots={preview.roots}
             options={preview}
-            onSelect={preview.select}
+            onSelect={(path) => void preview.select(path)}
           />
         </>
       ) : null;

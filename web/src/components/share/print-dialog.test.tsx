@@ -6,8 +6,22 @@ import type { PreparedPrint } from "../../lib/print-document";
 import { PrintDialog } from "./print-dialog";
 
 const printModule = vi.hoisted(() => ({
-  prepare: vi.fn(),
-  openPreview: vi.fn(),
+  prepare:
+    vi.fn<
+      (source: DocumentResponse, signal: AbortSignal) => Promise<PreparedPrint>
+    >(),
+  openPreview: vi.fn<
+    (
+      popup: Window,
+      source: DocumentResponse,
+      prepared: PreparedPrint,
+      options: {
+        hideFrontmatter: boolean;
+        showPageNumbers: boolean;
+        landscape: boolean;
+      },
+    ) => Promise<void>
+  >(),
 }));
 
 vi.mock("../../lib/print-document", () => ({
@@ -34,11 +48,11 @@ function prepared(overrides: Partial<PreparedPrint> = {}): PreparedPrint {
   };
 }
 
-function popup(close = vi.fn()): Window {
+function popup(close = vi.fn<() => void>()): Window {
   return {
     closed: false,
-    focus: vi.fn(),
-    print: vi.fn(),
+    focus: vi.fn<() => void>(),
+    print: vi.fn<() => void>(),
     close,
   } as unknown as Window;
 }
@@ -60,7 +74,7 @@ afterEach(() => {
 it("shows a preparation failure with a retry that re-prepares", async () => {
   printModule.prepare.mockRejectedValueOnce(new Error("boom"));
   const user = userEvent.setup();
-  render(<PrintDialog document={doc} onClose={vi.fn()} />);
+  render(<PrintDialog document={doc} onClose={vi.fn<() => void>()} />);
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toBe("无法准备打印内容。");
   expect(
@@ -79,7 +93,7 @@ it("reports preparation warnings but still allows printing", async () => {
   printModule.prepare.mockResolvedValue(
     prepared({ warnings: ["部分图片未能加载"] }),
   );
-  render(<PrintDialog document={doc} onClose={vi.fn()} />);
+  render(<PrintDialog document={doc} onClose={vi.fn<() => void>()} />);
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toBe("部分图片未能加载。仍可继续打印。");
   expect(screen.getByRole("button", { name: "继续打印" })).toBeDefined();
@@ -87,7 +101,7 @@ it("reports preparation warnings but still allows printing", async () => {
 
 it("explains when the browser blocks the print window", async () => {
   open.mockReturnValue(null);
-  const onClose = vi.fn();
+  const onClose = vi.fn<() => void>();
   const user = userEvent.setup();
   render(<PrintDialog document={doc} onClose={onClose} />);
   await user.click(await screen.findByRole("button", { name: "打开打印预览" }));
@@ -100,10 +114,10 @@ it("explains when the browser blocks the print window", async () => {
 
 it("closes the popup and reports when the preview cannot open", async () => {
   printModule.openPreview.mockRejectedValue(new Error("stylesheet failed"));
-  const close = vi.fn();
+  const close = vi.fn<() => void>();
   const blocked = popup(close);
   open.mockReturnValue(blocked);
-  const onClose = vi.fn();
+  const onClose = vi.fn<() => void>();
   const user = userEvent.setup();
   render(<PrintDialog document={doc} onClose={onClose} />);
   await user.click(await screen.findByRole("button", { name: "打开打印预览" }));
@@ -117,7 +131,7 @@ it("closes the popup and reports when the preview cannot open", async () => {
 });
 
 it("closes the dialog once the preview opens", async () => {
-  const onClose = vi.fn();
+  const onClose = vi.fn<() => void>();
   const user = userEvent.setup();
   render(<PrintDialog document={doc} onClose={onClose} />);
   await user.click(await screen.findByRole("button", { name: "打开打印预览" }));
@@ -137,7 +151,7 @@ it("closes the dialog once the preview opens", async () => {
 it("offers landscape paper only for wide tables and forwards the choice", async () => {
   printModule.prepare.mockResolvedValue(prepared({ wideTable: true }));
   const user = userEvent.setup();
-  render(<PrintDialog document={doc} onClose={vi.fn()} />);
+  render(<PrintDialog document={doc} onClose={vi.fn<() => void>()} />);
   const landscape = await screen.findByRole("checkbox", {
     name: "宽表格横向打印",
   });
@@ -148,7 +162,7 @@ it("offers landscape paper only for wide tables and forwards the choice", async 
 });
 
 it("keeps the preparation status bottom-left without resizing the dialog", async () => {
-  render(<PrintDialog document={doc} onClose={vi.fn()} />);
+  render(<PrintDialog document={doc} onClose={vi.fn<() => void>()} />);
   const status = screen.getByRole("status");
   expect(status.textContent).toBe("正在准备打印内容…");
   // The status shares the footer row with the action buttons and sits to
@@ -166,7 +180,10 @@ it("keeps the preparation status bottom-left without resizing the dialog", async
 it("omits the frontmatter toggle when the document has none", async () => {
   printModule.prepare.mockResolvedValue(prepared());
   render(
-    <PrintDialog document={{ ...doc, frontmatter: null }} onClose={vi.fn()} />,
+    <PrintDialog
+      document={{ ...doc, frontmatter: null }}
+      onClose={vi.fn<() => void>()}
+    />,
   );
   await screen.findByRole("button", { name: "打开打印预览" });
   expect(

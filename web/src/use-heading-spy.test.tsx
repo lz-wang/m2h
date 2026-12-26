@@ -160,7 +160,7 @@ describe("useHeadingSpy", () => {
     expect(screen.getByTestId("active").textContent).toBe("a");
     const heading = document.querySelector<HTMLElement>("#b");
     if (heading === null) throw new Error("fixture");
-    const scroll = vi.fn();
+    const scroll = vi.fn<(event: Event) => void>();
     window.addEventListener("scroll", scroll);
     try {
       await act(async () => {

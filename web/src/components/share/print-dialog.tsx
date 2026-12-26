@@ -145,12 +145,9 @@ export function PrintDialog({
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {/* The status slot always renders so its disappearance cannot
               resize the dialog; it sits at the bottom-left of the row. */}
-          <p
-            role="status"
-            className="text-muted-foreground min-w-0 flex-1 text-sm"
-          >
+          <output className="text-muted-foreground min-w-0 flex-1 text-sm">
             {prepared === null && !preparationFailed ? "正在准备打印内容…" : ""}
-          </p>
+          </output>
           <div className="flex flex-wrap justify-end gap-2">
             <DialogClose
               render={<Button variant="outline" disabled={opening} />}

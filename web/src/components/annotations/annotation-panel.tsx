@@ -114,9 +114,17 @@ export function AnnotationPanel({
   const invalid = ({ id }: AnnotationItem) =>
     statuses[id] === "orphaned" || statuses[id] === "ambiguous";
   const hiddenCount = hideInvalid ? items.filter(invalid).length : 0;
-  useEffect(() => {
+  // The "reveal invalid" toggle only lives while the panel is open and the
+  // preference hides them; adjusted during render so the reset never lags
+  // the prop change by a paint.
+  const [seenRevealScope, setSeenRevealScope] = useState({ open, hideInvalid });
+  if (
+    seenRevealScope.open !== open ||
+    seenRevealScope.hideInvalid !== hideInvalid
+  ) {
+    setSeenRevealScope({ open, hideInvalid });
     if (!open || !hideInvalid) setReveal(false);
-  }, [open, hideInvalid]);
+  }
   const visibleItems = hideInvalid && !reveal ? valid : items;
   const ownItems = items.filter((item) => item.mine);
   const deletionTargets = deleteAll ? ownItems : ownItems.filter(invalid);
@@ -203,7 +211,7 @@ export function AnnotationPanel({
                     <AnnotationEditor
                       initial={item.comment}
                       initialColor={item.color}
-                      autoFocus
+                      focusOnMount
                       pending={savingComment}
                       onCancel={() => setEditingId(null)}
                       onSave={(comment, color) => {
@@ -388,12 +396,9 @@ export function AnnotationPanel({
               </label>
             )}
             <div className="flex items-center justify-end gap-2">
-              <p
-                className="text-muted-foreground mr-auto truncate text-sm"
-                role="status"
-              >
+              <output className="text-muted-foreground mr-auto truncate text-sm">
                 {deleting ? "正在删除标注…" : ""}
-              </p>
+              </output>
               <DialogClose
                 render={
                   <Button variant="ghost" size="sm" disabled={deleting} />

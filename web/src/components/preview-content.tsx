@@ -158,6 +158,7 @@ export function PreviewContent({
       },
     });
     return () => {
+      // oxlint-disable-next-line react-hooks/exhaustive-deps -- bodyGenerationRef is a body-generation counter, not a React-managed node ref: the cleanup must increment the LIVE counter so callbacks still holding an older generation fail their isCurrent check. Copying to a local would defeat the invalidation this exists for.
       bodyGenerationRef.current++;
       initialRenderRef.current = null;
       lazyImages.disconnect();
@@ -318,10 +319,10 @@ export function PreviewContent({
   }
   if (phase === "not-found") {
     return (
-      <section className="state-panel" role="status">
+      <output className="state-panel">
         <FileQuestion aria-hidden="true" />
-        <p>您浏览的文档不存在或已被删除</p>
-      </section>
+        <span className="state-title">您浏览的文档不存在或已被删除</span>
+      </output>
     );
   }
   if (phase === "error") {
@@ -338,10 +339,10 @@ export function PreviewContent({
   }
   if (html === null) {
     return (
-      <section className="state-panel" role="status">
+      <output className="state-panel">
         <FileQuestion aria-hidden="true" />
-        <p>尚未选择文档</p>
-      </section>
+        <span className="state-title">尚未选择文档</span>
+      </output>
     );
   }
   // A zero-byte, whitespace-only, or frontmatter-only Markdown document renders
@@ -358,10 +359,10 @@ export function PreviewContent({
         </div>
       ) : null}
       {documentEmpty ? (
-        <section className="state-panel" role="status">
+        <output className="state-panel">
           <FileText aria-hidden="true" />
-          <p>当前文档无内容</p>
-        </section>
+          <span className="state-title">当前文档无内容</span>
+        </output>
       ) : (
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Delegate events from links and controls in server-rendered HTML.
         <article

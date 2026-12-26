@@ -22,14 +22,23 @@ class FakeHighlight {
   }
 }
 
+interface FakeRegistry {
+  set: ReturnType<
+    typeof vi.fn<(name: string, highlight: FakeHighlight) => FakeRegistry>
+  >;
+  delete: ReturnType<typeof vi.fn<(name: string) => boolean>>;
+}
+
 function installFakeRegistry() {
   const store = new Map<string, FakeHighlight>();
-  const registry = {
-    set: vi.fn((name: string, highlight: FakeHighlight) => {
-      store.set(name, highlight);
-      return registry;
-    }),
-    delete: vi.fn((name: string) => store.delete(name)),
+  const registry: FakeRegistry = {
+    set: vi.fn<(name: string, highlight: FakeHighlight) => FakeRegistry>(
+      (name, highlight) => {
+        store.set(name, highlight);
+        return registry;
+      },
+    ),
+    delete: vi.fn<(name: string) => boolean>((name) => store.delete(name)),
   };
   const globalCSS = globalThis.CSS as unknown as { highlights?: unknown };
   const globalHighlight = (globalThis as { Highlight?: unknown }).Highlight;

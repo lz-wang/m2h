@@ -13,7 +13,9 @@ const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">
 </svg>`;
 
 function fetchSVG(content = markup) {
-  const fetcher = vi.fn().mockResolvedValue(new Response(content));
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(new Response(content));
   vi.stubGlobal("fetch", fetcher);
   return fetcher;
 }
@@ -93,11 +95,16 @@ describe("native SVG images", () => {
   });
 
   it("keeps unavailable resources as images", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("CORS")));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockRejectedValue(new TypeError("CORS")),
+    );
     expect(await loadSVGImage("https://images.example/main.svg")).toBeNull();
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(new Response("missing", { status: 404 })),
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(new Response("missing", { status: 404 })),
     );
     expect(await loadSVGImage("/missing.svg")).toBeNull();
     expect(await loadSVGImage("javascript:alert(1)")).toBeNull();
@@ -179,7 +186,7 @@ describe("native SVG images", () => {
     let finish: (response: Response) => void = () => {};
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockImplementation(
+      vi.fn<typeof fetch>().mockImplementation(
         () =>
           new Promise<Response>((resolve) => {
             finish = resolve;

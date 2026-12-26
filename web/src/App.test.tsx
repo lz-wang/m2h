@@ -256,7 +256,7 @@ describe("App directory preview", () => {
   it("shows a home route for a multi-root workspace", async () => {
     window.history.replaceState(null, "", "/");
     const api = createAPI({
-      listFiles: vi.fn().mockResolvedValue({
+      listFiles: vi.fn<PreviewAPI["listFiles"]>().mockResolvedValue({
         kind: "workspace",
         version: "0.9.1",
         roots: [
@@ -272,13 +272,15 @@ describe("App directory preview", () => {
           },
         ],
       }),
-      getDocument: vi.fn().mockImplementation(async (path: string) => ({
-        path,
-        title: path.startsWith("r1/") ? "Beta Readme" : "Alpha Readme",
-        html: `<p>Body for ${path}</p>`,
-        frontmatter: null,
-        toc: [],
-      })),
+      getDocument: vi
+        .fn<PreviewAPI["getDocument"]>()
+        .mockImplementation(async (path: string) => ({
+          path,
+          title: path.startsWith("r1/") ? "Beta Readme" : "Alpha Readme",
+          html: `<p>Body for ${path}</p>`,
+          frontmatter: null,
+          toc: [],
+        })),
     });
     render(<App api={api} />);
 
@@ -295,7 +297,7 @@ describe("App directory preview", () => {
   it("shows the home route when the first root only has nested documents", async () => {
     window.history.replaceState(null, "", "/");
     const api = createAPI({
-      listFiles: vi.fn().mockResolvedValue({
+      listFiles: vi.fn<PreviewAPI["listFiles"]>().mockResolvedValue({
         kind: "workspace",
         version: "0.9.1",
         roots: [
@@ -311,13 +313,15 @@ describe("App directory preview", () => {
           },
         ],
       }),
-      getDocument: vi.fn().mockImplementation(async (path: string) => ({
-        path,
-        title: "Title",
-        html: `<p>Body for ${path}</p>`,
-        frontmatter: null,
-        toc: [],
-      })),
+      getDocument: vi
+        .fn<PreviewAPI["getDocument"]>()
+        .mockImplementation(async (path: string) => ({
+          path,
+          title: "Title",
+          html: `<p>Body for ${path}</p>`,
+          frontmatter: null,
+          toc: [],
+        })),
     });
     render(<App api={api} />);
 
@@ -364,7 +368,7 @@ describe("App directory preview", () => {
     render(
       <App
         api={createAPI({
-          listFiles: vi.fn().mockResolvedValue({
+          listFiles: vi.fn<PreviewAPI["listFiles"]>().mockResolvedValue({
             ...initialFiles,
             version: "dev-20260812-abcdef0",
           }),
@@ -383,7 +387,7 @@ describe("App directory preview", () => {
   it("hides file navigation for a single-file preview and opens its only document", async () => {
     window.history.replaceState(null, "", "/");
     const api = createAPI({
-      listFiles: vi.fn().mockResolvedValue({
+      listFiles: vi.fn<PreviewAPI["listFiles"]>().mockResolvedValue({
         kind: "single",
         version: "0.9.1",
         roots: [
@@ -394,7 +398,6 @@ describe("App directory preview", () => {
               {
                 path: "README.md",
                 name: "README.md",
-                title: "Readme API Title",
               },
             ],
           },
@@ -429,15 +432,17 @@ describe("App directory preview", () => {
 
   it("groups a multi-root workspace into labeled root trees, expanding only the selected root", async () => {
     window.history.replaceState(null, "", "/doc/r0/README.md");
-    const getDocument = vi.fn().mockImplementation(async (path: string) => ({
-      path,
-      title: path.includes("r1/") ? "Beta Readme" : "Alpha Readme",
-      html: `<h1>${path.includes("r1/") ? "Beta" : "Alpha"}</h1>`,
-      frontmatter: null,
-      toc: [],
-    }));
+    const getDocument = vi
+      .fn<PreviewAPI["getDocument"]>()
+      .mockImplementation(async (path: string) => ({
+        path,
+        title: path.includes("r1/") ? "Beta Readme" : "Alpha Readme",
+        html: `<h1>${path.includes("r1/") ? "Beta" : "Alpha"}</h1>`,
+        frontmatter: null,
+        toc: [],
+      }));
     const api = createAPI({
-      listFiles: vi.fn().mockResolvedValue({
+      listFiles: vi.fn<PreviewAPI["listFiles"]>().mockResolvedValue({
         kind: "workspace",
         version: "0.9.1",
         roots: [
@@ -454,7 +459,6 @@ describe("App directory preview", () => {
               {
                 path: "guide/intro.md",
                 name: "intro.md",
-                title: "Intro",
               },
             ],
           },
@@ -530,7 +534,7 @@ describe("App directory preview", () => {
     const user = userEvent.setup();
     window.history.replaceState(null, "", "/doc/README.md");
     const api = createAPI({
-      listFiles: vi.fn().mockResolvedValue({
+      listFiles: vi.fn<PreviewAPI["listFiles"]>().mockResolvedValue({
         kind: "directory",
         version: "0.9.1",
         roots: [
@@ -544,13 +548,15 @@ describe("App directory preview", () => {
           },
         ],
       }),
-      getDocument: vi.fn().mockImplementation(async (path: string) => ({
-        path,
-        title: "Title",
-        html: `<p>Body for ${path}</p>`,
-        frontmatter: null,
-        toc: [],
-      })),
+      getDocument: vi
+        .fn<PreviewAPI["getDocument"]>()
+        .mockImplementation(async (path: string) => ({
+          path,
+          title: "Title",
+          html: `<p>Body for ${path}</p>`,
+          frontmatter: null,
+          toc: [],
+        })),
     });
     render(<App api={api} />);
     await screen.findByText("Body for README.md");
@@ -582,10 +588,12 @@ describe("App directory preview", () => {
       "/doc/guides/setup.md?mode=dark#install",
     );
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "guides/setup.md",
         title: "Setup API Title",
         html: '<h2 id="install">Install</h2>',
+        frontmatter: null,
+        toc: [],
       }),
     });
     render(<App api={api} />);
@@ -623,7 +631,7 @@ describe("App directory preview", () => {
     const file = { path, name };
     window.history.replaceState(null, "", `/doc/${path}`);
     const api = createAPI({
-      listFiles: vi.fn().mockResolvedValue({
+      listFiles: vi.fn<PreviewAPI["listFiles"]>().mockResolvedValue({
         kind: "directory",
         version: "0.9.1",
         roots: [
@@ -634,10 +642,12 @@ describe("App directory preview", () => {
           },
         ],
       }),
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path,
         title: "GFM Fixture",
         html: "<p>Nested fixture</p>",
+        frontmatter: null,
+        toc: [],
       }),
     });
     render(<App api={api} />);
@@ -671,20 +681,26 @@ describe("App directory preview", () => {
   it("preserves cross-document fragments for keyboard navigation and theme changes", async () => {
     const user = userEvent.setup();
     const api = createAPI({
-      getDocument: vi.fn().mockImplementation(async (path: string) => {
-        if (path === "README.md") {
+      getDocument: vi
+        .fn<PreviewAPI["getDocument"]>()
+        .mockImplementation(async (path: string) => {
+          if (path === "README.md") {
+            return {
+              path,
+              title: "Readme API Title",
+              html: '<a href="/doc/guides/setup.md#install">Setup section</a>',
+              frontmatter: null,
+              toc: [],
+            };
+          }
           return {
             path,
-            title: "Readme API Title",
-            html: '<a href="/doc/guides/setup.md#install">Setup section</a>',
+            title: "Setup API Title",
+            html: '<h2 id="install">Install</h2>',
+            frontmatter: null,
+            toc: [],
           };
-        }
-        return {
-          path,
-          title: "Setup API Title",
-          html: '<h2 id="install">Install</h2>',
-        };
-      }),
+        }),
     });
     render(<App api={api} />);
     const link = await screen.findByRole("link", { name: "Setup section" });
@@ -839,7 +855,9 @@ describe("App directory preview", () => {
 
   it("keeps Markdown and print actions available when public sharing is disabled", async () => {
     const user = userEvent.setup();
-    const getMarkdown = vi.fn(async () => "# Original Markdown");
+    const getMarkdown = vi.fn<PreviewAPI["getMarkdown"]>(
+      async () => "# Original Markdown",
+    );
     render(
       <App
         api={createAPI({ getMarkdown })}
@@ -1157,7 +1175,7 @@ describe("App directory preview", () => {
       },
     });
     const api = createAPI({
-      listFiles: vi.fn().mockResolvedValue({
+      listFiles: vi.fn<PreviewAPI["listFiles"]>().mockResolvedValue({
         kind: "workspace",
         version: "0.9.1",
         roots: [
@@ -1173,13 +1191,15 @@ describe("App directory preview", () => {
           },
         ],
       }),
-      getDocument: vi.fn().mockImplementation(async (path: string) => ({
-        path,
-        title: path.startsWith("r1/") ? "Beta Readme" : "Alpha Readme",
-        html: `<p>Body for ${path}</p>`,
-        frontmatter: null,
-        toc: [],
-      })),
+      getDocument: vi
+        .fn<PreviewAPI["getDocument"]>()
+        .mockImplementation(async (path: string) => ({
+          path,
+          title: path.startsWith("r1/") ? "Beta Readme" : "Alpha Readme",
+          html: `<p>Body for ${path}</p>`,
+          frontmatter: null,
+          toc: [],
+        })),
     });
     try {
       render(<App api={api} />);
@@ -1311,7 +1331,7 @@ describe("App directory preview", () => {
     let view = render(
       <App
         api={createAPI({
-          listFiles: vi.fn().mockResolvedValue({
+          listFiles: vi.fn<PreviewAPI["listFiles"]>().mockResolvedValue({
             kind: "directory",
             version: "0.9.1",
             roots: [
@@ -1337,7 +1357,9 @@ describe("App directory preview", () => {
     view = render(
       <App
         api={createAPI({
-          listFiles: vi.fn().mockRejectedValue(new Error("offline")),
+          listFiles: vi
+            .fn<PreviewAPI["listFiles"]>()
+            .mockRejectedValue(new Error("offline")),
         })}
       />,
     );
@@ -1351,7 +1373,9 @@ describe("App directory preview", () => {
     view = render(
       <App
         api={createAPI({
-          listFiles: vi.fn().mockRejectedValue(new Error("offline")),
+          listFiles: vi
+            .fn<PreviewAPI["listFiles"]>()
+            .mockRejectedValue(new Error("offline")),
         })}
       />,
     );
@@ -1366,7 +1390,7 @@ describe("App directory preview", () => {
       <App
         api={createAPI({
           getDocument: vi
-            .fn()
+            .fn<PreviewAPI["getDocument"]>()
             .mockRejectedValue(new APIError(404, "not found")),
         })}
       />,
@@ -1379,10 +1403,12 @@ describe("App directory preview", () => {
     render(
       <App
         api={createAPI({
-          getDocument: vi.fn().mockResolvedValue({
+          getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
             path: "README.md",
             title: "Readme API Title",
             html: '<img src="/assets/missing.png" alt="missing diagram">',
+            frontmatter: null,
+            toc: [],
           }),
         })}
       />,
@@ -1415,10 +1441,12 @@ describe("App directory preview", () => {
     render(
       <App
         api={createAPI({
-          getDocument: vi.fn().mockResolvedValue({
+          getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
             path: "README.md",
             title: "Readme API Title",
             html: '<p><img src="/assets/banner.png" alt="Banner"></p>',
+            frontmatter: null,
+            toc: [],
           }),
         })}
       />,
@@ -1440,7 +1468,7 @@ describe("App directory preview", () => {
     let view = render(
       <App
         api={createAPI({
-          getDocument: vi.fn().mockResolvedValue({
+          getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
             path: "README.md",
             title: "Readme API Title",
             html: "",
@@ -1458,7 +1486,7 @@ describe("App directory preview", () => {
     view = render(
       <App
         api={createAPI({
-          getDocument: vi.fn().mockResolvedValue({
+          getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
             path: "README.md",
             title: "Readme API Title",
             html: " \n ",
@@ -1476,7 +1504,7 @@ describe("App directory preview", () => {
     view = render(
       <App
         api={createAPI({
-          getDocument: vi.fn().mockResolvedValue({
+          getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
             path: "README.md",
             title: "Readme API Title",
             html: "",
@@ -1501,7 +1529,7 @@ describe("App directory preview", () => {
   it("renders frontmatter summary and a collapsed panel", async () => {
     const user = userEvent.setup();
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<h1 id="top">Readme</h1>',
@@ -1514,6 +1542,7 @@ describe("App directory preview", () => {
           date: "2026-07-11",
           tags: ["Go", "Markdown"],
         },
+        toc: [],
       }),
     });
     render(<App api={api} />);
@@ -1540,7 +1569,7 @@ describe("App directory preview", () => {
 
   it("prefers created and updated dates over the generic date in the summary", async () => {
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<h1 id="top">Readme</h1>',
@@ -1554,6 +1583,7 @@ describe("App directory preview", () => {
           updated: "2026-08-28",
           date: "2026-08-15",
         },
+        toc: [],
       }),
     });
     render(<App api={api} />);
@@ -1583,7 +1613,7 @@ describe("App directory preview", () => {
 
   it("shows the created date alone when only it exists", async () => {
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<h1 id="top">Readme</h1>',
@@ -1592,6 +1622,7 @@ describe("App directory preview", () => {
           created: "2026-08-20",
           date: "2026-08-15",
         },
+        toc: [],
       }),
     });
     render(<App api={api} />);
@@ -1605,13 +1636,14 @@ describe("App directory preview", () => {
 
   it("keeps the panel but hides the summary without date or tags", async () => {
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<h1 id="top">Readme</h1>',
         frontmatter: {
           entries: [{ key: "author", value: "lzwang" }],
         },
+        toc: [],
       }),
     });
     render(<App api={api} />);
@@ -1667,7 +1699,7 @@ describe("App directory preview", () => {
   it("keeps focus on an in-body link when the resolved theme changes", async () => {
     const themeMedia = installThemeMedia(false);
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<p>read <a href="https://example.com">external link</a> here</p>',
@@ -1722,7 +1754,7 @@ describe("App directory preview", () => {
 
   it("renders the table of contents with H2-H4 entries and highlights the active heading", async () => {
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<h1 id="top">Readme</h1><h2 id="install">Install</h2><h3 id="homebrew">Homebrew</h3><p>body</p>',
@@ -1765,7 +1797,7 @@ describe("App directory preview", () => {
   it("toggles the table of contents off and on through the toolbar", async () => {
     const user = userEvent.setup();
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<h2 id="install">Install</h2>',
@@ -1816,7 +1848,7 @@ describe("App directory preview", () => {
   it("opens the narrow-screen TOC sheet, navigates, and leaves the rail state alone", async () => {
     const user = userEvent.setup();
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<h2 id="install">Install</h2>',
@@ -1844,7 +1876,7 @@ describe("App directory preview", () => {
   it("scrolls to a Unicode heading and records the hash when a TOC entry is clicked", async () => {
     const user = userEvent.setup();
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<h2 id="安装">安装</h2>',
@@ -1863,7 +1895,7 @@ describe("App directory preview", () => {
 
   it("does not reload the document for a same-document fragment link", async () => {
     const user = userEvent.setup();
-    const getDocument = vi.fn().mockResolvedValue({
+    const getDocument = vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
       path: "README.md",
       title: "Readme API Title",
       html: '<h2 id="section">Section</h2><p><a href="#section">jump</a></p>',
@@ -1890,7 +1922,7 @@ describe("App directory preview", () => {
   it("syncs the URL hash to the active heading while scrolling, even with the TOC hidden", async () => {
     const user = userEvent.setup();
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<h2 id="alpha">Alpha</h2><h2 id="beta">Beta</h2>',
@@ -1917,7 +1949,7 @@ describe("App directory preview", () => {
   });
 
   it("does not reload when a heading permalink is clicked", async () => {
-    const getDocument = vi.fn().mockResolvedValue({
+    const getDocument = vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
       path: "README.md",
       title: "Readme API Title",
       html: '<h2 id="section">Section</h2>',
@@ -1953,7 +1985,7 @@ describe("App directory preview", () => {
       `/doc/README.md#${encodeURIComponent("安装")}`,
     );
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<h2 id="安装">安装</h2>',
@@ -1975,7 +2007,7 @@ describe("App directory preview", () => {
   it("locates a duplicate heading by its suffixed id", async () => {
     window.history.replaceState(null, "", "/doc/README.md#foo-1");
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<h2 id="foo">First</h2><h2 id="foo-1">Second</h2>',
@@ -2010,7 +2042,7 @@ describe("App directory preview", () => {
     // reflects only this test's landing decision.
     scrollIntoViewMock.mockClear();
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "guides/setup.md",
         title: "Setup API Title",
         html: '<h2 id="install">Install</h2>',
@@ -2018,7 +2050,7 @@ describe("App directory preview", () => {
         toc: [{ level: 2, id: "install", text: "Install" }],
       }),
     });
-    const scrollTo = vi.fn();
+    const scrollTo = vi.fn<typeof window.scrollTo>();
     Object.defineProperty(window, "scrollTo", {
       configurable: true,
       writable: true,
@@ -2040,7 +2072,7 @@ describe("App directory preview", () => {
     window.history.replaceState(null, "", "/doc/guides/setup.md#install");
     scrollIntoViewMock.mockClear();
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "guides/setup.md",
         title: "Setup API Title",
         html: '<h2 id="install">Install</h2>',
@@ -2057,7 +2089,7 @@ describe("App directory preview", () => {
 
   it("persists the window scroll offset per document and flushes it on pagehide", async () => {
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<h2 id="install">Install</h2>',
@@ -2122,7 +2154,7 @@ describe("App directory preview", () => {
       configurable: true,
       value: 4000,
     });
-    const scrollTo = vi.fn();
+    const scrollTo = vi.fn<typeof window.scrollTo>();
     Object.defineProperty(window, "scrollTo", {
       configurable: true,
       writable: true,
@@ -2207,19 +2239,21 @@ describe("App directory preview", () => {
 
   it("lands a deep link into the second root and switches roots in place", async () => {
     window.history.replaceState(null, "", "/doc/r1/README.md#section");
-    const getDocument = vi.fn().mockImplementation(async (path: string) => ({
-      path,
-      title: path.startsWith("r1/") ? "Beta Readme" : "Alpha Readme",
-      html: path.startsWith("r1/")
-        ? '<h2 id="section">Section</h2>'
-        : "<p>Alpha body</p>",
-      frontmatter: null,
-      toc: path.startsWith("r1/")
-        ? [{ level: 2, id: "section", text: "Section" }]
-        : [],
-    }));
+    const getDocument = vi
+      .fn<PreviewAPI["getDocument"]>()
+      .mockImplementation(async (path: string) => ({
+        path,
+        title: path.startsWith("r1/") ? "Beta Readme" : "Alpha Readme",
+        html: path.startsWith("r1/")
+          ? '<h2 id="section">Section</h2>'
+          : "<p>Alpha body</p>",
+        frontmatter: null,
+        toc: path.startsWith("r1/")
+          ? [{ level: 2, id: "section", text: "Section" }]
+          : [],
+      }));
     const api = createAPI({
-      listFiles: vi.fn().mockResolvedValue({
+      listFiles: vi.fn<PreviewAPI["listFiles"]>().mockResolvedValue({
         kind: "workspace",
         version: "0.9.1",
         roots: [
@@ -2276,15 +2310,17 @@ describe("App directory preview", () => {
     saveScrollPosition("r0/README.md", 111);
     saveScrollPosition("r1/README.md", 222);
     window.history.replaceState(null, "", "/doc/r1/README.md");
-    const getDocument = vi.fn().mockImplementation(async (path: string) => ({
-      path,
-      title: path.startsWith("r1/") ? "Beta Readme" : "Alpha Readme",
-      html: `<p>Body for ${path}</p>`,
-      frontmatter: null,
-      toc: [],
-    }));
+    const getDocument = vi
+      .fn<PreviewAPI["getDocument"]>()
+      .mockImplementation(async (path: string) => ({
+        path,
+        title: path.startsWith("r1/") ? "Beta Readme" : "Alpha Readme",
+        html: `<p>Body for ${path}</p>`,
+        frontmatter: null,
+        toc: [],
+      }));
     const api = createAPI({
-      listFiles: vi.fn().mockResolvedValue({
+      listFiles: vi.fn<PreviewAPI["listFiles"]>().mockResolvedValue({
         kind: "workspace",
         version: "0.9.1",
         roots: [
@@ -2302,7 +2338,7 @@ describe("App directory preview", () => {
       }),
       getDocument,
     });
-    const scrollTo = vi.fn();
+    const scrollTo = vi.fn<typeof window.scrollTo>();
     Object.defineProperty(window, "scrollTo", {
       configurable: true,
       writable: true,
@@ -2329,7 +2365,7 @@ describe("App directory preview", () => {
   it("keeps toc and width query parameters independent", async () => {
     const user = userEvent.setup();
     const api = createAPI({
-      getDocument: vi.fn().mockResolvedValue({
+      getDocument: vi.fn<PreviewAPI["getDocument"]>().mockResolvedValue({
         path: "README.md",
         title: "Readme API Title",
         html: '<h2 id="install">Install</h2>',
@@ -2350,16 +2386,18 @@ describe("App directory preview", () => {
 describe("image lightbox integration", () => {
   function lightboxAPI(htmls: Record<string, string>): PreviewAPI {
     return createAPI({
-      getDocument: vi.fn().mockImplementation(async (path: string) => {
-        const html = htmls[path];
-        return {
-          path,
-          title: "Readme API Title",
-          html: html ?? `<p>Body for ${path}</p>`,
-          frontmatter: null,
-          toc: [],
-        };
-      }),
+      getDocument: vi
+        .fn<PreviewAPI["getDocument"]>()
+        .mockImplementation(async (path: string) => {
+          const html = htmls[path];
+          return {
+            path,
+            title: "Readme API Title",
+            html: html ?? `<p>Body for ${path}</p>`,
+            frontmatter: null,
+            toc: [],
+          };
+        }),
     });
   }
 
@@ -2575,7 +2613,7 @@ describe("App global full-text search", () => {
   it("selects a cross-document result through the normal navigation", async () => {
     const user = userEvent.setup();
     const api = createAPI({
-      search: vi.fn().mockResolvedValue({
+      search: vi.fn<PreviewAPI["search"]>().mockResolvedValue({
         query: "needle",
         results: [{ path: "guides/setup.md", title: "Setup API Title" }],
       }),
@@ -2602,7 +2640,7 @@ describe("App global full-text search", () => {
   it("navigates in place when the hit is in the current document", async () => {
     const user = userEvent.setup();
     const api = createAPI({
-      search: vi.fn().mockResolvedValue({
+      search: vi.fn<PreviewAPI["search"]>().mockResolvedValue({
         query: "needle",
         results: [
           {
@@ -2635,14 +2673,16 @@ describe("App global full-text search", () => {
       const user = userEvent.setup();
       const html = `<h2 id="outer">Outer</h2><div class="m2h-tabbed-set"><input class="m2h-tabbed-radio" type="radio" name="searchtab" id="first" checked><input class="m2h-tabbed-radio" type="radio" name="searchtab" id="second"><div class="m2h-tabbed-content"><section class="m2h-tabbed-panel" data-m2h-tab-id="first">First</section><section class="m2h-tabbed-panel" data-m2h-tab-id="second">needle</section></div></div>`;
       const api = createAPI({
-        getDocument: vi.fn().mockImplementation(async (requested: string) => ({
-          path: requested,
-          title: "Tabs",
-          html,
-          frontmatter: null,
-          toc: [{ id: "outer", text: "Outer", level: 2 }],
-        })),
-        search: vi.fn().mockResolvedValue({
+        getDocument: vi
+          .fn<PreviewAPI["getDocument"]>()
+          .mockImplementation(async (requested: string) => ({
+            path: requested,
+            title: "Tabs",
+            html,
+            frontmatter: null,
+            toc: [{ id: "outer", text: "Outer", level: 2 }],
+          })),
+        search: vi.fn<PreviewAPI["search"]>().mockResolvedValue({
           query: "needle",
           results: [
             {
@@ -2682,7 +2722,7 @@ describe("App global full-text search", () => {
   it("returns the reader to the top for a metadata-only hit", async () => {
     const user = userEvent.setup();
     const api = createAPI({
-      search: vi.fn().mockResolvedValue({
+      search: vi.fn<PreviewAPI["search"]>().mockResolvedValue({
         query: "needle",
         results: [{ path: "README.md", title: "Readme API Title" }],
       }),
@@ -2705,42 +2745,52 @@ describe("App global full-text search", () => {
 
 function createAPI(overrides: Partial<PreviewAPI> = {}): PreviewAPI {
   return {
-    listFiles: vi.fn().mockResolvedValue(initialFiles),
-    getRecent: vi.fn().mockResolvedValue({ created: [], updated: [] }),
-    getDocument: vi.fn().mockImplementation(async (path: string) => {
-      const file = initialFiles.roots[0]?.files.find(
-        (candidate) => candidate.path === path,
-      );
-      if (file === undefined) {
-        throw new APIError(404, "not found");
-      }
-      return {
-        path,
-        title: file.name.replace(/\.md$/, ""),
-        html: `<p>Body for ${path}</p>`,
-        frontmatter: null,
-        toc: [],
-      };
-    }),
-    getMarkdown: vi.fn().mockImplementation(async (path: string) => {
-      const file = initialFiles.roots[0]?.files.find(
-        (candidate) => candidate.path === path,
-      );
-      if (file === undefined) {
-        throw new APIError(404, "not found");
-      }
-      return `# Raw source of ${path}\n`;
-    }),
-    getFileMetadata: vi.fn().mockImplementation(async (path: string) => {
-      const file = initialFiles.roots[0]?.files.find(
-        (candidate) => candidate.path === path,
-      );
-      if (file === undefined) {
-        throw new APIError(404, "not found");
-      }
-      return { title: file.name.replace(/\.md$/, "") };
-    }),
-    search: vi.fn().mockResolvedValue({ query: "", results: [] }),
+    listFiles: vi.fn<PreviewAPI["listFiles"]>().mockResolvedValue(initialFiles),
+    getRecent: vi
+      .fn<PreviewAPI["getRecent"]>()
+      .mockResolvedValue({ created: [], updated: [] }),
+    getDocument: vi
+      .fn<PreviewAPI["getDocument"]>()
+      .mockImplementation(async (path: string) => {
+        const file = initialFiles.roots[0]?.files.find(
+          (candidate) => candidate.path === path,
+        );
+        if (file === undefined) {
+          throw new APIError(404, "not found");
+        }
+        return {
+          path,
+          title: file.name.replace(/\.md$/, ""),
+          html: `<p>Body for ${path}</p>`,
+          frontmatter: null,
+          toc: [],
+        };
+      }),
+    getMarkdown: vi
+      .fn<PreviewAPI["getMarkdown"]>()
+      .mockImplementation(async (path: string) => {
+        const file = initialFiles.roots[0]?.files.find(
+          (candidate) => candidate.path === path,
+        );
+        if (file === undefined) {
+          throw new APIError(404, "not found");
+        }
+        return `# Raw source of ${path}\n`;
+      }),
+    getFileMetadata: vi
+      .fn<PreviewAPI["getFileMetadata"]>()
+      .mockImplementation(async (path: string) => {
+        const file = initialFiles.roots[0]?.files.find(
+          (candidate) => candidate.path === path,
+        );
+        if (file === undefined) {
+          throw new APIError(404, "not found");
+        }
+        return { title: file.name.replace(/\.md$/, "") };
+      }),
+    search: vi
+      .fn<PreviewAPI["search"]>()
+      .mockResolvedValue({ query: "", results: [] }),
     ...overrides,
   };
 }

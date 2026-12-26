@@ -4,16 +4,16 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { SearchResult } from "@/api";
 import type { UseSearchState } from "@/use-search";
-import { SearchDialog } from "./search-dialog";
+import { SearchDialog, type SearchDialogProps } from "./search-dialog";
 
 function createState(overrides: Partial<UseSearchState> = {}): UseSearchState {
   return {
     query: "",
-    setQuery: vi.fn(),
+    setQuery: vi.fn<UseSearchState["setQuery"]>(),
     results: [],
     phase: "idle",
     error: null,
-    reset: vi.fn(),
+    reset: vi.fn<UseSearchState["reset"]>(),
     ...overrides,
   };
 }
@@ -45,8 +45,8 @@ function renderDialog({
   state = createState(),
   open = true,
 }: RenderOptions = {}) {
-  const onOpenChange = vi.fn();
-  const onSelect = vi.fn();
+  const onOpenChange = vi.fn<SearchDialogProps["onOpenChange"]>();
+  const onSelect = vi.fn<SearchDialogProps["onSelect"]>();
   render(
     <SearchDialog
       open={open}
@@ -150,6 +150,22 @@ describe("SearchDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("resets the transient search state when a result is activated", () => {
+    // Activating a result closes the dialog through the same funnel as
+    // Escape — the close event must carry the reset, so the next open
+    // starts from an empty query instead of the previous search.
+    const state = createState({
+      query: "goldmark",
+      phase: "ready",
+      results: sampleResults,
+    });
+    renderDialog({ state });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /，/ })[0] as HTMLElement,
+    );
+    expect(state.reset).toHaveBeenCalledTimes(1);
+  });
+
   it("selects a result by pointer without losing input focus semantics", async () => {
     const user = userEvent.setup();
     const { onSelect, onOpenChange } = renderDialog({
@@ -168,22 +184,21 @@ describe("SearchDialog", () => {
 
   it("resets the search state when it closes", () => {
     const state = createState({ query: "goldmark", phase: "ready" });
-    const { rerender } = render(
+    const onOpenChange = vi.fn<SearchDialogProps["onOpenChange"]>();
+    render(
       <SearchDialog
         open={true}
-        onOpenChange={vi.fn()}
+        onOpenChange={onOpenChange}
         search={state}
-        onSelect={vi.fn()}
+        onSelect={vi.fn<SearchDialogProps["onSelect"]>()}
       />,
     );
-    rerender(
-      <SearchDialog
-        open={false}
-        onOpenChange={vi.fn()}
-        search={state}
-        onSelect={vi.fn()}
-      />,
-    );
+    // The close event itself carries the reset — Base UI's Escape dismissal
+    // funnels through onOpenChange, exactly like every other close path.
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "全文搜索" }), {
+      key: "Escape",
+    });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(state.reset).toHaveBeenCalled();
   });
 });

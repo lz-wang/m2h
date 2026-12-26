@@ -66,7 +66,7 @@ export function AuthGate({
       ) : null}
       <App
         authIdentity={auth.phase === "authenticated" ? auth.identity : null}
-        onLogout={auth.logout}
+        onLogout={() => void auth.logout()}
         annotationsAvailable={auth.features.annotations}
         tokensAvailable={auth.features.tokens}
         sharesAvailable={auth.features.shares === true}

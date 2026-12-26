@@ -16,8 +16,8 @@ const rerenderMermaidMock = vi.mocked(rerenderMermaid);
 // toggles whose repaints must serialize behind it.
 
 vi.mock("./lib/render-rich-content", () => ({
-  renderRichContent: vi.fn(),
-  rerenderMermaid: vi.fn(),
+  renderRichContent: vi.fn<typeof renderRichContent>(),
+  rerenderMermaid: vi.fn<typeof rerenderMermaid>(),
 }));
 
 const initialFiles: FileListResponse = {
@@ -62,26 +62,34 @@ beforeEach(() => {
 
 function createAPI(overrides: Partial<PreviewAPI> = {}): PreviewAPI {
   return {
-    listFiles: vi.fn().mockResolvedValue(initialFiles),
-    getRecent: vi.fn().mockResolvedValue({ created: [], updated: [] }),
-    getDocument: vi.fn().mockImplementation(async (path: string) => {
-      const file = initialFiles.roots[0]?.files.find(
-        (candidate) => candidate.path === path,
-      );
-      if (file === undefined) {
-        throw new APIError(404, "not found");
-      }
-      return {
-        path,
-        title: file.name.replace(/\.md$/, ""),
-        html: `<p>Body for ${path}</p>`,
-        frontmatter: null,
-        toc: [],
-      };
-    }),
-    getMarkdown: vi.fn().mockResolvedValue("# raw"),
-    getFileMetadata: vi.fn().mockResolvedValue({ title: "Readme API Title" }),
-    search: vi.fn().mockResolvedValue({ query: "", results: [] }),
+    listFiles: vi.fn<PreviewAPI["listFiles"]>().mockResolvedValue(initialFiles),
+    getRecent: vi
+      .fn<PreviewAPI["getRecent"]>()
+      .mockResolvedValue({ created: [], updated: [] }),
+    getDocument: vi
+      .fn<PreviewAPI["getDocument"]>()
+      .mockImplementation(async (path: string) => {
+        const file = initialFiles.roots[0]?.files.find(
+          (candidate) => candidate.path === path,
+        );
+        if (file === undefined) {
+          throw new APIError(404, "not found");
+        }
+        return {
+          path,
+          title: file.name.replace(/\.md$/, ""),
+          html: `<p>Body for ${path}</p>`,
+          frontmatter: null,
+          toc: [],
+        };
+      }),
+    getMarkdown: vi.fn<PreviewAPI["getMarkdown"]>().mockResolvedValue("# raw"),
+    getFileMetadata: vi
+      .fn<PreviewAPI["getFileMetadata"]>()
+      .mockResolvedValue({ title: "Readme API Title" }),
+    search: vi
+      .fn<PreviewAPI["search"]>()
+      .mockResolvedValue({ query: "", results: [] }),
     ...overrides,
   };
 }

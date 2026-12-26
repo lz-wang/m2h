@@ -96,16 +96,14 @@ export function useHeadingSpy<T extends HTMLElement>(
     };
   }, [items, containerRef, enabled]);
 
-  // Drop a stale id the instant the heading set changes (a new document), so the
-  // next paint shows a clean state until the scroll handler recomputes from the
-  // new positions.
-  useEffect(() => {
-    setActiveID((current) =>
-      current !== null && items.some((item) => item.id === current)
-        ? current
-        : null,
-    );
-  }, [items]);
+  // Drop a stale id the instant the heading set changes (a new document), so
+  // the next paint shows a clean state until the scroll handler recomputes from
+  // the new positions. Derived during render instead of in an effect, so no
+  // extra render pass is needed to clear it.
+  const visibleActiveID =
+    activeID !== null && items.some((item) => item.id === activeID)
+      ? activeID
+      : null;
 
-  return activeID;
+  return visibleActiveID;
 }

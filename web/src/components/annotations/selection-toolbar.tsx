@@ -88,23 +88,31 @@ export function SelectionToolbar({
   // Keep the range while its text is offscreen and while editing a draft.
   const rangeRef = useRef<Range | null>(null);
 
-  // Leaving re-anchor mode discards any pending toolbar state.
-  useEffect(() => {
-    if (reanchorPending === null) {
-      return;
+  // Leaving re-anchor mode discards any pending toolbar state. Adjusted
+  // during render (the documented "adjust state when a prop changes"
+  // pattern) so the discard lands in the same paint as the mode switch.
+  const [seenReanchorPending, setSeenReanchorPending] =
+    useState(reanchorPending);
+  if (seenReanchorPending !== reanchorPending) {
+    setSeenReanchorPending(reanchorPending);
+    if (reanchorPending !== null) {
+      setCommentPosition(null);
+      setFailure(null);
     }
-    setCommentPosition(null);
-    setFailure(null);
-  }, [reanchorPending]);
+  }
 
-  useEffect(() => {
+  // Disabling discards any tracked selection: the toolbar renders nothing
+  // while selector is null, and the next selectionchange rewrites both the
+  // selector and the range it derives from.
+  const [seenDisabled, setSeenDisabled] = useState(disabled);
+  if (seenDisabled !== disabled) {
+    setSeenDisabled(disabled);
     if (disabled) {
-      rangeRef.current = null;
       setSelector(null);
       setPosition(null);
       setCommentPosition(null);
     }
-  }, [disabled]);
+  }
 
   const updatePosition = useCallback(() => {
     const range = rangeRef.current;
@@ -359,7 +367,7 @@ export function SelectionToolbar({
         onClose={cancelComment}
       >
         <AnnotationEditor
-          autoFocus
+          focusOnMount
           initialColor={color}
           onColorChange={setColor}
           pending={saving}

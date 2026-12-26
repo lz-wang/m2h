@@ -13,7 +13,9 @@ const colorLabels: Record<AnnotationColor, string> = {
 export interface AnnotationEditorProps {
   // Initial comment text (empty for a fresh annotation).
   initial?: string;
-  autoFocus?: boolean;
+  // Named focusOnMount, not autoFocus: this never maps to the HTML autofocus
+  // attribute — the editor focuses its textarea programmatically below.
+  focusOnMount?: boolean;
   initialColor: AnnotationColor;
   onColorChange?(this: void, color: AnnotationColor): void;
   pending: boolean;
@@ -27,7 +29,7 @@ export interface AnnotationEditorProps {
 // entered text across a failed save so nothing is retyped.
 export function AnnotationEditor({
   initial = "",
-  autoFocus = false,
+  focusOnMount = false,
   initialColor,
   onColorChange,
   pending,
@@ -40,10 +42,10 @@ export function AnnotationEditor({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    if (autoFocus) {
+    if (focusOnMount) {
       textareaRef.current?.focus();
     }
-  }, [autoFocus]);
+  }, [focusOnMount]);
 
   return (
     <div className="flex flex-col gap-1.5 p-1">

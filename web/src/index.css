@@ -1957,7 +1957,11 @@ body,
   color: var(--muted-foreground);
 }
 
-.state-panel p {
+/* p for the panels that still use flow content, .state-title for the
+ * phrasing-only <output> status panels (output's content model excludes
+ * block elements like p). */
+.state-panel p,
+.state-panel .state-title {
   max-width: 34rem;
   margin: 0;
   color: var(--foreground);
