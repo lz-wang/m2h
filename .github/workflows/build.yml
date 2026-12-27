@@ -55,18 +55,64 @@ jobs:
           package_json_file: web/package.json
 
       - name: Set up Node.js
+        id: node
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
+      - name: Cache pnpm hit
+        if: steps.node.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo 'pnpm hit' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cache pnpm miss
+        if: steps.node.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo 'pnpm miss' >> "$GITHUB_STEP_SUMMARY"
+
       - name: Set up Go
+        id: go
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
-          cache-dependency-path: go.sum
+          cache: false
+
+      - name: Restore Go modules
+        id: modules
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.go.outputs.GOMODCACHE }}
+          key: mod-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum') }}
+
+      - name: Cache GoMod hit
+        if: steps.modules.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo 'GoMod hit' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cache GoMod miss
+        if: steps.modules.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo 'GoMod miss' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Restore Go build cache
+        id: compiled
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.go.outputs.GOCACHE }}
+          key: build-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum') }}-test
+
+      - name: Cache Go hit
+        if: steps.compiled.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo 'Go hit' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cache Go miss
+        if: steps.compiled.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo 'Go miss' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check, test with coverage and build the native binary
         run: make ci GO_COVERAGE=1
@@ -153,11 +199,46 @@ jobs:
           test -s web/dist/index.html
 
       - name: Set up Go
+        id: go
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
-          cache-dependency-path: go.sum
+          cache: false
+
+      - name: Restore Go modules
+        id: modules
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.go.outputs.GOMODCACHE }}
+          key: mod-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum') }}
+
+      - name: Cache GoMod hit
+        if: steps.modules.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo 'GoMod hit' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cache GoMod miss
+        if: steps.modules.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo 'GoMod miss' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Restore Go build cache
+        id: compiled
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.go.outputs.GOCACHE }}
+          key: build-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum') }}-cross-${{ matrix.goos }}-${{ matrix.goarch }}
+
+      - name: Cache Go hit
+        if: steps.compiled.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo 'Go hit' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cache Go miss
+        if: steps.compiled.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo 'Go miss' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build binary
         env:
@@ -225,11 +306,48 @@ jobs:
           test -s web/dist/index.html
 
       - name: Set up Go
+        id: go
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
-          cache-dependency-path: go.sum
+          cache: false
+
+      - name: Restore Go modules
+        id: modules
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.go.outputs.GOMODCACHE }}
+          key: mod-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum') }}
+
+      - name: Cache GoMod hit
+        if: steps.modules.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo 'GoMod hit' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cache GoMod miss
+        if: steps.modules.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo 'GoMod miss' >> "$GITHUB_STEP_SUMMARY"
+
+      # The test job owns the Linux module cache. Other native hosts need their own.
+
+      - name: Restore Go build cache
+        id: compiled
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.go.outputs.GOCACHE }}
+          key: build-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum') }}-native
+
+      - name: Cache Go hit
+        if: steps.compiled.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo 'Go hit' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cache Go miss
+        if: steps.compiled.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo 'Go miss' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build native binary
         shell: bash
@@ -247,6 +365,13 @@ jobs:
           if [[ "${RUNNER_OS}" == "Windows" ]]; then binary="./m2h.exe"; fi
           bash scripts/smoke.sh "${binary}" "${VERSION}"
 
+      - name: Save native Go modules
+        if: runner.os != 'Linux' && steps.modules.outputs.cache-hit != 'true' && steps.modules.outputs.cache-primary-key != ''
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.go.outputs.GOMODCACHE }}
+          key: ${{ steps.modules.outputs.cache-primary-key }}
+
   e2e:
     name: Browser regression
     needs: [readiness, test]
@@ -261,11 +386,22 @@ jobs:
           package_json_file: web/package.json
 
       - name: Set up Node.js
+        id: node
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Cache pnpm hit
+        if: steps.node.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo 'pnpm hit' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cache pnpm miss
+        if: steps.node.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo 'pnpm miss' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install Web dependencies
         run: make web-ci-install
@@ -278,7 +414,7 @@ jobs:
 
       - name: Install Playwright Chromium and WebKit
         working-directory: web
-        run: pnpm exec playwright install --with-deps chromium webkit
+        run: pnpm exec playwright install --with-deps --only-shell chromium webkit
 
       - name: Run Playwright regression tests
         env:
