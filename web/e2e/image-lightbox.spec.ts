@@ -1011,6 +1011,9 @@ test("renders the mermaid lightbox as a vector snapshot on a theme-aware canvas"
   );
   await page.locator(".m2h-mermaid-frame").hover();
   await page.locator(".m2h-mermaid-frame .m2h-lightbox-trigger").click();
+  // Same readiness gate as the light path above: the dialog mounts the SVG
+  // snapshot asynchronously, so read only after it is observably in place.
+  await expect(page.locator(".image-lightbox-vector > svg")).toHaveCount(1);
   const dark = await readLightbox();
   expect(dark.background).toBe("rgb(0, 0, 0)");
   expect(dark.markup).toContain("<svg");
