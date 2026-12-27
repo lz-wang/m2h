@@ -321,16 +321,19 @@ export function DocumentLightbox({
   );
 
   // Every item starts from the fitted baseline: zoom, rotation, and pan are
-  // per-item viewing state, not document-wide state. The reset is adjusted
-  // during render (the documented "adjust state when a prop changes"
-  // pattern) so it lands in the same commit as the index change — the new
-  // item never shows a frame carrying the previous item's transform — and
-  // the in-flight drag dies with the switch (dragRef resets in the layout
-  // effect below, the panning flag here) instead of leaking pointer moves
-  // into the new item's pan.
-  const [seenIndex, setSeenIndex] = useState(index);
-  if (seenIndex !== index) {
-    setSeenIndex(index);
+  // per-item viewing state, not document-wide state. The reset runs as a
+  // layout effect so it lands before the browser paints — the new item never
+  // shows a frame carrying the previous item's transform — and an in-flight
+  // drag dies with the switch (dragRef and the panning flag reset too) instead
+  // of leaking pointer moves into the new item's pan.
+  // index is the deliberate re-run trigger — switching items must reset the viewing state even though the body never reads it.
+  // The effect form itself is load-bearing: moving this reset into render (a
+  // seenIndex comparison) defers the dialog's first paint past the click's
+  // task, so the lightbox DOM lands on a later scheduler turn and lags the
+  // press that opened it.
+  useLayoutEffect(() => {
+    dragRef.current = null;
+    // oxlint-disable-next-line react/set-state-in-effect -- the reset must stay inside this layout effect; deriving it during render regresses the dialog's open timing (see the comment above).
     setPanning(false);
     setZoom(MIN_ZOOM);
     setRotation(0);
@@ -339,9 +342,6 @@ export function DocumentLightbox({
     setNaturalSize(null);
     setNaturalFormat(null);
     setInfoOpen(false);
-  }
-  useLayoutEffect(() => {
-    dragRef.current = null;
   }, [index]);
 
   const [seenOpen, setSeenOpen] = useState(open);
