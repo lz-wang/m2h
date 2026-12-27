@@ -443,6 +443,7 @@ jobs:
     if: always() && needs.readiness.outputs.ready == 'true' && github.event_name != 'pull_request'
     permissions:
       actions: read
+      contents: read
     uses: ./.github/workflows/notify.yml
     with:
       phase: build
