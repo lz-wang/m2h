@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   prepare:
@@ -81,6 +81,34 @@ jobs:
             exit 2
           fi
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Build the WebUI for all six release binaries
+        run: |
+          make web-ci-install
+          make web-build
+
+      - name: Save the WebUI including hidden assets
+        run: |
+          test -s web/dist/index.html
+          tar -cf web-dist.tar web/dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: web-dist
+          path: web-dist.tar
+          if-no-files-found: error
+          overwrite: true
+
   build:
     name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
     needs: prepare
@@ -118,29 +146,26 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+      - uses: actions/download-artifact@v6
         with:
-          package_json_file: web/package.json
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+          name: web-dist
+      - name: Restore the WebUI from this run
+        shell: bash
+        run: |
+          tar -xf web-dist.tar
+          test -s web/dist/index.html
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
-
-      - name: Install WebUI dependencies
-        run: make web-ci-install
+          cache-dependency-path: go.sum
 
       - name: Build binary
-        run: make build-os OS=${{ matrix.goos }} ARCH=${{ matrix.goarch }} VERSION=${{ needs.prepare.outputs.version }}
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: make --assume-old=web-build build-os OS=${{ matrix.goos }} ARCH=${{ matrix.goarch }}
 
       - name: Package release archive
         shell: bash
@@ -262,6 +287,8 @@ jobs:
           bash scripts/smoke.sh "${binary}" "${VERSION}"
 
   publish:
+    permissions:
+      contents: write
     name: Publish GitHub Release
     needs: [prepare, build, smoke]
     runs-on: ubuntu-latest
@@ -478,51 +505,18 @@ jobs:
     name: Pushover notification
     needs: [prepare, build, smoke, publish, homebrew]
     if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Notify via Pushover
-        env:
-          PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
-          PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
-          RELEASE_TAG: ${{ needs.prepare.outputs.tag || github.ref_name }}
-        shell: bash
-        run: |
-          if [[ -z "${PUSHOVER_TOKEN}" || -z "${PUSHOVER_USER}" ]]; then
-            echo "Pushover secrets are not configured; skipping notification."
-            exit 0
-          fi
-
-          PREPARE_RESULT="${{ needs.prepare.result }}"
-          BUILD_RESULT="${{ needs.build.result }}"
-          SMOKE_RESULT="${{ needs.smoke.result }}"
-          PUBLISH_RESULT="${{ needs.publish.result }}"
-          HOMEBREW_RESULT="${{ needs.homebrew.result }}"
-          if [[ "${PREPARE_RESULT}" == "success" && "${BUILD_RESULT}" == "success" && "${SMOKE_RESULT}" == "success" && "${PUBLISH_RESULT}" == "success" && "${HOMEBREW_RESULT}" == "success" ]]; then
-            PRIORITY="0"
-            TITLE="m2h 发布成功"
-          else
-            PRIORITY="1"
-            TITLE="m2h 发布失败"
-          fi
-
-          MESSAGE=$(cat <<EOF
-          <b>m2h 发布通知</b>
-          <u>发布前校验</u>: ${PREPARE_RESULT}
-          <u>构建结果</u>: ${BUILD_RESULT}
-          <u>三平台 Smoke</u>: ${SMOKE_RESULT}
-          <u>发布结果</u>: ${PUBLISH_RESULT}
-          <u>Homebrew</u>: ${HOMEBREW_RESULT}
-          <u>版本</u>: <font color="#0000ff">${RELEASE_TAG}</font>
-          <u>触发人</u>: <i>${{ github.actor }}</i>
-          <a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">查看运行详情</a>
-          <a href="${{ github.server_url }}/${{ github.repository }}/releases/tag/${RELEASE_TAG}">查看 GitHub Release</a>
-          EOF
-          )
-
-          curl -fsS https://api.pushover.net/1/messages.json \
-            --data-urlencode "token=${PUSHOVER_TOKEN}" \
-            --data-urlencode "user=${PUSHOVER_USER}" \
-            --data-urlencode "title=${TITLE}" \
-            --data-urlencode "priority=${PRIORITY}" \
-            --data-urlencode "html=1" \
-            --data-urlencode "message=${MESSAGE}"
+    permissions:
+      actions: read
+    uses: ./.github/workflows/notify.yml
+    with:
+      phase: release
+      version: ${{ needs.prepare.outputs.version }}
+      release_tag: ${{ needs.prepare.outputs.tag || inputs.tag || github.ref_name }}
+      revision: ${{ needs.prepare.outputs.sha }}
+      results: >-
+        {"发布前校验":"${{ needs.prepare.result }}","构建":"${{ needs.build.result }}",
+         "三平台冒烟":"${{ needs.smoke.result }}","发布":"${{ needs.publish.result }}",
+         "Homebrew":"${{ needs.homebrew.result }}"}
+    secrets:
+      PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
+      PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}

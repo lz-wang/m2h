@@ -6,8 +6,8 @@ import { defineConfig, devices } from "@playwright/test";
 // invisible to jsdom, which computes no geometry at all.
 //
 // The suite runs against the real `m2h` document server: the webServer
-// command builds the WebUI, compiles the Go binary with the webui tag, and
-// serves the fixture directory under web/e2e/docs.
+// command serves web/e2e/docs. CI supplies the binary from the same run.
+// Local invocations build it before starting the server.
 const port = 8873;
 
 export default defineConfig({
@@ -48,10 +48,9 @@ export default defineConfig({
   webServer: {
     cwd: import.meta.dirname,
     command: [
-      "pnpm run build",
-      "cd ..",
-      "mkdir -p build/e2e",
-      "go build -tags webui -trimpath -buildvcs=false -o build/e2e/m2h .",
+      process.env.M2H_E2E_PREBUILT === "1"
+        ? "cd .. && test -x build/e2e/m2h"
+        : "cd .. && mkdir -p build/e2e && make build HOST_BINARY=build/e2e/m2h",
       `./build/e2e/m2h --no-open --host 127.0.0.1 --port ${port} web/e2e/docs`,
     ].join(" && "),
     url: `http://127.0.0.1:${port}`,
