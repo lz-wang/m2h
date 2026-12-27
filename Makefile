@@ -7,7 +7,7 @@
 .PHONY: \
 	build build-all build-os dist \
 	go-check go-test go-build \
-	test coverage check format setup upgrade clean version help ci \
+	test coverage check fmt format setup upgrade clean version help ci-install ci \
 	web-install web-ci-install web-check web-lint web-build web-test web-e2e web-format \
 	_build-platform _install-go-tools _check-go-format _check-go-mod
 
@@ -57,12 +57,13 @@ GO_BUILD_FLAGS := -tags webui -trimpath -buildvcs=false
 GO_LDFLAGS := -X $(VERSION_VAR)=$(M2H_VERSION)
 GO_RELEASE_LDFLAGS := -s -w $(GO_LDFLAGS)
 HOST_GOEXE := $(shell $(GO) env GOEXE 2>/dev/null)
+HOST_CGO ?= 0
 HOST_BINARY := $(BINARY_NAME)$(HOST_GOEXE)
 
 ## Build m2h for the current platform; depends on web-build.
 build: web-build
 	@echo "[m2h] build $(M2H_VERSION) -> ./$(HOST_BINARY)"
-	@CGO_ENABLED=0 $(GO) build \
+	@CGO_ENABLED=$(HOST_CGO) $(GO) build \
 		$(GO_BUILD_FLAGS) \
 		-ldflags "$(GO_LDFLAGS)" \
 		-o "./$(HOST_BINARY)" \
@@ -107,7 +108,8 @@ _build-platform:
 			$(MAIN_PATH)
 
 ## Create six distribution archives and checksums in dist/.
-dist: clean build-all
+dist: clean
+	@$(MAKE) --no-print-directory build-all
 	@command -v "$(TAR)" >/dev/null 2>&1 || { echo "Error: tar is required"; exit 2; }
 	@command -v "$(ZIP)" >/dev/null 2>&1 || { echo "Error: zip is required"; exit 2; }
 	@if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then \
@@ -149,28 +151,31 @@ dist: clean build-all
 	@echo "[m2h] distributions -> $(DIST_DIR)/"
 
 ## Run Go and Web tests.
-test: go-test
-	@$(MAKE) --no-print-directory web-test
+test: go-test web-test
 
 ## Generate Go coverage files for Codecov and local inspection.
 coverage:
-	@rm -f "$(COVERAGE_OUT)" "$(COVERAGE_HTML)"
-	@$(GO) test -timeout 30s -covermode=atomic -coverprofile="$(COVERAGE_OUT)" $(GO_PACKAGES)
-	@$(GO) tool cover -html="$(COVERAGE_OUT)" -o "$(COVERAGE_HTML)"
+	@$(MAKE) --no-print-directory go-test GO_COVERAGE=1
 
-## Run read-only static checks and tests.
-check: go-check
-	@$(MAKE) --no-print-directory web-check
-	@$(MAKE) --no-print-directory test
+## Run read-only static checks for Go and Web.
+check: go-check web-check
 
 ## Run Go format, module and vet checks.
 go-check: _check-go-format _check-go-mod
 	@$(GO) vet $(GO_PACKAGES)
 
 ## Run Go tests.
+GO_TEST_FLAGS := -timeout 30s
+ifeq ($(GO_COVERAGE),1)
+GO_TEST_FLAGS += -covermode=atomic -coverprofile="$(COVERAGE_OUT)"
+endif
+
 go-test:
 	@echo "[m2h] test Go"
-	@$(GO) test -timeout 30s $(GO_PACKAGES)
+	@$(GO) test $(GO_TEST_FLAGS) $(GO_PACKAGES)
+	@if [ "$(GO_COVERAGE)" = 1 ]; then \
+		test -s "$(COVERAGE_OUT)" && $(GO) tool cover -html="$(COVERAGE_OUT)" -o "$(COVERAGE_HTML)"; \
+	fi
 
 ## Compile-check every Go package without the WebUI tag.
 go-build:
@@ -189,8 +194,11 @@ _check-go-mod:
 	@$(GO) mod tidy -diff
 	@$(GO) mod verify
 
+## Keep the original formatting command.
+format: fmt
+
 ## Format Go and Web sources.
-format:
+fmt:
 	@$(GOIMPORTS_REVISER) \
 		-rm-unused \
 		-format \
@@ -205,10 +213,15 @@ setup: _install-go-tools web-install
 _install-go-tools:
 	@$(GO) install github.com/incu6us/goimports-reviser/v3@$(GOIMPORTS_REVISER_VERSION)
 
-## Install deterministic dependencies and run all checks in CI.
-ci: _install-go-tools web-ci-install
+## Install pinned tools and dependencies from the lockfile.
+ci-install: _install-go-tools web-ci-install
 	@$(GO) mod download
+
+## Run each stage in order even under make -j.
+ci: ci-install
 	@$(MAKE) --no-print-directory check
+	@$(MAKE) --no-print-directory test
+	@$(MAKE) --no-print-directory build
 
 ## Upgrade all Go and Web dependencies, then normalize manifests.
 upgrade:
@@ -273,7 +286,11 @@ help:
 	@echo "  make build-os       Build one platform with OS= and ARCH="
 	@echo "  make dist           Create six archives and checksums"
 	@echo "  make test           Run Go and Web tests"
-	@echo "  make format         Format Go and Web sources"
+	@echo "  make check          Run static checks for Go and Web"
+	@echo "  make coverage       Test Go and generate coverage.out and coverage.html"
+	@echo "  make fmt            Format Go and Web sources (alias: make format)"
+	@echo "  make ci-install     Install pinned tools and locked dependencies"
+	@echo "  make ci             Install, check, test and build (GO_COVERAGE=1 for coverage)"
 	@echo "  make setup          Install tools and dependencies"
 	@echo "  make upgrade        Upgrade Go and Web dependencies"
 	@echo "  make clean          Remove generated files"

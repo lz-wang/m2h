@@ -44,6 +44,8 @@ jobs:
     needs: readiness
     if: needs.readiness.outputs.ready == 'true'
     runs-on: ubuntu-latest
+    outputs:
+      coverage: ${{ steps.report.outputs.accepted }}
     steps:
       - uses: actions/checkout@v6
 
@@ -60,25 +62,50 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
+          cache-dependency-path: go.sum
 
-      - name: Run checks and tests
-        run: make ci
-
-      - name: Generate coverage
-        run: make coverage
+      - name: Check, test with coverage and build the native binary
+        run: make ci GO_COVERAGE=1
 
       - name: Upload coverage to Codecov
+        id: upload
+        if: github.event_name != 'pull_request'
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: coverage.out
           flags: backend
           name: backend
-          fail_ci_if_error: false
+          disable_search: true
+          fail_ci_if_error: true
+        continue-on-error: true
+
+      - id: report
+        if: steps.upload.outcome == 'success'
+        run: echo "accepted=true" >> "$GITHUB_OUTPUT"
+
+      - name: Save the WebUI including hidden assets
+        run: |
+          test -s web/dist/index.html
+          tar -cf web-dist.tar web/dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: web-dist
+          path: web-dist.tar
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Save the Linux binary for Playwright and Nginx
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-m2h
+          path: m2h
+          if-no-files-found: error
+          overwrite: true
 
   build:
     name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
@@ -116,29 +143,26 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+      - uses: actions/download-artifact@v6
         with:
-          package_json_file: web/package.json
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+          name: web-dist
+      - name: Restore the WebUI from this run
+        shell: bash
+        run: |
+          tar -xf web-dist.tar
+          test -s web/dist/index.html
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
-
-      - name: Install WebUI dependencies
-        run: make web-ci-install
+          cache-dependency-path: go.sum
 
       - name: Build binary
-        run: make build-os OS=${{ matrix.goos }} ARCH=${{ matrix.goarch }} VERSION=${{ needs.readiness.outputs.version }}
+        env:
+          VERSION: ${{ needs.readiness.outputs.version }}
+        run: make --assume-old=web-build build-os OS=${{ matrix.goos }} ARCH=${{ matrix.goarch }}
 
       - name: Package WebDAV archive
         shell: bash
@@ -160,6 +184,7 @@ jobs:
           sha256sum "${archive}" > "${archive}.sha256"
 
       - name: Upload archive and checksum to WebDAV
+        if: github.event_name != 'pull_request'
         continue-on-error: true
         uses: bxb100/action-upload-webdav@v1
         with:
@@ -190,42 +215,37 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+      - uses: actions/download-artifact@v6
         with:
-          package_json_file: web/package.json
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+          name: web-dist
+      - name: Restore the WebUI from this run
+        shell: bash
+        run: |
+          tar -xf web-dist.tar
+          test -s web/dist/index.html
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
+          cache-dependency-path: go.sum
 
       - name: Build native binary
         shell: bash
-        run: |
-          pnpm -C web install --frozen-lockfile
-          pnpm -C web build
-          binary="m2h"
-          if [[ "${RUNNER_OS}" == "Windows" ]]; then binary="m2h.exe"; fi
-          go build -tags webui -trimpath -buildvcs=false \
-            -ldflags "-X main.M2HVersion=${{ needs.readiness.outputs.version }}" \
-            -o "${binary}" .
+        env:
+          VERSION: ${{ needs.readiness.outputs.version }}
+        run: make --assume-old=web-build build SHELL=bash HOST_CGO="$(go env CGO_ENABLED)"
 
       - name: Run native command smoke tests
         timeout-minutes: 2
+        env:
+          VERSION: ${{ needs.readiness.outputs.version }}
         shell: bash
         run: |
           binary="./m2h"
           if [[ "${RUNNER_OS}" == "Windows" ]]; then binary="./m2h.exe"; fi
-          bash scripts/smoke.sh "${binary}" '${{ needs.readiness.outputs.version }}'
+          bash scripts/smoke.sh "${binary}" "${VERSION}"
 
   e2e:
     name: Browser regression
@@ -247,22 +267,23 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: "1.27.x"
-          check-latest: true
-
       - name: Install Web dependencies
-        run: pnpm -C web install --frozen-lockfile
+        run: make web-ci-install
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: e2e-m2h
+          path: build/e2e
+      - run: chmod +x build/e2e/m2h
 
       - name: Install Playwright Chromium and WebKit
         working-directory: web
         run: pnpm exec playwright install --with-deps chromium webkit
 
       - name: Run Playwright regression tests
-        working-directory: web
-        run: pnpm run test:e2e
+        env:
+          M2H_E2E_PREBUILT: "1"
+        run: make web-e2e
 
       - name: Run Nginx subpath proxy smoke
         run: |
@@ -283,53 +304,18 @@ jobs:
   notify:
     name: Pushover notification
     needs: [readiness, test, build, smoke, e2e]
-    if: always() && needs.readiness.outputs.ready == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Notify via Pushover
-        env:
-          PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
-          PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
-          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-          CODECOV_REPORT_URL: ${{ format('https://app.codecov.io/gh/{0}/commit/{1}', github.repository, github.sha) }}
-        run: |
-          if [[ -z "${PUSHOVER_TOKEN}" || -z "${PUSHOVER_USER}" ]]; then
-            echo "Pushover secrets are not configured; skipping notification."
-            exit 0
-          fi
-
-          TEST_RESULT="${{ needs.test.result }}"
-          BUILD_RESULT="${{ needs.build.result }}"
-          SMOKE_RESULT="${{ needs.smoke.result }}"
-          E2E_RESULT="${{ needs.e2e.result }}"
-          if [[ "${TEST_RESULT}" == "success" && "${BUILD_RESULT}" == "success" && "${SMOKE_RESULT}" == "success" && "${E2E_RESULT}" == "success" ]]; then
-            PRIORITY="0"
-            TITLE="m2h 构建成功"
-          else
-            PRIORITY="1"
-            TITLE="m2h 构建失败"
-          fi
-
-          MESSAGE=$(cat <<EOF
-          <b>m2h 构建通知</b>
-          <u>测试结果</u>: ${TEST_RESULT}
-          <u>构建结果</u>: ${BUILD_RESULT}
-          <u>三平台 Smoke</u>: ${SMOKE_RESULT}
-          <u>浏览器回归</u>: ${E2E_RESULT}
-          <u>版本</u>: <font color="#0000ff">${{ needs.readiness.outputs.version }}</font>
-          <u>分支</u>: <i>${{ github.ref_name }}</i>
-          <u>触发人</u>: <i>${{ github.actor }}</i>
-          <a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">查看运行详情</a>
-          <a href="${CODECOV_REPORT_URL}">查看 Codecov 测试覆盖率报告</a>
-          <u>提交内容</u>:
-          ${HEAD_COMMIT_MESSAGE:-workflow_dispatch}
-          EOF
-          )
-
-          curl -fsS https://api.pushover.net/1/messages.json \
-            --data-urlencode "token=${PUSHOVER_TOKEN}" \
-            --data-urlencode "user=${PUSHOVER_USER}" \
-            --data-urlencode "title=${TITLE}" \
-            --data-urlencode "priority=${PRIORITY}" \
-            --data-urlencode "html=1" \
-            --data-urlencode "message=${MESSAGE}"
+    if: always() && needs.readiness.outputs.ready == 'true' && github.event_name != 'pull_request'
+    permissions:
+      actions: read
+    uses: ./.github/workflows/notify.yml
+    with:
+      phase: build
+      version: ${{ needs.readiness.outputs.version }}
+      coverage: ${{ needs.test.outputs.coverage == 'true' }}
+      results: >-
+        {"就绪":"${{ needs.readiness.result }}","测试":"${{ needs.test.result }}",
+         "构建":"${{ needs.build.result }}","三平台冒烟":"${{ needs.smoke.result }}",
+         "浏览器回归":"${{ needs.e2e.result }}"}
+    secrets:
+      PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
+      PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
