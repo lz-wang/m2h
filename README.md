@@ -47,6 +47,26 @@ brew upgrade m2h
 * macOS amd64 / arm64
 * Windows amd64 / arm64
 
+### 安装 m2h Skill
+
+[m2h Skill](skills/m2h/SKILL.md) 可帮助 Agent 编写 Markdown、选择扩展语法、检查文档、预览和导出 HTML。执行检查、预览或导出时需另行安装上面的 m2h CLI。
+
+从 [m2h 源码](https://github.com/lz-wang/m2h) 根目录运行对应命令。以下命令适用于 macOS 和 Linux，安装到当前用户目录。目标已存在时先核对本地修改，再决定是否替换。
+
+[Codex](https://developers.openai.com/codex/skills/) 安装后在新会话中输入 `$m2h 检查 docs 目录`。
+
+```bash
+mkdir -p "$HOME/.agents/skills"
+test -e "$HOME/.agents/skills/m2h" || cp -R skills/m2h "$HOME/.agents/skills/"
+```
+
+[Claude Code](https://code.claude.com/docs/en/skills) 安装后在新会话中输入 `/m2h 将 README.md 导出为 HTML`。
+
+```bash
+mkdir -p "$HOME/.claude/skills"
+test -e "$HOME/.claude/skills/m2h" || cp -R skills/m2h "$HOME/.claude/skills/"
+```
+
 ## 使用
 
 ### 浏览 Markdown
