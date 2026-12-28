@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 新增 m2h Skill，支持在 Codex 和 Claude Code 中编写、检查、预览 Markdown 并导出 HTML。
+
 ## [0.32.3] - 2026-12-26
 
 ### 安全
