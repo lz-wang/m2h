@@ -541,3 +541,40 @@ func TestTabbedExportSharesHTMLAndNeedsNoCDNForSwitching(t *testing.T) {
 		t.Fatal("tab-only export needs CDN")
 	}
 }
+
+func TestExportFrontMatter(t *testing.T) {
+	root := t.TempDir()
+	f := writeFixture(t, root, "example.md", "---\ntitle: Display Name\ntags: [demo]\n---\n# Main Heading\n\nContent\n")
+	page, err := Run(context.Background(), defaultOptions(f))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(page.Output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	if !strings.Contains(s, "<title>Display Name</title>") {
+		t.Error("page title does not use the Frontmatter title")
+	}
+	if strings.Contains(s, "title: Display Name") {
+		t.Error("YAML source was rendered as article content")
+	}
+	if !strings.Contains(s, ">Main Heading</h1>") {
+		t.Error("original heading missing")
+	}
+}
+
+func TestInvalidFrontMatterPreservesPreviousExport(t *testing.T) {
+	root := t.TempDir()
+	input := writeFixture(t, root, "broken.md", "---\ntitle: [broken\n---\n# Heading\n")
+	output := writeFixture(t, root, "broken.html", "previous")
+	opts := defaultOptions(input)
+	opts.Force = true
+	if _, err := Run(t.Context(), opts); err == nil || !strings.Contains(err.Error(), "frontmatter") {
+		t.Fatalf("unexpected export error: %v", err)
+	}
+	if got, err := os.ReadFile(output); err != nil || string(got) != "previous" {
+		t.Fatalf("output changed: %q, %v", got, err)
+	}
+}

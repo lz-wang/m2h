@@ -79,6 +79,8 @@ m2h docs --host 0.0.0.0 --no-open
 m2h export README.md
 ```
 
+导出的页面标题依次取 Frontmatter 的有效 `title`、首个非空 H1 和文件名。正文不包含 Frontmatter。Frontmatter 解析失败时，命令报错并保留已有输出。
+
 默认在 Markdown 文件旁生成同名 `.html`：
 
 ```text

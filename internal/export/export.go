@@ -76,14 +76,19 @@ func Run(ctx context.Context, options Options) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("read Markdown %q: %w", source, err)
 	}
+	body, frontMatter, err := markdown.ParseFrontMatter(contents)
+	if err != nil {
+		return Result{}, fmt.Errorf("invalid frontmatter in %q: %w", source, err)
+	}
 	// Relative links and images keep their original destinations so the
 	// exported HTML continues to reference the source tree's files.
-	rendered, err := markdown.Render(contents, markdown.RenderOptions{
+	rendered, err := markdown.Render(body, markdown.RenderOptions{
 		SourcePath: filepath.Base(source),
 	})
 	if err != nil {
 		return Result{}, fmt.Errorf("render Markdown %q: %w", source, err)
 	}
+	rendered.Title = markdown.PreferredTitle(frontMatter, rendered.Title)
 	page, err := buildPage(options.Mode, options.Width, rendered)
 	if err != nil {
 		return Result{}, fmt.Errorf("build HTML page for %q: %w", source, err)
