@@ -250,6 +250,16 @@ func (index *searchIndex) backgroundRefresh() {
 	}
 }
 
+// A single missing or unreadable candidate must not discard its neighbors.
+// Discovery and ignore-policy errors are handled separately and still fail.
+func (index *searchIndex) skipFile(virtual string, err error) bool {
+	if errors.Is(err, fs.ErrPermission) {
+		_, _ = fmt.Fprintf(index.logger, "m2h: skip unreadable search document %q: %v\n", virtual, err)
+		return true
+	}
+	return errors.Is(err, fs.ErrNotExist)
+}
+
 // refresh runs one full discovery pass and returns the next snapshot.
 // Unchanged files (same canonical target, size and mtime) keep their cached
 // projection by pointer; changed and new files are read and re-projected
@@ -304,7 +314,7 @@ func (index *searchIndex) refresh(ctx context.Context, previous *searchSnapshot)
 			}
 			info, err := os.Stat(target)
 			if err != nil {
-				if errors.Is(err, fs.ErrNotExist) {
+				if index.skipFile(virtual, err) {
 					continue
 				}
 				return nil, fmt.Errorf("%w: %v", errSearchRead, err)
@@ -318,7 +328,7 @@ func (index *searchIndex) refresh(ctx context.Context, previous *searchSnapshot)
 			}
 			contents, err := os.ReadFile(target)
 			if err != nil {
-				if errors.Is(err, fs.ErrNotExist) {
+				if index.skipFile(virtual, err) {
 					continue
 				}
 				return nil, fmt.Errorf("%w: %v", errSearchRead, err)

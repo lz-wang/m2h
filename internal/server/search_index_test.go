@@ -812,3 +812,54 @@ func TestSearchInitialBuildFailureSharedByWaiters(t *testing.T) {
 		t.Fatalf("failed build ran discovery %d times, want exactly one shared build", count)
 	}
 }
+
+func addUnreadableDocument(t *testing.T, root string) {
+	t.Helper()
+	name := filepath.Join(root, "restricted.md")
+	writeTestFile(t, name, "# Restricted\n")
+	if err := os.Chmod(name, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(name, 0o600) })
+	f, err := os.Open(name)
+	if err == nil {
+		f.Close()
+		t.Skip("The test account can read a file with mode 000")
+	}
+	if !errors.Is(err, os.ErrPermission) {
+		t.Fatal(err)
+	}
+}
+
+func TestSearchSkipsUnreadableFileCold(t *testing.T) {
+	root := t.TempDir()
+	writeTestFile(t, filepath.Join(root, "visible.md"), "# Visible\n")
+	addUnreadableDocument(t, root)
+	h, routed, clock := indexedSearchHandler(t, root, files.DiscoverOptions{Depth: 2})
+	var logs syncBuffer
+	h.search.logger = &logs
+	if got := indexedSearchQuery(t, routed, "Visible"); len(got.Results) != 1 {
+		t.Errorf("want visible.md, got %+v", got.Results)
+	}
+	if !strings.Contains(logs.String(), "restricted.md") {
+		t.Fatalf("no warning: %s", logs.String())
+	}
+	if err := os.Chmod(filepath.Join(root, "restricted.md"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := forceRefresh(t, h.search, clock, routed, "Restricted"); len(got.Results) != 1 {
+		t.Errorf("restored document not indexed: %+v", got.Results)
+	}
+}
+
+func TestSearchSkipsUnreadableFileRefresh(t *testing.T) {
+	root := t.TempDir()
+	writeTestFile(t, filepath.Join(root, "old.md"), "# Old\n")
+	h, routed, clock := indexedSearchHandler(t, root, files.DiscoverOptions{Depth: 2})
+	indexedSearchQuery(t, routed, "Old")
+	addUnreadableDocument(t, root)
+	writeTestFile(t, filepath.Join(root, "new.md"), "# New\n")
+	if got := forceRefresh(t, h.search, clock, routed, "New"); len(got.Results) != 1 {
+		t.Errorf("want new.md after refresh, got %+v", got.Results)
+	}
+}
