@@ -170,6 +170,7 @@ func newEngine() goldmark.Markdown {
 	engine := newGFM(
 		&mathExtension{},
 		&tabbedExtension{},
+		timelineExtension{},
 		extension.Footnote,
 		emoji.New(emoji.WithRenderingMethod(emoji.Unicode)),
 		AlertExtension,
