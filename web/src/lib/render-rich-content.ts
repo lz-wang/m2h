@@ -106,6 +106,8 @@ let codeBlockSequence = 0;
 export interface RichContentOptions {
   mode: ResolvedMode;
   printing?: boolean;
+  // The reader aborts this signal when it replaces the article DOM.
+  signal?: AbortSignal;
   isCurrent?: () => boolean;
   onVisualError?: (message: string) => void;
 }
@@ -114,7 +116,7 @@ export async function renderRichContent(
   root: HTMLElement,
   options: RichContentOptions,
 ): Promise<void> {
-  const { mode, printing, isCurrent, onVisualError } = options;
+  const { printing, isCurrent, onVisualError } = options;
   if (!printing) {
     addHeadingPermalinks(root);
     addCodeCopyButtons(root);
@@ -126,7 +128,7 @@ export async function renderRichContent(
   // Attach a rejection handler to each task immediately. A missing runtime
   // leaves its source readable and cannot cancel other enhancements or the
   // final annotation index. The three tasks operate on disjoint DOM nodes.
-  const current = () => isCurrent?.() ?? true;
+  const current = () => !options.signal?.aborted && (isCurrent?.() ?? true);
   async function enhance(message: string, task: () => Promise<void>) {
     try {
       await task();
@@ -146,8 +148,7 @@ export async function renderRichContent(
       if (!hasMermaidBlocks(root)) return;
       const mermaid = await loadMermaid();
       if (!current()) return;
-      ensureMermaidInitialized(mode, mermaid);
-      await renderMermaid(mermaid, root, isCurrent, onVisualError);
+      await renderMermaid(mermaid, root, options);
     }),
     enhance("数学公式加载失败", async () => {
       if (!hasMathText(root)) return;
@@ -921,10 +922,7 @@ async function paintMermaidTarget(
     result.bindFunctions?.(target);
   } catch (error) {
     if (isCurrent !== undefined && !isCurrent()) return false;
-    // A single bad diagram is isolated. The first paint failed: the container
-    // still shows the raw Mermaid source, which collapses into the shared
-    // placeholder — the page never advertises engine source text, and a
-    // parser's "Syntax error in text …" transcript stays in the console.
+    // An initial failure uses the shared placeholder without the parser transcript.
     // A failed repaint (an older SVG sits in the container) keeps that SVG:
     // one broken theme switch must not erase what the reader is looking at.
     if (target.querySelector("svg") === null) {
@@ -937,6 +935,7 @@ async function paintMermaidTarget(
       error,
     });
   }
+  target.removeAttribute("aria-busy");
   syncRichVisualLightboxAvailability(target);
   return true;
 }
@@ -1012,9 +1011,9 @@ function syncRichVisualLightboxAvailability(target: HTMLElement): void {
 async function renderMermaid(
   mermaid: MermaidRuntime,
   root: HTMLElement,
-  isCurrent?: () => boolean,
-  onVisualError?: (message: string) => void,
+  options: RichContentOptions,
 ): Promise<void> {
+  const { mode, printing, signal, isCurrent, onVisualError } = options;
   const targets: HTMLElement[] = [];
   for (const code of root.querySelectorAll<HTMLElement>(
     "pre > code.language-mermaid",
@@ -1026,7 +1025,8 @@ async function renderMermaid(
     const source = code.textContent ?? "";
     const container = document.createElement("div");
     container.className = "mermaid";
-    container.textContent = source;
+    // Keep deferred source out of the text index and KaTeX's input.
+    container.setAttribute("aria-busy", "true");
     // No Lightbox marker here: the container starts with nothing to show, and
     // syncMermaidLightboxAvailability stamps the marker — on the container,
     // never the SVG inside, whose markup every repaint rewrites — only once a
@@ -1050,6 +1050,16 @@ async function renderMermaid(
     targets.push(container);
   }
 
+  if (
+    !printing &&
+    signal &&
+    targets.length >= 8 &&
+    typeof IntersectionObserver !== "undefined"
+  ) {
+    observeDiagrams(root, targets, mermaid, signal, options);
+    return;
+  }
+  ensureMermaidInitialized(mode, mermaid);
   for (const target of targets) {
     const source = mermaidSources.get(target);
     if (source === undefined) {
@@ -1069,6 +1079,85 @@ async function renderMermaid(
   }
 }
 
+// Small articles and print jobs render eagerly. In long articles keep
+// watching painted diagrams as well: after a theme change, offscreen SVGs
+// only need a repaint when they approach the viewport again.
+const diagramRepaints = new WeakMap<
+  HTMLElement,
+  (mode: ResolvedMode) => Promise<void>
+>();
+
+function observeDiagrams(
+  root: HTMLElement,
+  targets: HTMLElement[],
+  mermaid: MermaidRuntime,
+  signal: AbortSignal,
+  options: RichContentOptions,
+): void {
+  const nearby = new Set<HTMLElement>();
+  const painted = new WeakMap<HTMLElement, ResolvedMode>();
+  const current = () => !signal.aborted && (options.isCurrent?.() ?? true);
+  let mode = options.mode;
+  let queue = Promise.resolve();
+
+  // Intersection and theme updates share one queue. Consult the live set
+  // before each paint so a fast scroll skips intervening diagrams.
+  async function paintNearby() {
+    for (const target of nearby) {
+      if (!current()) return;
+      const theme = mode;
+      const source = mermaidSources.get(target);
+      if (source === undefined || painted.get(target) === theme) continue;
+      ensureMermaidInitialized(theme, mermaid);
+      if (
+        await paintMermaidTarget(
+          mermaid,
+          target,
+          source,
+          () => current() && theme === mode,
+          options.onVisualError,
+        )
+      ) {
+        painted.set(target, theme);
+      }
+    }
+  }
+  function enqueue() {
+    queue = queue.then(paintNearby).catch((error: unknown) => {
+      if (!current()) return;
+      console.warn("Mermaid rendering failed", error);
+      options.onVisualError?.(MERMAID_FAILURE_TITLE);
+    });
+    return queue;
+  }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (!current()) return;
+      for (const entry of entries) {
+        if (!(entry.target instanceof HTMLElement)) continue;
+        if (entry.isIntersecting) nearby.add(entry.target);
+        else nearby.delete(entry.target);
+      }
+      void enqueue();
+    },
+    { rootMargin: "512px 0px" },
+  );
+  diagramRepaints.set(root, (next) => {
+    mode = next;
+    return enqueue();
+  });
+  signal.addEventListener(
+    "abort",
+    () => {
+      observer.disconnect();
+      nearby.clear();
+      diagramRepaints.delete(root);
+    },
+    { once: true },
+  );
+  for (const target of targets) observer.observe(target);
+}
+
 // Re-render only existing Mermaid diagrams in a new theme, leaving the rest of
 // the document body untouched. Used on a light/dark switch: because Mermaid
 // bakes colors into the SVG at render time, only the diagrams need regenerating,
@@ -1080,6 +1169,8 @@ export async function rerenderMermaid(
   isCurrent?: () => boolean,
   onVisualError?: (message: string) => void,
 ): Promise<void> {
+  const repaint = diagramRepaints.get(root);
+  if (repaint) return repaint(mode);
   const targets = Array.from(
     root.querySelectorAll<HTMLElement>(".mermaid"),
   ).filter((target) => mermaidSources.has(target));

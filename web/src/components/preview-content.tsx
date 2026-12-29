@@ -47,8 +47,7 @@ interface PreviewContentProps {
   onErrorCapture?(this: void, event: SyntheticEvent<HTMLElement>): void;
   onVisualError(this: void, message: string): void;
   // Notified once the mounted body's rich-content rendering has settled —
-  // after Mermaid/KaTeX/table enhancement, so annotation anchoring sees
-  // the final DOM shape. Only the "ready" phase fires it.
+  // after text-changing enhancements. Deferred SVGs add no indexable text. Only the "ready" phase fires it.
   onBodyReady?(this: void, root: HTMLElement): void;
 }
 
@@ -140,7 +139,9 @@ export function PreviewContent({
     enhanceDocumentLinks(root);
     renderedModeRef.current = mode;
     paintedModeRef.current = mode;
+    const diagrams = new AbortController();
     initialRenderRef.current = renderRichContent(root, {
+      signal: diagrams.signal,
       mode,
       isCurrent: () => bodyGenerationRef.current === generation,
       onVisualError,
@@ -165,6 +166,7 @@ export function PreviewContent({
       // oxlint-disable-next-line react-hooks/exhaustive-deps -- bodyGenerationRef is a body-generation counter, not a React-managed node ref: the cleanup must increment the LIVE counter so callbacks still holding an older generation fail their isCurrent check. Copying to a local would defeat the invalidation this exists for.
       bodyGenerationRef.current++;
       initialRenderRef.current = null;
+      diagrams.abort();
       lazyImages.disconnect();
     };
   }, [html, phase, onVisualError]);

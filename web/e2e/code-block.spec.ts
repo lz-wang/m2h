@@ -368,3 +368,32 @@ async function measureBlock(
     };
   }, index);
 }
+
+test("large diagram collections render near the viewport and after a jump", async ({
+  page,
+}) => {
+  await page.route("**/api/document?path=long-code.md", async (route) => {
+    const response = await route.fetch();
+    const html =
+      '<p>Example</p><pre><code class="language-mermaid">graph TD\nA--&gt;B</code></pre>'.repeat(
+        30,
+      );
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), html, toc: [] },
+    });
+  });
+  await page.goto("/doc/long-code.md");
+  const diagrams = page.locator(".markdown-body .mermaid");
+  await expect(diagrams).toHaveCount(30);
+  await expect(diagrams.first().locator("svg")).toBeVisible();
+  await expect(diagrams.last()).toHaveAttribute("aria-busy", "true");
+  await expect(diagrams.last()).toHaveText("");
+  await diagrams.last().scrollIntoViewIfNeeded();
+  await expect(diagrams.last().locator("svg")).toBeVisible();
+  await expect(diagrams.last()).toHaveAttribute(
+    "data-m2h-lightbox-item",
+    "true",
+  );
+  await expect(diagrams.nth(15)).toHaveAttribute("aria-busy", "true");
+});

@@ -86,6 +86,84 @@ describe("renderRichContent", () => {
     });
   });
 
+  it("paints nearby diagrams in the latest theme and disconnects on a body swap", async () => {
+    const { renderRichContent, rerenderMermaid } =
+      await import("./render-rich-content");
+    const targets: Element[] = [];
+    const disconnect = vi.fn<() => void>();
+    let intersect: (index: number, visible: boolean) => void = () => {
+      throw new Error("missing observer");
+    };
+    class Observer {
+      disconnect = disconnect;
+      constructor(
+        callback: (
+          entries: Pick<
+            IntersectionObserverEntry,
+            "target" | "isIntersecting"
+          >[],
+        ) => void,
+      ) {
+        intersect = (index, visible) =>
+          callback([{ target: targets[index], isIntersecting: visible }]);
+      }
+      observe(element: Element) {
+        targets.push(element);
+      }
+    }
+    vi.stubGlobal("IntersectionObserver", Observer);
+    try {
+      const root = document.createElement("div");
+      const html =
+        '<pre><code class="language-mermaid">graph TD\nA--&gt;B</code></pre>'.repeat(
+          10,
+        );
+      root.innerHTML = html;
+      const controller = new AbortController();
+      await renderRichContent(root, {
+        mode: "light",
+        signal: controller.signal,
+      });
+      expect(targets).toHaveLength(10);
+      expect(root.textContent).toBe("");
+      expect(mermaidMock.render).not.toHaveBeenCalled();
+      intersect(0, true);
+      await waitFor(() =>
+        expect(targets[0].querySelector("svg")).not.toBeNull(),
+      );
+      intersect(0, false);
+      await rerenderMermaid(root, "dark");
+      expect(mermaidMock.render).toHaveBeenCalledTimes(1);
+      intersect(9, true);
+      await waitFor(() =>
+        expect(targets[9].querySelector("svg")).not.toBeNull(),
+      );
+      expect(mermaidMock.initialize).toHaveBeenLastCalledWith(
+        expect.objectContaining({ theme: "dark" }),
+      );
+      const gate = Promise.withResolvers<MermaidRenderResult>();
+      mermaidMock.render.mockReturnValueOnce(gate.promise);
+      intersect(1, true);
+      await waitFor(() => expect(mermaidMock.render).toHaveBeenCalledTimes(3));
+      controller.abort();
+      expect(disconnect).toHaveBeenCalledOnce();
+      gate.resolve({ svg: "<svg></svg>" });
+      await gate.promise;
+      expect(targets[1].querySelector("svg")).toBeNull();
+
+      const print = document.createElement("div");
+      print.innerHTML = html;
+      await renderRichContent(print, {
+        mode: "light",
+        printing: true,
+        signal: new AbortController().signal,
+      });
+      expect(print.querySelectorAll(".mermaid svg")).toHaveLength(10);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("replaces mermaid code blocks with rendered SVG via mermaid.render", async () => {
     const { renderRichContent } = await import("./render-rich-content");
     const root = document.createElement("div");
@@ -1337,11 +1415,11 @@ describe("image lightbox triggers", () => {
     const button = root.querySelector<HTMLButtonElement>(
       ".m2h-mermaid-frame > .m2h-lightbox-trigger",
     );
-    // Initial state: the frame and source text are there, but there is
-    // nothing to enlarge yet — no marker, trigger hidden. The pending paint
-    // can never settle this state, so the assertions stay stable.
+    // The pending frame reserves space but keeps source text out of the
+    // document's annotation index until the SVG arrives.
     expect(frame).not.toBeNull();
-    expect(container?.textContent).toContain("graph TD");
+    expect(container?.textContent).toBe("");
+    expect(container?.getAttribute("aria-busy")).toBe("true");
     expect(container?.dataset.m2hLightboxItem).toBeUndefined();
     expect(button?.hidden).toBe(true);
     void pending;
