@@ -358,7 +358,7 @@ func extractEmptySections(document ast.Node, source []byte) []EmptySection {
 			}
 			sections = append(sections, EmptySection{
 				Level:    heading.Level,
-				Text:     normalizeTitle(string(heading.Text(source))),
+				Text:     normalizeTitle(inlineText(heading, source)),
 				Position: Position{Line: line, Column: 1},
 			})
 		}
@@ -540,7 +540,7 @@ func (collector *referenceCollector) markdownReference(kind ReferenceKind, route
 	if !ok {
 		offset = collector.searchDestination(destination)
 	}
-	collector.record(kind, route, destination, string(node.Text(collector.source)), label, offset)
+	collector.record(kind, route, destination, inlineText(node, collector.source), label, offset)
 }
 
 // rawReferences records every URL attribute inside one raw HTML snippet —
