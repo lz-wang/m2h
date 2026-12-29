@@ -18,7 +18,7 @@ type byteRange struct {
 	stop  int
 }
 
-// literalRanges collects math nodes, fenced and indented code block contents,
+// literalRanges collects math nodes, literal code, timeline headers
 // and inline code span contents. Everything
 // inside them is literal text the link and footnote parsers never saw, so
 // the source scan must never report syntax found there. Ranges come from the
@@ -34,7 +34,11 @@ func literalRanges(document ast.Node) []byteRange {
 		switch typed := node.(type) {
 		case *mathInline:
 			ranges = append(ranges, byteRange{start: typed.segment.Start, stop: typed.segment.Stop})
-		case *mathBlock, *ast.CodeBlock, *ast.FencedCodeBlock:
+		case *mathBlock, *ast.CodeBlock, *ast.FencedCodeBlock, *timelineEvent:
+			// Only the event headers are literal inside a parsed timeline.
+			if block, ok := node.(*ast.FencedCodeBlock); ok && isTimeline(block) {
+				return ast.WalkContinue, nil
+			}
 			lines := typed.Lines()
 			if lines.Len() == 0 {
 				return ast.WalkContinue, nil

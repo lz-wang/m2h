@@ -4,7 +4,7 @@ description: 对照标题、列表、链接、表格和行内格式的渲染效�
 tags:
   - markdown
 create_date: 2026-08-12
-update_date: 2026-12-27
+update_date: 2026-12-30
 ---
 
 # Markdown 语法综合示例
@@ -410,6 +410,17 @@ m2h 在 GFM 之外额外支持一套行内与块级扩展标记，语义借鉴 [
 --}
 
 全部标记与行为边界的完整展示见 [Critic 协作标记全览](pymarkdown/critic.md)。
+
+### 时间轴
+
+```timeline
+09:00 [done] 备份完成
+09:30 [active] 迁移数据
+  核对 **记录数** 和附件大小。
+10:00 [flag] 恢复服务
+```
+
+更多示例见[时间轴与进度标记](timeline.md)。
 
 ## 20. 组合用法综合示例
 
