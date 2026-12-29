@@ -20,6 +20,89 @@ func projectForSearchPath(t *testing.T, source, sourcePath string) SearchProject
 	return projection
 }
 
+func TestExtendedMarkupVisibleText(t *testing.T) {
+	t.Parallel()
+
+	const source = "# ++ctrl+shift+k++\n\n## {++保存++} {~~旧~>新~~}\n\n" +
+		"按 ++ctrl+alt+del++ {==重点==} {>>评注<<} {--删除--}\n\n" +
+		"| 键位 | 修订 |\n| --- | --- |\n| ++esc++ | {~~甲~>乙~~} |\n"
+	result, err := Render([]byte(source), RenderOptions{SourcePath: "doc.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	title, err := Title([]byte(source), "doc.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	projection := projectForSearchSource(t, source)
+	if result.Title != "Ctrl+Shift+K" || title != result.Title || projection.Title != result.Title {
+		t.Errorf("render %q, title %q, search %q", result.Title, title, projection.Title)
+	}
+	want := []Heading{
+		{Level: 1, ID: "ctrlshiftk", Text: "Ctrl+Shift+K", Line: 1},
+		{Level: 2, ID: "保存-旧新", Text: "保存 旧新", Line: 3},
+	}
+	inspection := Inspect([]byte(source))
+	if !reflect.DeepEqual(result.Headings, want) || !reflect.DeepEqual(inspection.Headings, want) {
+		t.Errorf("headings = %+v, want %+v", result.Headings, want)
+	}
+	if len(inspection.EmptySections) != 1 || inspection.EmptySections[0].Text != want[0].Text {
+		t.Errorf("empty sections = %+v", inspection.EmptySections)
+	}
+	var got []string
+	for _, chunk := range projection.Chunks {
+		got = append(got, chunk.Text)
+	}
+	if !reflect.DeepEqual(got, []string{"Ctrl+Shift+K", "保存 旧新", "按 Ctrl+Alt+Del 重点 评注 删除", "键位 修订", "Esc 甲乙"}) {
+		t.Errorf("search text = %q", got)
+	}
+}
+
+func TestInlineTextPreservesLiteralEntities(t *testing.T) {
+	t.Parallel()
+
+	const source = "# A &amp; B &#50; ++a&amp;b++ {++&lt;++} `&gt;` m\\^2^"
+	const want = "A & B 2 a&amp;b &lt; &gt; m^2^"
+	title, err := Title([]byte(source), "doc.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if search := projectForSearchSource(t, source); title != want || search.Title != want {
+		t.Errorf("title = %q, search = %q, want %q", title, search.Title, want)
+	}
+}
+
+func TestInlineTextMatchesHTMLEscapes(t *testing.T) {
+	t.Parallel()
+
+	const source = `# \&amp; &#38;lt; &#0065; \&copy; {++&amp;++} ++&lt;++`
+	const want = "&amp; &lt; A &copy; &amp; &lt;"
+	rendered, err := Render([]byte(source), RenderOptions{SourcePath: "doc.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	search := projectForSearchSource(t, source)
+	if rendered.Title != want || search.Title != want {
+		t.Errorf("title = %q, search = %q, want %q (rendered %s)", rendered.Title, search.Title, want, rendered.Body)
+	}
+}
+
+func TestExtendedMarkupImageAlt(t *testing.T) {
+	t.Parallel()
+
+	const source = `![++ctrl+esc++ {~~旧~>新~~} {++a"&b++} **说明** &amp; \&lt;](x.png)`
+	const want = `Ctrl+Esc 旧新 a"&b 说明 & &lt;`
+	if body := renderBody(t, source); !strings.Contains(body, `alt="Ctrl+Esc 旧新 a&quot;&amp;b 说明 &amp; &amp;lt;"`) {
+		t.Errorf("image alt is missing or unescaped: %s", body)
+	}
+	if got := Inspect([]byte(source)).References; len(got) != 1 || got[0].Text != want {
+		t.Errorf("inspection: %+v", got)
+	}
+	if chunks := projectForSearchSource(t, source).Chunks; len(chunks) != 1 || chunks[0].Text != want {
+		t.Errorf("search: %+v", chunks)
+	}
+}
+
 func TestProjectForSearchTitleFallback(t *testing.T) {
 	t.Parallel()
 

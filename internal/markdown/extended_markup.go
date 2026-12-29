@@ -1,6 +1,9 @@
 package markdown
 
 import (
+	"bytes"
+	"unicode"
+
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
@@ -9,22 +12,20 @@ import (
 	"github.com/yuin/goldmark/util"
 )
 
-// markupKind distinguishes the inline delimiter-based emphasis that
-// ExtendedMarkupExtension introduces: ==...== marks text and ^^...^^ inserts
-// it. They share one AST node kind and are told apart by this field.
+// markupKind selects the HTML tag for a markupNode.
 type markupKind uint8
 
 const (
 	markupMark markupKind = iota
 	markupInsert
+	markupSuperscript
 )
 
-// KindMarkup is the shared AST node kind for ==mark== and ^^insert^^ nodes.
+// KindMarkup is shared by mark, insertion and superscript nodes.
 var KindMarkup = ast.NewNodeKind("Markup")
 
-// markupNode is the inline container produced by the markup delimiter
-// processor. Its children are parsed by Goldmark like any emphasis, so
-// nested bold, links and other inline markup work inside ==...== / ^^...^^.
+// Goldmark parses nested inline markup inside ==...== and ^^...^^.
+// A superscript has a single text child.
 type markupNode struct {
 	ast.BaseInline
 	Markup markupKind
@@ -55,10 +56,7 @@ func (p *markupDelimiterProcessor) OnMatch(_ int) ast.Node {
 	return &markupNode{Markup: p.kind}
 }
 
-// markupParser scans a run of its trigger byte and, when exactly two long,
-// pushes a delimiter so Goldmark can match openers and closers the same way it
-// matches ~~strikethrough~~. Runs of one or more than two are left untouched so
-// `key=value` and `===foo===` stay literal.
+// markupParser handles a single caret separately from paired delimiters.
 type markupParser struct {
 	char      byte
 	processor parser.DelimiterProcessor
@@ -74,14 +72,18 @@ func (p *markupParser) Trigger() []byte { return []byte{p.char} }
 
 func (p *markupParser) Parse(_ ast.Node, block text.Reader, pc parser.Context) ast.Node {
 	before := block.PrecendingCharacter()
+	// Goldmark retries at the next byte after a failed match. Never split
+	// longer runs into shorter delimiters or scan the same run repeatedly.
+	if before == rune(p.char) {
+		return nil
+	}
 	line, segment := block.PeekLine()
+	if p.char == '^' && !bytes.HasPrefix(line, []byte("^^")) {
+		return parseSuperscript(block, line, segment)
+	}
 
 	delimiter := parser.ScanDelimiter(line, before, 2, p.processor)
-	// Require exactly two delimiter characters and refuse a leading run of
-	// the same byte. The before check mirrors Goldmark's strikethrough parser:
-	// after rejecting ===, Goldmark consumes one byte and retries, so without
-	// it the inner == of === would match and split ===foo=== unpredictably.
-	if delimiter == nil || delimiter.OriginalLength != 2 || before == rune(p.char) {
+	if delimiter == nil || delimiter.OriginalLength != 2 {
 		return nil
 	}
 
@@ -93,8 +95,30 @@ func (p *markupParser) Parse(_ ast.Node, block text.Reader, pc parser.Context) a
 
 func (*markupParser) CloseBlock(ast.Node, parser.Context) {}
 
-// renderMarkup emits <mark> for ==...== and <ins> for ^^^...^^^, letting
-// Goldmark render the wrapped children between the open and close tags.
+// A superscript is a single text token. Never consume part of an insertion,
+// a link, a code span, math, an HTML tag or an escaped closing caret.
+func parseSuperscript(block text.Reader, line []byte, segment text.Segment) ast.Node {
+	end := 1 + bytes.IndexAny(line[1:], "^[]`$<>\\")
+	if end <= 1 || line[end] != '^' || (end+1 < len(line) && line[end+1] == '^') {
+		return nil
+	}
+	if bytes.IndexFunc(line[1:end], unicode.IsSpace) >= 0 {
+		return nil
+	}
+	// A bare [^label^] is a footnote reference even when the definition
+	// is missing. Explicit link and image labels may contain superscript.
+	tail := line[end+1:]
+	if block.PrecendingCharacter() == '[' && len(tail) > 0 && tail[0] == ']' &&
+		(len(tail) == 1 || (tail[1] != '(' && tail[1] != '[')) {
+		return nil
+	}
+	node := &markupNode{Markup: markupSuperscript}
+	node.AppendChild(node, ast.NewTextSegment(text.NewSegment(segment.Start+1, segment.Start+end)))
+	block.Advance(end + 1)
+	return node
+}
+
+// Goldmark renders the wrapped text between the open and close tags.
 func renderMarkup(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	if !entering {
 		n := node.(*markupNode)
@@ -103,6 +127,8 @@ func renderMarkup(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast
 			_, _ = w.WriteString("</mark>")
 		case markupInsert:
 			_, _ = w.WriteString("</ins>")
+		case markupSuperscript:
+			_, _ = w.WriteString("</sup>")
 		}
 		return ast.WalkContinue, nil
 	}
@@ -112,12 +138,14 @@ func renderMarkup(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast
 		_, _ = w.WriteString("<mark>")
 	case markupInsert:
 		_, _ = w.WriteString("<ins>")
+	case markupSuperscript:
+		_, _ = w.WriteString("<sup>")
 	}
 	return ast.WalkContinue, nil
 }
 
 // ExtendedMarkupExtension adds m2h's extra inline and block markup on top of
-// GFM: ==mark==, ^^insert^^, PyMdown-style Critic markup and ++keys++. Convert
+// GFM: ==mark==, ^^insert^^, ^superscript^, badges, Critic and ++keys++. Convert
 // and Web preview both pick it up automatically because they share newEngine.
 var ExtendedMarkupExtension goldmark.Extender = &extendedMarkupExtension{}
 
@@ -129,6 +157,7 @@ func (e *extendedMarkupExtension) Extend(m goldmark.Markdown) {
 		util.Prioritized(newMarkupParser('^', markupInsert), 500),
 		util.Prioritized(newCriticInlineParser(), 200),
 		util.Prioritized(newKeysParser(), 500),
+		util.Prioritized(&badgeParser{}, 500),
 	), parser.WithBlockParsers(
 		util.Prioritized(newCriticBlockParser(), 650),
 	))
@@ -147,4 +176,5 @@ func (r *extendedMarkupHTMLRenderer) RegisterFuncs(reg renderer.NodeRendererFunc
 	reg.Register(KindCriticInline, renderCriticInline)
 	reg.Register(KindCriticBlock, renderCriticBlock)
 	reg.Register(KindKeys, renderKeys)
+	reg.Register(kindBadge, renderBadge)
 }

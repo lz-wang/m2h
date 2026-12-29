@@ -28,11 +28,10 @@ import (
 // KindKeys is the AST node kind for ++key+key++ sequences.
 var KindKeys = ast.NewNodeKind("Keys")
 
-// keysNode holds the raw ++...++ content (without the surrounding plus pairs).
-// The renderer splits it on '+' and emits one <kbd> per segment.
+// Resolve aliases once so the renderer, headings and search use the same labels.
 type keysNode struct {
 	ast.BaseInline
-	content []byte
+	keys []resolvedKey
 }
 
 // Dump implements ast.Node.Dump.
@@ -425,7 +424,11 @@ func (*keysParser) Parse(_ ast.Node, block text.Reader, _ parser.Context) ast.No
 		return nil
 	}
 	block.Advance(2 + closeIdx + 2)
-	return &keysNode{content: append([]byte(nil), content...)}
+	node := &keysNode{}
+	for segment := range bytes.SplitSeq(content, []byte("+")) {
+		node.keys = append(node.keys, resolveKey(string(segment)))
+	}
+	return node
 }
 
 func (*keysParser) CloseBlock(ast.Node, parser.Context) {}
@@ -459,13 +462,10 @@ func renderKeys(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.W
 
 	_, _ = w.WriteString(`<span class="keys">`)
 
-	for i, segment := range bytes.Split(n.content, []byte("+")) {
+	for i, key := range n.keys {
 		if i > 0 {
 			_, _ = w.WriteString("<span>+</span>")
 		}
-
-		raw := string(segment)
-		key := resolveKey(raw)
 
 		if key.known {
 			_, _ = w.WriteString(`<kbd class="key-`)
@@ -477,7 +477,7 @@ func renderKeys(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.W
 		}
 
 		_, _ = w.WriteString("<kbd>")
-		_, _ = w.WriteString(stdhtml.EscapeString(raw))
+		_, _ = w.WriteString(stdhtml.EscapeString(key.display))
 		_, _ = w.WriteString("</kbd>")
 	}
 

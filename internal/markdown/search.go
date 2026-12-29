@@ -1,6 +1,9 @@
 package markdown
 
 import (
+	"bufio"
+	"bytes"
+	"html"
 	pathpkg "path"
 	"strings"
 
@@ -8,6 +11,7 @@ import (
 	"github.com/yuin/goldmark/ast"
 	extensionast "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/parser"
+	goldmarkhtml "github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
 )
 
@@ -116,11 +120,9 @@ func ProjectForSearch(source []byte, sourcePath string) (SearchProjection, error
 			return ast.WalkSkipChildren, nil
 		case *timelineEvent:
 			projection.appendText(typed.when+" "+typed.title, section)
-		case *ast.Paragraph, *ast.TextBlock:
-			// The two types are the leaf prose blocks: Paragraph for
-			// document body and loose list items, TextBlock for tight list
-			// items and blockquote text. Their inline children were already
-			// consumed by the collector below.
+		case *ast.Paragraph, *ast.TextBlock, *extensionast.DefinitionTerm:
+			// Terms hold inline children directly. Descriptions contain
+			// ordinary blocks, so the walker handles them without duplication.
 			projection.appendText(inlineText(node, source), section)
 			return ast.WalkSkipChildren, nil
 		case *extensionast.TableHeader, *extensionast.TableRow:
@@ -194,26 +196,51 @@ func (projection *SearchProjection) appendCode(lines *text.Segments, source []by
 	})
 }
 
-// inlineText collects the visible text of an inline subtree. Text nodes and
-// String nodes (code span content, emoji) contribute; inline raw HTML markup
-// is dropped, while regular links contribute their text and images their alt
-// text — destinations are node fields, never children, so they cannot leak
-// into the collected text. An autolink contributes its label: `<https://…>`
-// and Linkify URLs render the URL itself as the text the reader sees, which
-// is also what heading.Text collects for a heading, keeping the search
-// projection's fallback title identical to the rendered one.
+// inlineText collects visible text for titles, headings and search. Links and
+// images contribute their labels, never their destinations. Custom leaf nodes
+// must contribute the same text as their HTML renderers.
 func inlineText(node ast.Node, source []byte) string {
 	var builder strings.Builder
+	// Use the renderer's single pass over escapes and entities. Resolving
+	// them separately would decode the literal entity in \&amp; twice.
+	var escaped bytes.Buffer
+	var writer *bufio.Writer
+	writeText := func(value []byte, raw bool) {
+		if raw || bytes.IndexAny(value, "\\&\x00") < 0 {
+			builder.Write(value)
+			return
+		}
+		if writer == nil {
+			writer = bufio.NewWriterSize(&escaped, 256)
+		}
+		escaped.Reset()
+		goldmarkhtml.DefaultWriter.Write(writer, value)
+		_ = writer.Flush()
+		builder.WriteString(html.UnescapeString(escaped.String()))
+	}
 	_ = ast.Walk(node, func(current ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
 		switch typed := current.(type) {
+		case *keysNode:
+			for i, key := range typed.keys {
+				if i > 0 {
+					builder.WriteByte('+')
+				}
+				builder.WriteString(key.display)
+			}
+		case *criticInlineNode:
+			if typed.kind == criticSubstitution {
+				builder.Write(typed.old)
+				builder.Write(typed.new)
+			} else {
+				builder.Write(typed.content)
+			}
 		case *mathInline:
 			builder.Write(typed.segment.Value(source))
 		case *ast.Text:
-			segment := typed.Segment
-			builder.Write(segment.Value(source))
+			writeText(typed.Segment.Value(source), typed.IsRaw())
 			// Both break kinds separate the lines the reader sees; without
 			// the space a hard break would glue its two words together.
 			if typed.SoftLineBreak() || typed.HardLineBreak() {
@@ -221,7 +248,7 @@ func inlineText(node ast.Node, source []byte) string {
 			}
 			return ast.WalkSkipChildren, nil
 		case *ast.String:
-			builder.Write(typed.Value)
+			writeText(typed.Value, typed.IsRaw())
 			return ast.WalkSkipChildren, nil
 		case *ast.RawHTML:
 			return ast.WalkSkipChildren, nil
