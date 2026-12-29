@@ -144,7 +144,7 @@ func (handler *documentHandler) serveSearch(response http.ResponseWriter, reques
 // before its cached projection reaches the response. The snapshot may be
 // older than the filesystem, so the entry must still resolve through the
 // same resolveVisibleDocument boundary /api/document answers from, to the
-// same canonical target with the same size and mtime the projection was
+// same file at the same canonical target with the same size and mtime the projection was
 // built from. The attributes are read from an actually opened descriptor:
 // a chmod 000 after indexing leaves size and mtime untouched while
 // /api/document would refuse the read, so metadata alone cannot prove the
@@ -178,10 +178,7 @@ func (handler *documentHandler) searchResultValid(snapshot *searchSnapshot, publ
 	if err != nil || !info.Mode().IsRegular() {
 		return false, nil
 	}
-	if info.Size() != indexed.Size || !info.ModTime().Equal(indexed.ModTime) {
-		return false, nil
-	}
-	return true, nil
+	return sameDocumentVersion(indexed.Info, info), nil
 }
 
 // searchQuery applies the search endpoint's strict query contract, mirroring

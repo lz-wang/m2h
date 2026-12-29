@@ -863,3 +863,43 @@ func TestSearchSkipsUnreadableFileRefresh(t *testing.T) {
 		t.Errorf("want new.md after refresh, got %+v", got.Results)
 	}
 }
+
+func TestSearchDropsReplacementWithSameSizeAndTime(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, "article.md")
+	writeTestFile(t, file, "# sourceold\n")
+	h, routed, clock := indexedSearchHandler(t, root, files.DiscoverOptions{Depth: 2})
+	if len(indexedSearchQuery(t, routed, "sourceold").Results) != 1 {
+		t.Fatal("setup failed")
+	}
+	old, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := filepath.Join(root, "next.tmp")
+	writeTestFile(t, next, "# sourcenew\n")
+	if err := os.Chtimes(next, old.ModTime(), old.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(next, file); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.SameFile(old, after) || old.Size() != after.Size() || !old.ModTime().Equal(after.ModTime()) {
+		t.Skip("File replacement did not preserve the test conditions")
+	}
+	if len(indexedSearchQuery(t, routed, "sourceold").Results) != 0 {
+		t.Error("old snippet still visible immediately after replacement")
+	}
+	for i := 1; i <= 2; i++ {
+		if len(forceRefresh(t, h.search, clock, routed, "sourcenew").Results) != 1 {
+			t.Errorf("new version missing after successful refresh %d", i)
+		}
+		if len(indexedSearchQuery(t, routed, "sourceold").Results) != 0 {
+			t.Errorf("old version still searchable after successful refresh %d", i)
+		}
+	}
+}

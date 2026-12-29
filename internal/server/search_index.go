@@ -42,19 +42,12 @@ type systemClock struct{}
 
 func (systemClock) Now() time.Time { return time.Now() }
 
-// indexedDocument is one published document's cache entry: the canonical file
-// identity its projection was built from, plus the projection in its
-// precompiled search form. Target, Size and ModTime together decide whether
-// a later refresh can reuse the projection or must re-read and re-parse the
-// file. An entry whose file was swapped underneath it (same target path,
-// different size or mtime) is simply replaced; content equality is never
-// hashed, so an equal-length overwrite that preserves mtime stays undetected
-// until the next metadata change — the documented weak-consistency trade for
-// not re-reading every file.
+// A replacement may preserve the path, size and mtime. Keep the file
+// identity too. An in-place rewrite preserving all metadata still requires
+// a new timestamp or an explicit content check to be observable.
 type indexedDocument struct {
 	Target   string
-	Size     int64
-	ModTime  time.Time
+	Info     fs.FileInfo
 	Prepared search.PreparedDocument
 }
 
@@ -261,7 +254,7 @@ func (index *searchIndex) skipFile(virtual string, err error) bool {
 }
 
 // refresh runs one full discovery pass and returns the next snapshot.
-// Unchanged files (same canonical target, size and mtime) keep their cached
+// Unchanged files (same target, file identity, size and mtime) keep their cached
 // projection by pointer; changed and new files are read and re-projected
 // through searchDocument; files that no longer appear in discovery simply
 // never enter the next map. Nothing is published here — the caller stores
@@ -321,8 +314,7 @@ func (index *searchIndex) refresh(ctx context.Context, previous *searchSnapshot)
 			}
 			if cached, reused := previous.Files[virtual]; reused &&
 				cached.Target == target &&
-				cached.Size == info.Size() &&
-				cached.ModTime.Equal(info.ModTime()) {
+				sameDocumentVersion(cached.Info, info) {
 				next[virtual] = cached
 				continue
 			}
@@ -338,7 +330,7 @@ func (index *searchIndex) refresh(ctx context.Context, previous *searchSnapshot)
 			// temporarily missing entry, so the file sits this refresh out
 			// and the next one picks up its settled state.
 			after, err := os.Stat(target)
-			if err != nil || after.Size() != info.Size() || !after.ModTime().Equal(info.ModTime()) {
+			if err != nil || !sameDocumentVersion(info, after) {
 				continue
 			}
 			document, err := searchDocument(contents, relative)
@@ -347,8 +339,7 @@ func (index *searchIndex) refresh(ctx context.Context, previous *searchSnapshot)
 			}
 			next[virtual] = &indexedDocument{
 				Target:   target,
-				Size:     info.Size(),
-				ModTime:  info.ModTime(),
+				Info:     info,
 				Prepared: search.PrepareDocument(document),
 			}
 		}
