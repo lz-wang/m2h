@@ -2046,9 +2046,28 @@ test("public document sharing opens in an anonymous browser and revokes the link
 }) => {
   await login(page, "alice", "password-1");
   await page.goto(`${baseURL}/doc/image-lightbox.md`);
-  await page.getByRole("button", { name: "分享文档", exact: true }).click();
-  await page.getByRole("menuitem", { name: "公开分享文档" }).click();
+  const checkExisting = async () => {
+    const gate = Promise.withResolvers<void>();
+    await page.route(
+      "**/api/shares*",
+      async (route) => {
+        await gate.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await page.getByRole("button", { name: "分享文档", exact: true }).click();
+    await page.getByRole("menuitem", { name: "公开分享文档" }).click();
+    await expect(create.getByRole("status")).toHaveText("正在检查已有分享");
+    const size = await dialogSize(create);
+    const shell = await create.elementHandle();
+    gate.resolve();
+    return { size, shell };
+  };
+  const dialogSize = (dialog: Locator) =>
+    dialog.evaluate((el: HTMLElement) => [el.offsetWidth, el.offsetHeight]);
   const create = page.getByRole("dialog", { name: "确认分享文档？" });
+  const initial = await checkExisting();
   await expect(create).toHaveCSS("width", "576px");
   const duration = create.getByLabel("分享有效期", { exact: true });
   const createLink = create.getByRole("button", { name: "分享", exact: true });
@@ -2061,6 +2080,7 @@ test("public document sharing opens in an anonymous browser and revokes the link
   );
   await expect(hint).toBeVisible();
   await createLink.click({ trial: true });
+  expect(await dialogSize(create)).toEqual(initial.size);
   const path = create.getByText("image-lightbox.md", { exact: true });
   await expect(path).toBeVisible();
   await expect(path).toHaveCSS("font-family", /monospace/);
@@ -2116,6 +2136,10 @@ test("public document sharing opens in an anonymous browser and revokes the link
   await createLink.click();
   const shared = page.getByRole("dialog", { name: "已分享文档" });
   await expect(shared).toHaveCSS("width", "576px");
+  expect(await dialogSize(shared)).toEqual(initial.size);
+  expect(
+    await shared.evaluate((el, original) => el === original, initial.shell),
+  ).toBe(true);
   const shareLink = await shared
     .getByRole("textbox", { name: "公开链接" })
     .inputValue();
@@ -2212,30 +2236,15 @@ test("public document sharing opens in an anonymous browser and revokes the link
     await page.keyboard.press("Escape");
     await expect(shared).toBeHidden();
     await page.setViewportSize({ width: 390, height: 844 });
-    const shares = Promise.withResolvers<void>();
-    await page.route(
-      "**/api/shares*",
-      async (route) => {
-        await shares.promise;
-        await route.continue();
-      },
-      { times: 1 },
-    );
-    await page.getByRole("button", { name: "分享文档", exact: true }).click();
-    await page.getByRole("menuitem", { name: "公开分享文档" }).click();
-    await expect(create.getByRole("status")).toHaveText("正在检查已有分享");
-    const checking = await create.evaluate((el: HTMLElement) => [
-      el.offsetWidth,
-      el.offsetHeight,
-    ]);
-    shares.resolve();
+    const checking = await checkExisting();
     await expect(shared).toBeVisible();
+    expect(await dialogSize(shared)).toEqual(checking.size);
     expect(
-      await shared.evaluate((el: HTMLElement) => [
-        el.offsetWidth,
-        el.offsetHeight,
-      ]),
-    ).toEqual(checking);
+      await shared.evaluate((el, original) => el === original, checking.shell),
+    ).toBe(true);
+    expect(
+      await shared.evaluate((el) => el.contains(document.activeElement)),
+    ).toBe(true);
     await page.keyboard.press("Escape");
     await expect(shared).toBeHidden();
     await page.getByRole("button", { name: "设置", exact: true }).click();
