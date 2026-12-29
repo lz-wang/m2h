@@ -4,7 +4,7 @@ description: 对照标题、列表、链接、表格和行内格式的渲染效�
 tags:
   - markdown
 create_date: 2026-08-12
-update_date: 2026-12-27
+update_date: 2026-12-30
 ---
 
 # Markdown 语法综合示例
@@ -94,6 +94,17 @@ update_date: 2026-12-27
 - [ ] 带嵌套的任务
   - [x] 子任务已完成
   - [ ] 子任务未完成
+
+### 定义列表
+
+工作区
+: 存放 Markdown 文档及其附件的目录。
+
+目录
+: 按标题层级列出本文的章节。
+: 点击章节名可跳转到对应标题。
+
+参见[定义列表的写法](markup.md#定义列表)。
 
 ## 5. 链接
 
@@ -352,7 +363,17 @@ xychart-beta
 
 ## 19. 扩展标记（m2h 扩展）
 
-m2h 在 GFM 之外额外支持一套行内与块级扩展标记，语义借鉴 [PyMdown Extensions](https://facelessuser.github.io/pymdown-extensions/)。下方示例均为实时渲染效果。
+m2h 在 GFM 之外还支持以下行内与块级标记。部分语法参考 [PyMdown Extensions](https://facelessuser.github.io/pymdown-extensions/)。
+
+### 徽章与上标
+
+| 写法 | 渲染效果 |
+| --- | --- |
+| `:badge[草稿]` | :badge[草稿] |
+| `:badge[已完成]{color=green}` | :badge[已完成]{color=green} |
+| `面积为 24 m^2^。` | 面积为 24 m^2^。 |
+
+参见[徽章配色、上标和定义列表](markup.md)。
 
 ### 高亮与插入文本
 

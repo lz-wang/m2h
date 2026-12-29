@@ -118,11 +118,9 @@ func ProjectForSearch(source []byte, sourcePath string) (SearchProjection, error
 		case *mathBlock:
 			projection.appendText(string(typed.Lines().Value(source)), section)
 			return ast.WalkSkipChildren, nil
-		case *ast.Paragraph, *ast.TextBlock:
-			// The two types are the leaf prose blocks: Paragraph for
-			// document body and loose list items, TextBlock for tight list
-			// items and blockquote text. Their inline children were already
-			// consumed by the collector below.
+		case *ast.Paragraph, *ast.TextBlock, *extensionast.DefinitionTerm:
+			// Terms hold inline children directly. Descriptions contain
+			// ordinary blocks, so the walker handles them without duplication.
 			projection.appendText(inlineText(node, source), section)
 			return ast.WalkSkipChildren, nil
 		case *extensionast.TableHeader, *extensionast.TableRow:

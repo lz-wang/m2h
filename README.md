@@ -138,7 +138,8 @@ m2h check docs
 | 富内容 | [数学公式](docs/demos/math.md)、[Mermaid 图表、按需绘制与浏览器兼容要求](docs/demos/mermaid/00-index.md) |
 | 元数据 | [Frontmatter 标题、日期与描述](docs/demos/frontmatter/00-index.md) |
 | 本地引用 | [文档、图片与目录链接](docs/demos/checkers/02-local-target-missing.md) |
-| 行内扩展 | `==高亮==`、`^^插入^^`、[键盘按键](docs/demos/pymarkdown/keyboards.md) |
+| 行内扩展 | `==高亮==`、`^^插入^^`、[上标 `m^2^` 与徽章 `:badge[草稿]`](docs/demos/markup.md)、[键盘按键](docs/demos/pymarkdown/keyboards.md) |
+| 术语与释义 | [定义列表](docs/demos/markup.md#定义列表)，一个术语可有多条释义 |
 | 标签与协作 | [标签分组](docs/demos/pymarkdown/tabbed.md)、[Critic Markup](docs/demos/pymarkdown/critic.md) |
 | 图片 | 图片居中、延迟加载、全屏查看与 [SVG 文字选择](docs/demos/svg-images.md) |
 

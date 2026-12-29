@@ -94,13 +94,9 @@ func rawHTMLRanges(document ast.Node) []byteRange {
 	return ranges
 }
 
-// inlineLinkRanges returns the destination/title source ranges of inline
-// links and images the real parser accepted. Those ranges are literal link
-// syntax, not nested Markdown: bracket pairs in a title must never consume a
-// rejected-reference count or become a footnote/reversed-link diagnostic.
-// The AST decides which links are real; source scanning only recovers the
-// range the AST does not retain.
-func inlineLinkRanges(document ast.Node, source []byte) []byteRange {
+// inlineSyntaxRanges protects badge labels and inline link destinations and
+// titles. Brackets there cannot start a nested reference or footnote.
+func inlineSyntaxRanges(document ast.Node, source []byte) []byteRange {
 	ranges := make([]byteRange, 0)
 	_ = ast.Walk(document, func(node ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
@@ -108,14 +104,18 @@ func inlineLinkRanges(document ast.Node, source []byte) []byteRange {
 		}
 		var reference *ast.ReferenceLink
 		switch typed := node.(type) {
+		case *badgeNode:
+			// Include both brackets. A label such as :badge[^2^] would
+			// otherwise look like a footnote to the source scanner.
+			if label, ok := typed.FirstChild().(*ast.Text); ok {
+				ranges = append(ranges, byteRange{start: label.Segment.Start - 1, stop: label.Segment.Stop + 1})
+			}
+			return ast.WalkSkipChildren, nil
 		case *ast.Link:
 			reference = typed.Reference
 		case *ast.Image:
 			reference = typed.Reference
 		default:
-			return ast.WalkContinue, nil
-		}
-		if reference != nil {
 			return ast.WalkContinue, nil
 		}
 		open := node.Pos()
@@ -128,6 +128,14 @@ func inlineLinkRanges(document ast.Node, source []byte) []byteRange {
 		if open >= len(source) || source[open] != '[' {
 			return ast.WalkContinue, nil
 		}
+		// In an accepted link or image such as [^2^](unit.md), the
+		// opening bracket cannot also introduce a footnote.
+		if open+1 < len(source) && source[open+1] == '^' {
+			ranges = append(ranges, byteRange{start: open, stop: open + 1})
+		}
+		if reference != nil {
+			return ast.WalkContinue, nil
+		}
 		textClose, found := matchBracket(source, open, true)
 		if !found || textClose+1 >= len(source) || source[textClose+1] != '(' {
 			return ast.WalkContinue, nil
@@ -136,9 +144,6 @@ func inlineLinkRanges(document ast.Node, source []byte) []byteRange {
 			ranges = append(ranges, byteRange{start: textClose + 1, stop: stop})
 		}
 		return ast.WalkContinue, nil
-	})
-	sort.Slice(ranges, func(left, right int) bool {
-		return ranges[left].start < ranges[right].start
 	})
 	return ranges
 }
@@ -528,12 +533,12 @@ func lineSpan(source []byte, start int) byteRange {
 // and fenced code blocks come from the AST — and never reports anything
 // inside code, because code is literal text no parser ever interpreted.
 type sourceScanner struct {
-	source     []byte
-	locator    sourceLocator
-	code       []byteRange // AST code ranges, sorted by start
-	rawHTML    []byteRange // AST raw HTML ranges, sorted by start
-	linkSyntax []byteRange // accepted inline link destinations/titles, sorted
-	fenceLines []byteRange // the fence opener lines, from the AST fences
+	source       []byte
+	locator      sourceLocator
+	code         []byteRange // AST code ranges, sorted by start
+	rawHTML      []byteRange // AST raw HTML ranges, sorted by start
+	inlineSyntax []byteRange // badge labels and inline link destinations/titles
+	fenceLines   []byteRange // the fence opener lines, from the AST fences
 }
 
 // CodeFence is one fenced code block the parser accepted. The AST keeps the
@@ -550,15 +555,15 @@ type CodeFence struct {
 }
 
 // newSourceScanner prepares a scan over source, skipping the protected code,
-// raw HTML, accepted inline-link syntax and fence ranges the AST identified.
-func newSourceScanner(source []byte, code []byteRange, rawHTML []byteRange, linkSyntax []byteRange, fenceLines []byteRange) *sourceScanner {
+// raw HTML, inline syntax and fence ranges the AST identified.
+func newSourceScanner(source []byte, code []byteRange, rawHTML []byteRange, inlineSyntax []byteRange, fenceLines []byteRange) *sourceScanner {
 	scanner := &sourceScanner{
-		source:     source,
-		locator:    newSourceLocator(source),
-		code:       code,
-		rawHTML:    rawHTML,
-		linkSyntax: linkSyntax,
-		fenceLines: fenceLines,
+		source:       source,
+		locator:      newSourceLocator(source),
+		code:         code,
+		rawHTML:      rawHTML,
+		inlineSyntax: inlineSyntax,
+		fenceLines:   fenceLines,
 	}
 	sort.Slice(scanner.code, func(left, right int) bool {
 		return scanner.code[left].start < scanner.code[right].start
@@ -566,8 +571,8 @@ func newSourceScanner(source []byte, code []byteRange, rawHTML []byteRange, link
 	sort.Slice(scanner.rawHTML, func(left, right int) bool {
 		return scanner.rawHTML[left].start < scanner.rawHTML[right].start
 	})
-	sort.Slice(scanner.linkSyntax, func(left, right int) bool {
-		return scanner.linkSyntax[left].start < scanner.linkSyntax[right].start
+	sort.Slice(scanner.inlineSyntax, func(left, right int) bool {
+		return scanner.inlineSyntax[left].start < scanner.inlineSyntax[right].start
 	})
 	return scanner
 }
@@ -590,7 +595,7 @@ func (scanner *sourceScanner) inCode(offset int) bool {
 }
 
 // protected reports whether offset sits anywhere the Markdown parser never
-// interprets brackets: code, fence lines, exact raw-HTML nodes, or the
+// interprets brackets: badges, code, fence lines, exact raw-HTML nodes, or the
 // destination/title syntax of an accepted inline link. The syntax candidate
 // scans stop here; the unicode scan is a source-quality scan and keeps a
 // wider domain, using inCode alone.
@@ -604,10 +609,10 @@ func (scanner *sourceScanner) protected(offset int) bool {
 	if index < len(scanner.rawHTML) && scanner.rawHTML[index].start <= offset {
 		return true
 	}
-	index = sort.Search(len(scanner.linkSyntax), func(index int) bool {
-		return scanner.linkSyntax[index].stop > offset
+	index = sort.Search(len(scanner.inlineSyntax), func(index int) bool {
+		return scanner.inlineSyntax[index].stop > offset
 	})
-	return index < len(scanner.linkSyntax) && scanner.linkSyntax[index].start <= offset
+	return index < len(scanner.inlineSyntax) && scanner.inlineSyntax[index].start <= offset
 }
 
 // undefinedReferences returns the located reference uses whose labels the

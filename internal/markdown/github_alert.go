@@ -51,58 +51,57 @@ var AlertExtension goldmark.Extender = &alertExtension{}
 type alertExtension struct{}
 
 func (e *alertExtension) Extend(m goldmark.Markdown) {
-	m.Parser().AddOptions(parser.WithASTTransformers(
-		util.Prioritized(&alertTransformer{}, 100),
-	))
+	m.Parser().AddOptions(
+		parser.WithParagraphTransformers(util.Prioritized(&alertMarkerTransformer{}, 50)),
+		parser.WithASTTransformers(util.Prioritized(&alertTransformer{}, 100)),
+	)
 	m.Renderer().AddOptions(renderer.WithNodeRenderers(
 		util.Prioritized(&alertHTMLRenderer{}, 100),
 	))
 }
 
-type alertTransformer struct{}
+// Separate the marker before inline parsing and before the definition list
+// parser can turn each line of the opening paragraph into a term.
+type alertMarkerTransformer struct{}
 
-func (t *alertTransformer) Transform(doc *ast.Document, reader text.Reader, _ parser.Context) {
-	source := reader.Source()
-	type matched struct {
-		node *ast.Blockquote
-		typ  AlertType
+func (*alertMarkerTransformer) Transform(para *ast.Paragraph, reader text.Reader, _ parser.Context) {
+	bq, ok := para.Parent().(*ast.Blockquote)
+	if !ok || bq.FirstChild() != para || para.Lines().Len() == 0 {
+		return
 	}
-	var matches []matched
-	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if !entering {
-			return ast.WalkContinue, nil
-		}
-		bq, ok := n.(*ast.Blockquote)
-		if !ok {
-			return ast.WalkContinue, nil
-		}
-		typ, ok := detectAlert(bq, source)
-		if !ok {
-			return ast.WalkContinue, nil
-		}
-		matches = append(matches, matched{bq, typ})
-		return ast.WalkSkipChildren, nil
-	})
-	for _, m := range matches {
-		convertAlert(m.node, m.typ, source)
+	lines := para.Lines()
+	first := lines.At(0)
+	variant, ok := parseAlertMarker(first.Value(reader.Source()))
+	if !ok {
+		return
+	}
+	bq.InsertBefore(bq, para, &Alert{Variant: variant})
+	lines.SetSliced(1, lines.Len())
+	if lines.Len() == 0 {
+		bq.RemoveChild(bq, para)
 	}
 }
 
-func detectAlert(bq *ast.Blockquote, source []byte) (AlertType, bool) {
-	first := bq.FirstChild()
-	if first == nil {
-		return "", false
+type alertTransformer struct{}
+
+func (*alertTransformer) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
+	var alerts []*Alert
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if alert, ok := n.(*Alert); entering && ok {
+			alerts = append(alerts, alert)
+		}
+		return ast.WalkContinue, nil
+	})
+	for _, alert := range alerts {
+		bq := alert.Parent()
+		bq.RemoveChild(bq, alert)
+		for child := bq.FirstChild(); child != nil; child = bq.FirstChild() {
+			bq.RemoveChild(bq, child)
+			alert.AppendChild(alert, child)
+		}
+		parent := bq.Parent()
+		parent.ReplaceChild(parent, bq, alert)
 	}
-	para, ok := first.(*ast.Paragraph)
-	if !ok {
-		return "", false
-	}
-	lines := para.Lines()
-	if lines.Len() == 0 {
-		return "", false
-	}
-	firstLine := lines.At(0)
-	return parseAlertMarker(firstLine.Value(source))
 }
 
 // parseAlertMarker reports whether line is exactly
@@ -126,53 +125,6 @@ func parseAlertMarker(line []byte) (AlertType, bool) {
 		return AlertCaution, true
 	}
 	return "", false
-}
-
-// convertAlert rewrites a matched blockquote in place: it drops the marker
-// line, moves the remaining children into a new Alert node, and replaces the
-// blockquote with it.
-func convertAlert(bq *ast.Blockquote, typ AlertType, source []byte) {
-	if para, ok := bq.FirstChild().(*ast.Paragraph); ok {
-		marker := "[!" + strings.ToUpper(string(typ)) + "]"
-		removeMarkerInline(para, source, marker)
-		// Lines() are stale once inline children exist, but clear them anyway so
-		// renderers that consult raw segments do not resurrect the marker.
-		para.Lines().Clear()
-		if para.FirstChild() == nil {
-			bq.RemoveChild(bq, para)
-		}
-	}
-
-	alert := &Alert{Variant: typ}
-	for child := bq.FirstChild(); child != nil; {
-		next := child.NextSibling()
-		bq.RemoveChild(bq, child)
-		alert.AppendChild(alert, child)
-		child = next
-	}
-	if parent := bq.Parent(); parent != nil {
-		parent.ReplaceChild(parent, bq, alert)
-	}
-}
-
-// removeMarkerInline drops the leading inline children of para whose text
-// concatenates to marker (e.g. "[!NOTE]"). AST transformers run after inline
-// parsing, so by the time the transformer sees the blockquote the marker no
-// longer lives in para.Lines() but in the text children Goldmark produced from
-// it; editing Lines() alone leaves the marker visible in the rendered body.
-func removeMarkerInline(para *ast.Paragraph, source []byte, marker string) {
-	var drop []ast.Node
-	var acc []byte
-	for c := para.FirstChild(); c != nil; c = c.NextSibling() {
-		acc = append(acc, c.Text(source)...)
-		drop = append(drop, c)
-		if string(bytes.TrimSpace(acc)) == marker {
-			for _, n := range drop {
-				para.RemoveChild(para, n)
-			}
-			return
-		}
-	}
 }
 
 type alertHTMLRenderer struct{}
