@@ -3,12 +3,14 @@ title: 图表与公式
 description: 选择 Mermaid 图表并验证 KaTeX 公式。
 tags: [markdown, m2h]
 create_date: 2026-12-28
-update_date: 2026-12-28
+update_date: 2026-12-30
 ---
 
 # 图表与公式
 
 先确定读者要理解的关系。简单数值对比优先用表格。
+
+展示 Mermaid 源码示例时，用四个反引号标记外层 `markdown` 围栏。内部的 `mermaid` 围栏会保留为示例文本。需要绘图时单独放置 `mermaid` 围栏。
 
 ## 根据问题选图
 

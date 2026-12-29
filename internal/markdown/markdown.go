@@ -10,10 +10,8 @@ import (
 	pathpkg "path"
 	"strings"
 
-	"github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/yuin/goldmark"
 	emoji "github.com/yuin/goldmark-emoji"
-	highlighting "github.com/yuin/goldmark-highlighting/v2"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
@@ -176,10 +174,7 @@ func newEngine() goldmark.Markdown {
 		emoji.New(emoji.WithRenderingMethod(emoji.Unicode)),
 		AlertExtension,
 		ExtendedMarkupExtension,
-		highlighting.NewHighlighting(
-			highlighting.WithStyle("github"),
-			highlighting.WithFormatOptions(html.WithClasses(true)),
-		),
+		fenceHighlighting{},
 	)
 	engine.Renderer().AddOptions(goldmarkhtml.WithUnsafe())
 	engine.Parser().AddOptions(parser.WithAutoHeadingID())
