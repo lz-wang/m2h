@@ -144,6 +144,10 @@ export function PreviewContent({
       mode,
       isCurrent: () => bodyGenerationRef.current === generation,
       onVisualError,
+    }).catch((error: unknown) => {
+      if (bodyGenerationRef.current !== generation) return;
+      console.warn("Markdown enhancement failed", error);
+      onVisualError("部分内容加载失败");
     });
     // The images may load now: the observer hands each parked source back as
     // its image approaches the viewport, and a loaded image's presentation

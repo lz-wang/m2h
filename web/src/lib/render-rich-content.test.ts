@@ -279,7 +279,7 @@ describe("renderRichContent", () => {
       throw new Error("renderMathInElement was called without options");
     }
     expect(options.throwOnError).toBe(false);
-    expect(options.ignoredClasses).toEqual(["m2h-literal-dollar"]);
+    expect(options.ignoredClasses).toEqual(["m2h-literal-dollar", "mermaid"]);
 
     const lefts =
       options.delimiters?.map(
@@ -409,11 +409,10 @@ describe("renderRichContent", () => {
     root.innerHTML =
       '<pre><code class="language-mermaid">graph TD\nA--&gt;B</code></pre><p>$E=mc^2$</p>';
 
-    // Mermaid runs (the mock resolves), but the render is no longer current, so
-    // KaTeX must not scan the now-stale root.
+    // Both loaders may finish after the reader has already switched documents.
     await renderRichContent(root, { mode: "light", isCurrent: () => false });
 
-    expect(mermaidMock.render).toHaveBeenCalledTimes(1);
+    expect(mermaidMock.render).not.toHaveBeenCalled();
     expect(renderMathInElementMock).not.toHaveBeenCalled();
   });
 
@@ -1971,6 +1970,33 @@ describe("sortable tables", () => {
     await renderRichContent(root, { mode: "light" });
 
     expect(loadTablesortMock).not.toHaveBeenCalled();
+  });
+
+  it("enables sorting while Mermaid is still downloading, even if the download fails", async () => {
+    const { renderRichContent } = await import("./render-rich-content");
+    const gate = Promise.withResolvers<MermaidRuntime>();
+    loadMermaidMock.mockReturnValueOnce(gate.promise);
+    const root = document.createElement("div");
+    root.innerHTML =
+      DEMO_TABLE +
+      '<pre><code class="language-mermaid">graph TD</code></pre><p>$x$</p>';
+    const warning = vi.fn<(message: string) => void>();
+    const pass = renderRichContent(root, {
+      mode: "light",
+      onVisualError: warning,
+    });
+    await waitFor(() =>
+      expect(root.querySelector("[data-m2h-sortable]")).not.toBeNull(),
+    );
+    expect(renderMathInElementMock).toHaveBeenCalled();
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      gate.reject(new Error("offline"));
+      await pass;
+      expect(warning).toHaveBeenCalledWith("Mermaid 图表加载失败");
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("starts the tablesort download before awaiting mermaid", async () => {

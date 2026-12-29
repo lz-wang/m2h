@@ -58,6 +58,8 @@ m2h docs,wiki
 | `--gitignore` / `--no-gitignore` | 是否遵循目录内的 `.gitignore` 规则，默认开启（`true`） |
 | `--hidden` / `--no-hidden` | 是否包含隐藏文件和目录，默认关闭（`false`）；`.git`、`.ssh`、`.env` 等保护路径始终排除 |
 
+如果图表、公式或表格排序的脚本无法加载，页面会显示提示。其余组件可继续使用。登录后仍可标注普通段落。
+
 更多选项：
 
 ```console

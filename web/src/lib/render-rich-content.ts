@@ -53,7 +53,7 @@ const MATH_DELIMITERS: MathAutoRenderDelimiter[] = [
 // opener followed by non-space, closer preceded by non-space and not followed
 // by a digit.
 const LITERAL_DOLLAR_CLASS = "m2h-literal-dollar";
-const KATEX_IGNORED_CONTENT_SELECTOR = `script, noscript, style, textarea, pre, code, option, .katex, .${LITERAL_DOLLAR_CLASS}`;
+const KATEX_IGNORED_CONTENT_SELECTOR = `script, noscript, style, textarea, pre, code, option, .mermaid, .katex, .${LITERAL_DOLLAR_CLASS}`;
 const LITERAL_DOLLAR_PROTECTED_SELECTOR = `${KATEX_IGNORED_CONTENT_SELECTOR}, .m2h-math`;
 
 // Source lines beyond which a fenced code block collapses behind an expand
@@ -123,35 +123,44 @@ export async function renderRichContent(
     addImageEnhancements(root);
     markStandaloneImageBlocks(root);
   }
-  // Kick the Tablesort download off before awaiting Mermaid/KaTeX so all
-  // needed runtimes load in parallel; the tables themselves are enhanced only
-  // after those settle. The reserved indicator space is static CSS, so the
-  // enhancement itself never changes table geometry.
-  const tablesortLoad =
-    !printing && hasSortableTables(root) ? loadTablesort() : null;
-  if (hasMermaidBlocks(root)) {
-    const mermaid = await prepareMermaid(mode);
-    await renderMermaid(mermaid, root, isCurrent, onVisualError);
-  }
-  if (isCurrent !== undefined && !isCurrent()) {
-    return;
-  }
-  if (hasMathText(root)) {
-    const renderMathInElement = await loadKatex();
-    protectLiteralDollars(root);
-    renderMathInElement(root, {
-      delimiters: MATH_DELIMITERS,
-      ignoredClasses: [LITERAL_DOLLAR_CLASS],
-      throwOnError: false,
-    });
-  }
-  if (tablesortLoad !== null) {
-    const Tablesort = await tablesortLoad;
-    if (isCurrent !== undefined && !isCurrent()) {
-      return;
+  // Attach a rejection handler to each task immediately. A missing runtime
+  // leaves its source readable and cannot cancel other enhancements or the
+  // final annotation index. The three tasks operate on disjoint DOM nodes.
+  const current = () => isCurrent?.() ?? true;
+  async function enhance(message: string, task: () => Promise<void>) {
+    try {
+      await task();
+    } catch (error) {
+      if (!current()) return;
+      console.warn(message, error);
+      onVisualError?.(message);
     }
-    enhanceSortableTables(root, Tablesort);
   }
+  await Promise.all([
+    enhance("表格排序加载失败", async () => {
+      if (printing || !hasSortableTables(root)) return;
+      const Tablesort = await loadTablesort();
+      if (current()) enhanceSortableTables(root, Tablesort);
+    }),
+    enhance("Mermaid 图表加载失败", async () => {
+      if (!hasMermaidBlocks(root)) return;
+      const mermaid = await loadMermaid();
+      if (!current()) return;
+      ensureMermaidInitialized(mode, mermaid);
+      await renderMermaid(mermaid, root, isCurrent, onVisualError);
+    }),
+    enhance("数学公式加载失败", async () => {
+      if (!hasMathText(root)) return;
+      const renderMathInElement = await loadKatex();
+      if (!current()) return;
+      protectLiteralDollars(root);
+      renderMathInElement(root, {
+        delimiters: MATH_DELIMITERS,
+        ignoredClasses: [LITERAL_DOLLAR_CLASS, "mermaid"],
+        throwOnError: false,
+      });
+    }),
+  ]);
 }
 
 function hasMermaidBlocks(root: HTMLElement): boolean {
@@ -911,6 +920,7 @@ async function paintMermaidTarget(
     target.innerHTML = result.svg;
     result.bindFunctions?.(target);
   } catch (error) {
+    if (isCurrent !== undefined && !isCurrent()) return false;
     // A single bad diagram is isolated. The first paint failed: the container
     // still shows the raw Mermaid source, which collapses into the shared
     // placeholder — the page never advertises engine source text, and a
