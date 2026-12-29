@@ -196,7 +196,7 @@ func (handler *documentHandler) recentStillVisible(virtual string, cached recent
 	}
 	defer file.Close()
 	info, err := file.Stat()
-	return err == nil && sameRecentFile(cached.info, info), nil
+	return err == nil && sameDocumentVersion(cached.info, info), nil
 }
 
 func (handler *documentHandler) loadRecent(virtual string, cached recentMetadata, version *http.Request) (recentMetadata, bool, error) {
@@ -213,7 +213,7 @@ func (handler *documentHandler) loadRecent(virtual string, cached recentMetadata
 	if err != nil || !info.Mode().IsRegular() {
 		return recentMetadata{}, false, nil
 	}
-	if target == cached.target && sameRecentFile(cached.info, info) {
+	if target == cached.target && sameDocumentVersion(cached.info, info) {
 		return cached, true, nil
 	}
 
@@ -239,7 +239,7 @@ func (handler *documentHandler) loadRecent(virtual string, cached recentMetadata
 		}
 	}
 	after, err := file.Stat()
-	if err != nil || !sameRecentFile(info, after) {
+	if err != nil || !sameDocumentVersion(info, after) {
 		return recentMetadata{}, false, nil
 	}
 
@@ -258,7 +258,7 @@ func (handler *documentHandler) loadRecent(virtual string, cached recentMetadata
 	return recentMetadata{created: entry(created), updated: entry(updated), info: info, target: target}, true, nil
 }
 
-func sameRecentFile(before, after fs.FileInfo) bool {
+func sameDocumentVersion(before, after fs.FileInfo) bool {
 	return os.SameFile(before, after) && before.Size() == after.Size() && before.ModTime().Equal(after.ModTime())
 }
 
