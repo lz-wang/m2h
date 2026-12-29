@@ -13,7 +13,14 @@ import {
   Link2,
   Trash2,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import {
   APIError,
@@ -331,76 +338,69 @@ function ShareDocumentDetails({
   );
 }
 
-function SharedDocumentDialog({
+function ActiveShare({
   target,
   share,
-  onClose,
   onRevoked,
 }: {
   target: ShareTarget;
   share: DocumentShare;
-  onClose(this: void): void;
   onRevoked(this: void): void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const link = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    link.current?.focus({ preventScroll: true });
+  }, []);
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogContent
-        showCloseButton={false}
-        className={shareDialogContentClass}
-      >
-        <DialogTitle>已分享文档</DialogTitle>
-        <ShareDocumentDetails target={target}>
-          <div className={shareDetailRowClass}>
-            <dt>
-              <label
-                className={shareDetailLabelClass}
-                htmlFor="share-public-link"
-              >
-                <Link2 aria-hidden="true" className="size-4 shrink-0" />
-                公开链接
-              </label>
-            </dt>
-            <dd className="flex min-w-0 items-center gap-1">
-              <Input
-                id="share-public-link"
-                readOnly
-                className="min-w-0 pr-2 pl-3 font-mono"
-                value={share.url}
-                onFocus={(event) => event.currentTarget.select()}
-              />
-              <ShareCopyButton url={share.url} />
-            </dd>
-          </div>
-        </ShareDocumentDetails>
-        {confirming ? (
-          <ConfirmRevoke
-            share={share}
-            onCancel={() => setConfirming(false)}
-            onRevoked={onRevoked}
-          />
-        ) : (
-          <div className="mt-auto flex justify-end gap-2">
-            <Button variant="destructive" onClick={() => setConfirming(true)}>
-              删除
-            </Button>
-            <a
-              className={buttonVariants()}
-              href={share.url}
-              target="_blank"
-              rel="noreferrer"
+    <>
+      <DialogTitle>已分享文档</DialogTitle>
+      <ShareDocumentDetails target={target}>
+        <div className={shareDetailRowClass}>
+          <dt>
+            <label
+              className={shareDetailLabelClass}
+              htmlFor="share-public-link"
             >
-              打开
-            </a>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+              <Link2 aria-hidden="true" className="size-4 shrink-0" />
+              公开链接
+            </label>
+          </dt>
+          <dd className="flex min-w-0 items-center gap-1">
+            <Input
+              id="share-public-link"
+              ref={link}
+              readOnly
+              className="min-w-0 pr-2 pl-3 font-mono"
+              value={share.url}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+            <ShareCopyButton url={share.url} />
+          </dd>
+        </div>
+      </ShareDocumentDetails>
+      {confirming ? (
+        <ConfirmRevoke
+          share={share}
+          onCancel={() => setConfirming(false)}
+          onRevoked={onRevoked}
+        />
+      ) : (
+        <div className="mt-auto flex justify-end gap-2">
+          <Button variant="destructive" onClick={() => setConfirming(true)}>
+            删除
+          </Button>
+          <a
+            className={buttonVariants()}
+            href={share.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            打开
+          </a>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -442,21 +442,6 @@ export function ShareDialog({
       setCreating(false);
     }
   }
-  if (active) {
-    return (
-      <SharedDocumentDialog
-        key={active.id}
-        target={target}
-        share={active}
-        onClose={onClose}
-        onRevoked={() => {
-          setShares(
-            (items) => items?.filter((item) => item.id !== active.id) ?? [],
-          );
-        }}
-      />
-    );
-  }
   return (
     <Dialog
       open
@@ -468,76 +453,94 @@ export function ShareDialog({
         showCloseButton={false}
         className={shareDialogContentClass}
       >
-        <div className="space-y-1">
-          <DialogTitle>确认分享文档？</DialogTitle>
-          <DialogDescription>
-            有效期内，持链接者可下载原文，含 Frontmatter 和注释。
-          </DialogDescription>
-        </div>
-        <ShareDocumentDetails target={target}>
-          <div className={shareDetailRowClass}>
-            <dt>
-              <label className={shareDetailLabelClass} htmlFor="share-duration">
-                <Clock3 aria-hidden="true" className="size-4 shrink-0" />
-                分享有效期
-              </label>
-            </dt>
-            <dd className="relative w-44 max-w-full">
-              <select
-                id="share-duration"
-                value={duration}
-                onChange={(event) => setDuration(event.target.value)}
-                className="border-border bg-background h-9 w-full appearance-none rounded-md border pr-9 pl-3 text-left"
-              >
-                {expiryOptions.map(({ id, label }) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2"
-              />
-            </dd>
-          </div>
-        </ShareDocumentDetails>
-        <div className="mt-auto grid gap-3">
-          {error ? (
-            <div
-              className="flex items-center justify-between gap-2 text-sm"
-              role="alert"
-            >
-              无法加载分享状态。
-              <Button variant="outline" size="sm" onClick={retry}>
-                重试
-              </Button>
+        {active ? (
+          <ActiveShare
+            key={active.id}
+            target={target}
+            share={active}
+            onRevoked={() => {
+              setShares(
+                (items) => items?.filter((item) => item.id !== active.id) ?? [],
+              );
+            }}
+          />
+        ) : (
+          <>
+            <div className="space-y-1">
+              <DialogTitle>确认分享文档？</DialogTitle>
+              <DialogDescription>
+                有效期内，持链接者可下载原文，含 Frontmatter 和注释。
+              </DialogDescription>
             </div>
-          ) : null}
-          {createError !== null ? (
-            <p role="alert" className="text-destructive text-sm">
-              {createError}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            {/* The status slot always renders so its disappearance cannot
+            <ShareDocumentDetails target={target}>
+              <div className={shareDetailRowClass}>
+                <dt>
+                  <label
+                    className={shareDetailLabelClass}
+                    htmlFor="share-duration"
+                  >
+                    <Clock3 aria-hidden="true" className="size-4 shrink-0" />
+                    分享有效期
+                  </label>
+                </dt>
+                <dd className="relative w-44 max-w-full">
+                  <select
+                    id="share-duration"
+                    value={duration}
+                    onChange={(event) => setDuration(event.target.value)}
+                    className="border-border bg-background h-9 w-full appearance-none rounded-md border pr-9 pl-3 text-left"
+                  >
+                    {expiryOptions.map(({ id, label }) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2"
+                  />
+                </dd>
+              </div>
+            </ShareDocumentDetails>
+            <div className="mt-auto grid gap-3">
+              {error ? (
+                <div
+                  className="flex items-center justify-between gap-2 text-sm"
+                  role="alert"
+                >
+                  无法加载分享状态。
+                  <Button variant="outline" size="sm" onClick={retry}>
+                    重试
+                  </Button>
+                </div>
+              ) : null}
+              {createError !== null ? (
+                <p role="alert" className="text-destructive text-sm">
+                  {createError}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                {/* The status slot always renders so its disappearance cannot
               resize the dialog; it sits at the bottom-left of the row. */}
-            <output className="text-muted-foreground min-w-0 flex-1 text-sm">
-              {shares === null && !error ? "正在检查已有分享" : ""}
-            </output>
-            <div className="flex flex-wrap justify-end gap-2">
-              <DialogClose render={<Button variant="outline" />}>
-                取消
-              </DialogClose>
-              <Button
-                disabled={creating || shares === null || error}
-                onClick={() => void create()}
-              >
-                {creating ? "分享中" : "分享"}
-              </Button>
+                <output className="text-muted-foreground min-w-0 flex-1 text-sm">
+                  {shares === null && !error ? "正在检查已有分享" : ""}
+                </output>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <DialogClose render={<Button variant="outline" />}>
+                    取消
+                  </DialogClose>
+                  <Button
+                    disabled={creating || shares === null || error}
+                    onClick={() => void create()}
+                  >
+                    {creating ? "分享中" : "分享"}
+                  </Button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

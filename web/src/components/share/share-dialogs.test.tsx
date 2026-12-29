@@ -49,6 +49,7 @@ it("creates and copies the current document's link", async () => {
   vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
   const user = userEvent.setup();
   render(<ShareDialog target={target} onClose={vi.fn<() => void>()} />);
+  const dialog = screen.getByRole("dialog");
   const create = screen.getByRole<HTMLButtonElement>("button", {
     name: "分享",
   });
@@ -67,6 +68,8 @@ it("creates and copies the current document's link", async () => {
   });
   expect(input.value).toBe(address);
   const sharedDialog = screen.getByRole("dialog", { name: "已分享文档" });
+  expect(sharedDialog).toBe(dialog);
+  expect(document.activeElement).toBe(input);
   expect(
     within(sharedDialog).getByText(target.title, { exact: true }),
   ).toBeTruthy();
@@ -147,6 +150,22 @@ it("keeps the share-check status bottom-left without resizing the dialog", async
   // DOM, so the footer keeps its height and the dialog does not resize.
   await waitFor(() => expect(status.textContent).toBe(""));
   expect(screen.getByRole("status")).toBe(status);
+});
+
+it("keeps focus inside the same dialog when a delayed share lookup finishes", async () => {
+  const lookup = Promise.withResolvers<Response>();
+  request.mockReturnValueOnce(lookup.promise);
+  const onClose = vi.fn<() => void>();
+  const user = userEvent.setup();
+  render(<ShareDialog target={target} onClose={onClose} />);
+  const dialog = screen.getByRole("dialog", { name: "确认分享文档？" });
+  await user.click(screen.getByLabelText("分享有效期"));
+  lookup.resolve(json([shared]));
+  const link = await screen.findByRole("textbox", { name: "公开链接" });
+  expect(screen.getByRole("dialog", { name: "已分享文档" })).toBe(dialog);
+  expect(document.activeElement).toBe(link);
+  await user.keyboard("{Escape}");
+  expect(onClose).toHaveBeenCalledOnce();
 });
 
 it("reuses the existing link and allows cancellation of revocation", async () => {
