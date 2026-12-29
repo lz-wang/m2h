@@ -81,7 +81,7 @@ m2h docs wiki notes.md
 
 默认在 `127.0.0.1:8793` 启动并打开浏览器。按 **Ctrl/Cmd + K** 打开全局搜索。
 
-导出单个文件为同名 HTML：
+导出时，HTML 页面标题优先使用 Frontmatter 的 `title`。正文不包含 Frontmatter。以下命令生成同名 HTML。
 
 ```console
 m2h export README.md

@@ -38,6 +38,8 @@ m2h export README.md -o index.html
 
 第一条在源文件旁生成 `README.html`。第二条写入指定路径。仅在明确允许覆盖时使用 `m2h export README.md --force`。
 
+页面标题优先取 Frontmatter 的 `title`，正文不包含原始 YAML。Frontmatter 解析失败时先修复元数据，`--force` 也不会跳过解析错误。
+
 多篇导出先列出源文件和目标路径，按相对目录保留层级，检查同名冲突。准备目标目录后逐篇导出。记录每篇的结果。单篇导出不会自动构建整站。
 
 ## 核对交付物
