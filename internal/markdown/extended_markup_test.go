@@ -91,6 +91,37 @@ func TestExtendedMarkupMarkAndCaret(t *testing.T) {
 	}
 }
 
+func TestSuperscriptBoundaries(t *testing.T) {
+	t.Parallel()
+
+	body := renderBody(t, "O(n^2^) 2^128^ m^−1^ ^中文^ ^^插入^^\n\n"+
+		"==加^3^== [m^2^](unit.md) ~~删除~~ ~旧~ [^n]\n\n[^n]: 注释")
+	containsInOrder(t, body, "O(n<sup>2</sup>)", "2<sup>128</sup>", "m<sup>−1</sup>",
+		"<sup>中文</sup>", "<ins>插入</ins>", "<mark>加<sup>3</sup></mark>",
+		`<a href="unit.md">m<sup>2</sup></a>`, "<del>删除</del>", "<del>旧</del>", `class="footnote-ref"`)
+	for _, source := range []string{
+		"x^2", "^a b^", "^a　b^", "^a\nb^", "^^", "^^^abc^^^", "^ab^^", "^^ab^",
+		`\^escaped^`, `^escaped\^`, "`n^2^`", "$x^2+y^2$", "^`code`^",
+		"^[link](guide.md)^", "^<i>text</i>^", "{==n^2^==}", "```\nn^2^\n```",
+	} {
+		if body := renderBody(t, source); strings.Contains(body, "<sup>") {
+			t.Errorf("unexpected superscript for %q: %s", source, body)
+		}
+	}
+}
+
+func TestSuperscriptAndFootnoteLabels(t *testing.T) {
+	t.Parallel()
+
+	const source = "[^missing^] [^2^](a.md) [^3^][ref] ![^4^](img.png) [^note^]\n\n[ref]: b.md\n\n[^note^]: 说明"
+	containsInOrder(t, renderBody(t, source), "[^missing^]", `<a href="a.md"><sup>2</sup></a>`,
+		`<a href="b.md"><sup>3</sup></a>`, `alt="4"`, `class="footnote-ref"`)
+	got := Inspect([]byte(source))
+	if len(got.UndefinedFootnotes) != 1 || got.UndefinedFootnotes[0].Label != "missing^" {
+		t.Errorf("footnotes = %+v", got.UndefinedFootnotes)
+	}
+}
+
 func TestExtendedMarkupCaretWrapsLink(t *testing.T) {
 	t.Parallel()
 

@@ -542,6 +542,33 @@ func TestTabbedExportSharesHTMLAndNeedsNoCDNForSwitching(t *testing.T) {
 	}
 }
 
+func TestExportMarkupUsesVisibleTitleAndInlineStyles(t *testing.T) {
+	t.Parallel()
+
+	source := writeFixture(t, t.TempDir(), "markup.md", "# ++esc++ {++关闭++} :badge[已完成]{color=green}\n\n面积\n: 24 m^2^\n")
+	page, err := Run(context.Background(), defaultOptions(source))
+	if err != nil {
+		t.Fatal(err)
+	}
+	output, err := os.ReadFile(page.Output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(output)
+	for _, want := range []string{
+		"<title>Esc 关闭 已完成</title>", ".markdown-body .m2h-badge-green",
+		`<span class="m2h-badge m2h-badge-green">已完成</span>`,
+		"<dt>面积</dt>", "<dd>24 m<sup>2</sup></dd>",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("export missing %q", want)
+		}
+	}
+	if strings.Contains(body, "cdn.jsdelivr.net") {
+		t.Error("markup alone should not load external scripts")
+	}
+}
+
 func TestTimelineExport(t *testing.T) {
 	root := t.TempDir()
 	source := writeFixture(t, root, "plan.md", "```timeline\n09:30 [active] Preview\n  [Guide](guide.md)\n```\n")

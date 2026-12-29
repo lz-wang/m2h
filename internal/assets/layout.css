@@ -490,6 +490,64 @@ html.m2h-mode-dark {
   text-underline-offset: 0.1em;
 }
 
+/* Badges inherit the article's color scheme. Keep long labels selectable
+ * and allow them to wrap in narrow table cells and printed documents. */
+.markdown-body .m2h-badge {
+  --badge-rgb: 110 118 129;
+  color: light-dark(#424a53, #c9d1d9);
+  background-color: rgb(var(--badge-rgb) / 14%);
+  border: 1px solid rgb(var(--badge-rgb) / 40%);
+  border-radius: 0.5em;
+  padding: 0.08em 0.48em;
+  font-size: 0.875em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.markdown-body .m2h-badge-blue {
+  --badge-rgb: 47 129 247;
+  color: light-dark(#0550ae, #91cbff);
+}
+
+.markdown-body .m2h-badge-green {
+  --badge-rgb: 46 160 67;
+  color: light-dark(#116329, #7ee787);
+}
+
+.markdown-body .m2h-badge-yellow {
+  --badge-rgb: 210 153 34;
+  color: light-dark(#704d00, #f2cc60);
+}
+
+.markdown-body .m2h-badge-orange {
+  --badge-rgb: 251 143 68;
+  color: light-dark(#913b00, #ffb77c);
+}
+
+.markdown-body .m2h-badge-red {
+  --badge-rgb: 248 81 73;
+  color: light-dark(#a40e26, #ffa198);
+}
+
+.markdown-body .m2h-badge-purple {
+  --badge-rgb: 163 113 247;
+  color: light-dark(#6639ba, #d2a8ff);
+}
+
+.markdown-body .m2h-badge-cyan {
+  --badge-rgb: 0 172 193;
+  color: light-dark(#00606b, #74e0eb);
+}
+
+@media print {
+  .markdown-body .m2h-badge {
+    color: inherit;
+    border-color: currentColor;
+  }
+}
+
 /*
  * ++keys++ renders one <kbd> per key joined by a <span>+</span> separator. The
  * keycap look is Material-style: a raised plate drawn with box-shadow (github-
