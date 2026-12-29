@@ -5,7 +5,6 @@ package markdown
 
 import (
 	"bytes"
-	stdhtml "html"
 	"net/url"
 	pathpkg "path"
 	"strings"
@@ -111,7 +110,7 @@ func Render(source []byte, options RenderOptions) (Result, error) {
 	addRawHTMLURLRewriter(engine, normalized)
 	context := parser.NewContext(parser.WithIDs(newGitHubIDs()))
 	document := engine.Parser().Parse(text.NewReader(source), parser.WithContext(context))
-	if err := rewriteDocument(document, normalized); err != nil {
+	if err := rewriteDocument(document, source, normalized); err != nil {
 		return Result{}, err
 	}
 
@@ -217,7 +216,7 @@ func normalizeSourcePath(sourcePath string) (string, error) {
 	return sourcePath, nil
 }
 
-func rewriteDocument(document ast.Node, options RenderOptions) error {
+func rewriteDocument(document ast.Node, source []byte, options RenderOptions) error {
 	if err := sanitizeDangerousURLs(document); err != nil {
 		return err
 	}
@@ -230,6 +229,14 @@ func rewriteDocument(document ast.Node, options RenderOptions) error {
 			typed.Destination = rewriteDestination(typed.Destination, options, false)
 		case *ast.Image:
 			typed.Destination = rewriteDestination(typed.Destination, options, true)
+			// Goldmark only visits text children for alt attributes. Include
+			// custom leaf nodes and escape the resulting plain text once.
+			if typed.HasChildren() {
+				label := ast.NewString([]byte(inlineText(typed, source)))
+				label.SetRaw(true)
+				typed.RemoveChildren(typed)
+				typed.AppendChild(typed, label)
+			}
 		}
 		return ast.WalkContinue, nil
 	})
@@ -466,7 +473,7 @@ func extractTitle(document ast.Node, source []byte, sourcePath string) string {
 		if !ok || heading.Level != 1 {
 			return ast.WalkContinue, nil
 		}
-		title = normalizeTitle(string(heading.Text(source)))
+		title = normalizeTitle(inlineText(heading, source))
 		return ast.WalkStop, nil
 	})
 	if title != "" {
@@ -505,7 +512,7 @@ func extractHeadings(document ast.Node, source []byte) []Heading {
 		headings = append(headings, Heading{
 			Level: heading.Level,
 			ID:    string(id),
-			Text:  normalizeTitle(string(heading.Text(source))),
+			Text:  normalizeTitle(inlineText(heading, source)),
 			Line:  line,
 		})
 		return ast.WalkContinue, nil
@@ -514,5 +521,5 @@ func extractHeadings(document ast.Node, source []byte) []Heading {
 }
 
 func normalizeTitle(value string) string {
-	return strings.Join(strings.Fields(stdhtml.UnescapeString(value)), " ")
+	return strings.Join(strings.Fields(value), " ")
 }
