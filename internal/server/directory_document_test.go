@@ -128,3 +128,58 @@ func TestDirectoryLinkResolverDegradesOnUnreadableRules(t *testing.T) {
 		t.Fatalf("directory entry = %q, want empty on unreadable rules", got)
 	}
 }
+
+func TestDocumentFilenameRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	samples := map[string]string{"A B.md": "Space", "A%20B.md": "Literal", "100%.md": "Progress"}
+	for name, title := range samples {
+		writeTestFile(t, filepath.Join(root, name), "# "+title+"\n")
+	}
+	_, routed, _ := indexedSearchHandler(t, root, files.DiscoverOptions{Depth: 2})
+	for name, want := range samples {
+		for _, route := range []string{"/api/document?path=" + url.QueryEscape(name), "/api/file-metadata?path=" + url.QueryEscape(name), "/raw/" + url.PathEscape(name)} {
+			res := performRequest(routed, http.MethodGet, route)
+			if res.Code != 200 {
+				t.Errorf("%s returned HTTP %d", route, res.Code)
+				continue
+			}
+			if strings.HasPrefix(route, "/raw/") {
+				if res.Body.String() != "# "+want+"\n" {
+					t.Errorf("%s returned %q, want %q", route, res.Body.String(), want)
+				}
+				continue
+			}
+			var d struct{ Title string }
+			if err := json.Unmarshal(res.Body.Bytes(), &d); err != nil {
+				t.Fatal(err)
+			}
+			if d.Title != want {
+				t.Errorf("%s returned %q, want %q", route, d.Title, want)
+			}
+		}
+	}
+}
+
+func TestDocumentLinksUnderLiteralPercentDirectory(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	dir := filepath.Join(root, "100%")
+	writeTestFile(t, filepath.Join(dir, "index.md"), "# Start\n\n[Literal](A%2520B.md) [Sub](sub%25/) ![Logo](pic%25.png)")
+	writeTestFile(t, filepath.Join(dir, "A%20B.md"), "# Literal")
+	writeTestFile(t, filepath.Join(dir, "sub%", "README.md"), "# Sub")
+	writeTestFile(t, filepath.Join(dir, "pic%.png"), "png")
+	_, h, _ := indexedSearchHandler(t, root, files.DiscoverOptions{Depth: 4})
+	res := performRequest(h, http.MethodGet, "/api/document?path=100%25/index.md")
+	var doc documentResponse
+	if err := json.Unmarshal(res.Body.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, link := range []string{"/doc/100%25/A%2520B.md", "/doc/100%25/sub%25/README.md", "/assets/100%25/pic%25.png"} {
+		if !strings.Contains(doc.HTML, link) {
+			t.Errorf("missing %s in %s", link, doc.HTML)
+		}
+		if r := performRequest(h, http.MethodGet, link); r.Code != 200 {
+			t.Errorf("%s returned %d", link, r.Code)
+		}
+	}
+}

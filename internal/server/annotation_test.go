@@ -91,6 +91,25 @@ func decodeAnnotations(t *testing.T, response *http.Response) []annotationRespon
 	return payload.Annotations
 }
 
+func TestAnnotationsKeepLiteralEscapesSeparate(t *testing.T) {
+	fixture := newAnnotationFixture(t)
+	writeTestFile(t, filepath.Join(fixture.docsDir, "%67uide.md"), "# Guide\n\nBody text.")
+	fixture.document.Ref.Path = "%67uide.md"
+	created := fixture.createAnnotation(t, fixture.alice, "literal")
+	defer created.Body.Close()
+	if created.StatusCode != http.StatusCreated {
+		t.Fatalf("create annotation = %d", created.StatusCode)
+	}
+	for path, want := range map[string]int{"guide.md": 0, "%2567uide.md": 1} {
+		request := fixture.requestWithSession(http.MethodGet, "/api/annotations?path="+path, fixture.alice, nil)
+		response := fixture.do(request)
+		got := decodeAnnotations(t, response)
+		if response.StatusCode != http.StatusOK || len(got) != want {
+			t.Errorf("%s: HTTP %d, got %d annotations, want %d", path, response.StatusCode, len(got), want)
+		}
+	}
+}
+
 func TestAnnotationCreateListDeleteLifecycle(t *testing.T) {
 	fixture := newAnnotationFixture(t)
 

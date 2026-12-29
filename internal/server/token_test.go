@@ -284,6 +284,25 @@ func TestBearerAuthorization(t *testing.T) {
 		}
 	})
 
+	t.Run("literal percent filename keeps its document scope", func(t *testing.T) {
+		writeTestFile(t, fixture.docsDir+"/%67uide.md", "# Literal")
+		secret := mint(t, map[string]any{
+			"permissions": []string{"document:read"},
+			"resource":    map[string]any{"type": "document", "rootId": fixtureDocumentRef(t, fixture).RootID, "path": "%67uide.md"},
+		})
+		for _, prefix := range []string{"/api/document?path=", "/api/file-metadata?path=", "/raw/"} {
+			for path, want := range map[string]int{"%2567uide.md": http.StatusOK, "guide.md": http.StatusForbidden} {
+				request, _ := http.NewRequest(http.MethodGet, fixture.server.URL+prefix+path, nil)
+				request.Header.Set("Authorization", "Bearer "+secret)
+				response := fixture.do(request)
+				response.Body.Close()
+				if response.StatusCode != want {
+					t.Errorf("%s%s = %d, want %d", prefix, path, response.StatusCode, want)
+				}
+			}
+		}
+	})
+
 	t.Run("document token reads only its document", func(t *testing.T) {
 		secret := mint(t, documentScope)
 		own, _ := http.NewRequest(http.MethodGet, fixture.server.URL+"/raw/guide.md", nil)
