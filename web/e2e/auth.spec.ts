@@ -73,6 +73,21 @@ test.afterAll(async () => {
   }
 });
 
+async function selectFirstParagraph(page: Page) {
+  await page
+    .locator("article.markdown-body p")
+    .first()
+    .evaluate((paragraph) => {
+      if (!paragraph.firstChild) throw new Error("fixture paragraph is empty");
+      const range = document.createRange();
+      range.selectNodeContents(paragraph.firstChild);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+}
+
 async function login(page: Page, username: string, password: string) {
   await page.goto(`${baseURL}/`);
   await page.getByLabel("用户名").fill(username);
@@ -200,6 +215,51 @@ test.describe("authenticated mode", () => {
     expect(raw.status()).toBe(401);
   });
 
+  for (const failed of ["mermaid", "katex", "tablesort"]) {
+    test(
+      "annotations survive a missing " + failed + " runtime",
+      async ({ page }) => {
+        const errors: Error[] = [];
+        page.on("pageerror", (error) => errors.push(error));
+        await login(page, "alice", "password-1");
+        await page.route("**/runtime/" + failed + ".min.js", (route) =>
+          route.abort(),
+        );
+        await page.route("**/api/document?path=README.md", async (route) => {
+          const response = await route.fetch();
+          await route.fulfill({
+            response,
+            json: {
+              ...(await response.json()),
+              html:
+                '<p>Selectable text</p><p>$x^2$</p><pre><code class="language-mermaid">graph TD\nA--&gt;B</code></pre>' +
+                "<table><thead><tr><th>Name</th></tr></thead><tbody><tr><td>B</td></tr><tr><td>A</td></tr></tbody></table>",
+            },
+          });
+        });
+        await page.goto(baseURL + "/doc/README.md");
+        await expect(page.getByText(/加载失败/).first()).toBeVisible();
+        const body = page.locator("article.markdown-body");
+        await expect(body.locator(".mermaid svg")).toHaveCount(
+          failed === "mermaid" ? 0 : 1,
+        );
+        await expect(body.locator(".katex")).toHaveCount(
+          failed === "katex" ? 0 : 1,
+        );
+        await expect(body.locator("table[data-m2h-sortable]")).toHaveCount(
+          failed === "tablesort" ? 0 : 1,
+        );
+        await expect(async () => {
+          await selectFirstParagraph(page);
+          await expect(
+            page.getByRole("toolbar", { name: "标注选中文本" }),
+          ).toBeVisible({ timeout: 500 });
+        }).toPass({ timeout: 4000 });
+        expect(errors).toEqual([]);
+      },
+    );
+  }
+
   test("annotations: highlight, comment, reload, and delete", async ({
     page,
   }) => {
@@ -218,22 +278,8 @@ test.describe("authenticated mode", () => {
     // whole selection is re-made on every retry: the annotation index
     // settles only after the rich-content pass, and a body remount leaves
     // an older selection pointing at detached nodes.
-    const selectFirstParagraph = () =>
-      page.evaluate(() => {
-        const article = document.querySelector("article");
-        const paragraph = article?.querySelector("p");
-        if (paragraph === null || paragraph.firstChild === null) {
-          throw new Error("fixture document lacks a paragraph");
-        }
-        const range = document.createRange();
-        range.selectNodeContents(paragraph.firstChild);
-        const selection = window.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(range);
-        document.dispatchEvent(new Event("selectionchange"));
-      });
     await expect(async () => {
-      await selectFirstParagraph();
+      await selectFirstParagraph(page);
       await page
         .getByRole("toolbar", { name: "标注选中文本" })
         .waitFor({ timeout: 1_000 });
@@ -1229,22 +1275,8 @@ test.describe("authenticated mode", () => {
     // The human repair flow: re-associate onto freshly selected text.
     await page.getByRole("button", { name: "重新关联" }).click();
     await expect(page.getByText(/按 Esc 取消/)).toBeVisible();
-    const selectFirstParagraph = () =>
-      page.evaluate(() => {
-        const article = document.querySelector("article");
-        const paragraph = article?.querySelectorAll("p")[0];
-        if (paragraph === null || paragraph.firstChild === null) {
-          throw new Error("fixture document lacks a paragraph");
-        }
-        const range = document.createRange();
-        range.selectNodeContents(paragraph.firstChild);
-        const selection = window.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(range);
-        document.dispatchEvent(new Event("selectionchange"));
-      });
     await expect(async () => {
-      await selectFirstParagraph();
+      await selectFirstParagraph(page);
       await page
         .getByRole("toolbar", { name: "重新关联标注" })
         .waitFor({ timeout: 1_000 });
@@ -1308,7 +1340,7 @@ test.describe("authenticated mode", () => {
       palette.getByRole("button", { name: "琥珀色" }),
     ).toHaveAttribute("aria-pressed", "true");
     await panel.getByRole("button", { name: "取消" }).click();
-    await selectFirstParagraph();
+    await selectFirstParagraph(page);
     await page
       .getByRole("toolbar", { name: "标注选中文本" })
       .getByRole("button", { name: "标注" })
@@ -1330,7 +1362,7 @@ test.describe("authenticated mode", () => {
     await expect(draft).toBeHidden();
     await page.reload();
     await expect(panel.getByText("位置失效的评审意见")).toBeVisible();
-    await selectFirstParagraph();
+    await selectFirstParagraph(page);
     await page
       .getByRole("toolbar", { name: "标注选中文本" })
       .getByRole("button", { name: "标注" })

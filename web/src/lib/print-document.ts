@@ -73,7 +73,7 @@ export async function preparePrintDocument(
     mode: "light",
     printing: true,
     isCurrent: () => !active.aborted,
-    onVisualError: () => warnings.add("部分图表未能渲染"),
+    onVisualError: (message) => warnings.add(message),
   }).catch(() => {
     if (!active.aborted) warnings.add("图表或公式所需的资源未能加载");
   });
