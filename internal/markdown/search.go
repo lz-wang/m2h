@@ -26,8 +26,8 @@ const (
 	// SearchChunkText is visible prose: paragraphs, list items, table rows
 	// and blockquotes.
 	SearchChunkText
-	// SearchChunkCode includes all fenced or indented code, including
-	// diagram source and unsupported fence languages.
+	// SearchChunkCode includes fenced and indented code, including Mermaid
+	// source and unsupported fence languages. Timeline events are prose.
 	SearchChunkCode
 )
 
@@ -118,6 +118,8 @@ func ProjectForSearch(source []byte, sourcePath string) (SearchProjection, error
 		case *mathBlock:
 			projection.appendText(string(typed.Lines().Value(source)), section)
 			return ast.WalkSkipChildren, nil
+		case *timelineEvent:
+			projection.appendText(typed.when+" "+typed.title, section)
 		case *ast.Paragraph, *ast.TextBlock, *extensionast.DefinitionTerm:
 			// Terms hold inline children directly. Descriptions contain
 			// ordinary blocks, so the walker handles them without duplication.
@@ -136,6 +138,9 @@ func ProjectForSearch(source []byte, sourcePath string) (SearchProjection, error
 			projection.appendText(builder.String(), section)
 			return ast.WalkSkipChildren, nil
 		case *ast.FencedCodeBlock:
+			if isTimeline(typed) {
+				return ast.WalkContinue, nil
+			}
 			projection.appendCode(typed.Lines(), source, section)
 			return ast.WalkSkipChildren, nil
 		case *ast.CodeBlock:

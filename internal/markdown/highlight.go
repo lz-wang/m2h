@@ -17,13 +17,14 @@ import (
 func init() {
 	// Chroma's Markdown lexer looks up nested fence languages itself. Register
 	// the same plain text it would emit on a miss, before any concurrent use.
-	// Otherwise every nested Mermaid example scans all filename patterns.
-	lexers.Register(chroma.MustNewLexer(&chroma.Config{Name: "mermaid"}, lexers.PlaintextRules))
+	// Otherwise every nested example scans all filename patterns.
+	for _, name := range []string{"mermaid", "timeline"} {
+		lexers.Register(chroma.MustNewLexer(&chroma.Config{Name: name}, lexers.PlaintextRules))
+	}
 }
 
-// Top-level Mermaid fences must retain Goldmark's original escaped code and
-// language class for the browser and HTML export. Delegate everything else
-// to the standard highlighter, including its line number and style options.
+// Render timelines here and preserve escaped source for Mermaid and malformed
+// timelines. Delegate other languages to the standard highlighter.
 type fenceHighlighting struct{}
 
 func (fenceHighlighting) Extend(engine goldmark.Markdown) {
@@ -46,7 +47,12 @@ func (fenceHighlighting) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) 
 		highlighting.WithFormatOptions(html.WithClasses(true)),
 	).RegisterFuncs(&highlighted)
 	reg.Register(ast.KindFencedCodeBlock, func(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
-		if bytes.EqualFold(node.(*ast.FencedCodeBlock).Language(source), []byte("mermaid")) {
+		block := node.(*ast.FencedCodeBlock)
+		if isTimeline(block) {
+			return renderTimeline(w, entering)
+		}
+		language := block.Language(source)
+		if bytes.EqualFold(language, []byte("mermaid")) || bytes.Equal(language, []byte("timeline")) {
 			return plain.render(w, source, node, entering)
 		}
 		return highlighted.render(w, source, node, entering)
