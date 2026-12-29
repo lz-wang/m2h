@@ -22,7 +22,7 @@ func TestDecodeRelativePath(t *testing.T) {
 		{name: "literal backslash becomes slash", value: `sub\deep.md`, want: "sub/deep.md"},
 		{name: "dot segment is cleaned", value: "images%2F.%2Flogo.png", want: "images/logo.png"},
 		{name: "repeated separators are cleaned", value: "images%2F%2Flogo.png", want: "images/logo.png"},
-		{name: "multi-layer encoding decodes repeatedly", value: "%2567uide.md", want: "guide.md"},
+		{name: "literal escape preserved", value: "%2567uide.md", want: "%67uide.md"},
 		{name: "encoded space", value: "my%20logo.png", want: "my logo.png"},
 		{name: "encoded literal percent", value: "100%25.png", want: "100%.png"},
 		{name: "mixed unicode space and percent", value: "%E4%B8%AD%20%25.png", want: "中 %.png"},

@@ -191,7 +191,7 @@ func (policy shareHTMLPolicy) destination(value string, link bool) string {
 			return ""
 		}
 		local.Path = decoded
-		resolved, ok := ResolveLocalDestination(policy.sourcePath, "", local)
+		resolved, ok := resolveLocalDestination(policy.sourcePath, "", local, false)
 		if !ok {
 			return ""
 		}

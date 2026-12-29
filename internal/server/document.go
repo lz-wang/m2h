@@ -329,7 +329,7 @@ func (handler *documentHandler) serveDocument(response http.ResponseWriter, requ
 		writeJSONError(response, http.StatusBadRequest, "exactly one path query parameter is required")
 		return
 	}
-	virtual, err := files.DecodeRelativePath(value)
+	virtual, err := files.CleanRelativePath(value)
 	if err != nil {
 		writeJSONError(response, http.StatusBadRequest, "invalid document path")
 		return
@@ -406,7 +406,7 @@ func (handler *documentHandler) serveFileMetadata(response http.ResponseWriter, 
 		writeJSONError(response, http.StatusBadRequest, "exactly one path query parameter is required")
 		return
 	}
-	virtual, err := files.DecodeRelativePath(value)
+	virtual, err := files.CleanRelativePath(value)
 	if err != nil {
 		writeJSONError(response, http.StatusBadRequest, "invalid document path")
 		return
@@ -534,7 +534,7 @@ func (handler *documentHandler) serveRawMarkdown(response http.ResponseWriter, r
 		http.Error(response, "query parameters are not supported", http.StatusBadRequest)
 		return
 	}
-	virtual, err := files.DecodeRelativePath(strings.TrimPrefix(request.URL.Path, "/raw/"))
+	virtual, err := files.CleanRelativePath(strings.TrimPrefix(request.URL.Path, "/raw/"))
 	if err != nil {
 		http.Error(response, "invalid document path", http.StatusBadRequest)
 		return
@@ -584,7 +584,7 @@ func (handler *documentHandler) serveDirectoryIndex(response http.ResponseWriter
 	// whether a document exists before the visitor logs in.
 	if strings.HasPrefix(request.URL.Path, "/doc/") &&
 		(handler.auth == nil || principalFromRequest(request) != nil) {
-		virtual, err := files.DecodeRelativePath(strings.TrimPrefix(request.URL.Path, "/doc/"))
+		virtual, err := files.CleanRelativePath(strings.TrimPrefix(request.URL.Path, "/doc/"))
 		if err != nil {
 			http.NotFound(response, request)
 			return

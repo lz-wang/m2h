@@ -604,14 +604,14 @@ func TestCheckAssetRouteNeverServesMarkdown(t *testing.T) {
 
 // TestCheckMatchesServerPathNormalization covers destinations that only
 // resolve because the served workspace decodes request paths with the same
-// shared normalizer (backslash → slash, "." segment cleanup, multi-layer
-// percent decoding); check must accept exactly these too.
+// shared normalizer (backslash → slash, "." segment cleanup, single-layer
+// URL decoding); check must accept exactly these too.
 func TestCheckMatchesServerPathNormalization(t *testing.T) {
 	t.Parallel()
 
 	result, err := runCheck(t, map[string]string{
 		"index.md":        "# Index\n\n[Deep](sub%5Cdeep.md)\n![Logo](images%2F.%2Flogo.png)\n![Two](images%2F%2Flogo.png)\n[Guide](%2567uide.md)\n",
-		"guide.md":        "# Guide\n",
+		"%67uide.md":      "# Guide\n",
 		"sub/deep.md":     "# Deep\n",
 		"images/logo.png": "png",
 	}, Options{Depth: 4})

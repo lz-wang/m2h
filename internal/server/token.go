@@ -437,14 +437,14 @@ func (handler *documentHandler) enforceTokenDocumentScope(
 			writeJSONError(response, http.StatusBadRequest, "exactly one path query parameter is required")
 			return errHandled
 		}
-		decoded, err := files.DecodeRelativePath(value)
+		decoded, err := files.CleanRelativePath(value)
 		if err != nil {
 			writeJSONError(response, http.StatusBadRequest, "invalid document path")
 			return errHandled
 		}
 		virtual = decoded
 	default:
-		decoded, err := files.DecodeRelativePath(strings.TrimPrefix(path, "/raw/"))
+		decoded, err := files.CleanRelativePath(strings.TrimPrefix(path, "/raw/"))
 		if err != nil {
 			writeJSONError(response, http.StatusBadRequest, "invalid document path")
 			return errHandled

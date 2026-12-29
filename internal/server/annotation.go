@@ -165,7 +165,7 @@ func (handler *documentHandler) serveAnnotations(response http.ResponseWriter, r
 		writeJSONError(response, http.StatusBadRequest, "exactly one path query parameter is required")
 		return
 	}
-	virtual, err := files.DecodeRelativePath(value)
+	virtual, err := files.CleanRelativePath(value)
 	if err != nil {
 		writeJSONError(response, http.StatusBadRequest, "invalid document path")
 		return

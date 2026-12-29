@@ -388,9 +388,14 @@ func ParseLocalDestination(destination string) (LocalDestination, bool) {
 
 // ResolveLocalDestination resolves a parsed local destination inside one
 // logical workspace root. sourcePath and rootPath use the public slash paths
-// exposed by the server; rootPath is empty for a single-root workspace and is
+// exposed by the server. Only the source is a literal filename; the destination
+// and result are URL paths. RootPath is empty for a single-root workspace and is
 // the root id (for example "r1") in a multi-root workspace.
 func ResolveLocalDestination(sourcePath, rootPath string, destination LocalDestination) (string, bool) {
+	return resolveLocalDestination(sourcePath, rootPath, destination, true)
+}
+
+func resolveLocalDestination(sourcePath, rootPath string, destination LocalDestination, escapeBase bool) (string, bool) {
 	normalizedRoot, ok := normalizeLogicalRootPath(rootPath)
 	if !ok || !withinLogicalRoot(sourcePath, normalizedRoot) {
 		return "", false
@@ -400,6 +405,9 @@ func ResolveLocalDestination(sourcePath, rootPath string, destination LocalDesti
 	switch destination.Base {
 	case DestinationBaseDocument:
 		basePath = pathpkg.Dir(sourcePath)
+		if escapeBase {
+			basePath = (&url.URL{Path: basePath}).EscapedPath()
+		}
 	case DestinationBaseRoot:
 		basePath = normalizedRoot
 	default:
