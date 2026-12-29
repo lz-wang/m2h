@@ -542,6 +542,27 @@ func TestTabbedExportSharesHTMLAndNeedsNoCDNForSwitching(t *testing.T) {
 	}
 }
 
+func TestTimelineExport(t *testing.T) {
+	root := t.TempDir()
+	source := writeFixture(t, root, "plan.md", "```timeline\n09:30 [active] Preview\n  [Guide](guide.md)\n```\n")
+	if _, err := Run(context.Background(), defaultOptions(source)); err != nil {
+		t.Fatal(err)
+	}
+	output, err := os.ReadFile(filepath.Join(root, "plan.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(output)
+	for _, want := range []string{`<ol class="m2h-timeline"`, `.m2h-timeline-track::after`, `<a href="guide.md">Guide</a>`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if strings.Contains(body, "cdn.jsdelivr.net") {
+		t.Fatal("timeline-only export needs CDN")
+	}
+}
+
 func TestExportFrontMatter(t *testing.T) {
 	root := t.TempDir()
 	f := writeFixture(t, root, "example.md", "---\ntitle: Display Name\ntags: [demo]\n---\n# Main Heading\n\nContent\n")
