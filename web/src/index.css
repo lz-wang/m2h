@@ -969,6 +969,10 @@ body,
   margin: 0;
 }
 
+.markdown-body .m2h-mermaid-frame > .mermaid[aria-busy="true"] {
+  min-height: 12rem;
+}
+
 .markdown-body .mermaid svg {
   max-width: 100%;
   height: auto;
