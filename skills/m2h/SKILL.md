@@ -5,7 +5,7 @@ metadata:
   title: m2h
   tags: markdown
   create_date: '2026-12-28'
-  update_date: '2026-12-28'
+  update_date: '2026-12-30'
 ---
 
 # m2h
@@ -18,7 +18,7 @@ metadata:
 只读取当前步骤需要的文件。组合任务按进度补读。
 
 - 新写、整理素材或改进文章时，读[编写与评审](references/writing.md)。
-- 选择表格、提示块、标签页、快捷键或修订语法时，读[特性选择](references/features.md)。
+- 选择徽章、上标、定义列表、表格、提示块、标签页、快捷键或修订语法时，读[特性选择](references/features.md)。
 - 表达流程、调用、数据关系或公式时，读[图表与公式](references/diagrams.md)。
 - 处理 Frontmatter、分篇、目录入口、图片路径或跨文档链接时，读[文档组织](references/organization.md)。
 - 检查文档、解释诊断或修复问题时，读[检查与修复](references/checking.md)。

@@ -35,6 +35,24 @@ describe("code point helpers", () => {
 });
 
 describe("TextIndex", () => {
+  it("anchors badge and superscript text inside a definition list", () => {
+    const root = mountBody(
+      '<dl><dt>面积 m<sup>2</sup></dt><dd><span class="m2h-badge m2h-badge-blue">待核对</span></dd></dl>',
+    );
+    const index = new TextIndex(root);
+    for (const [start, end, exact] of [
+      [0, 5, "面积 m2"],
+      [5, 8, "待核对"],
+    ] as const) {
+      const range = index.rangeFromSpan({ start, end });
+      if (!range) throw new Error("missing text range");
+      expect(selectorFromRange(index, range)).toMatchObject({
+        position: { start, end },
+        quote: { exact },
+      });
+    }
+  });
+
   it("concatenates content text in DOM order, skipping decorations and generated visuals", () => {
     const root = mountBody(
       '<h2 id="section">存储</h2>' +
