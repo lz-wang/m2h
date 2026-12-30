@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/lz-wang/m2h/internal/check"
 	"github.com/lz-wang/m2h/internal/files"
 	"github.com/lz-wang/m2h/internal/remote"
 	"github.com/lz-wang/m2h/internal/workspace"
@@ -92,6 +93,7 @@ func kbCommand() *u.Command {
 		return leaf(name, usage, args, queryKB, append(sourceFlags(), flags...)...)
 	}
 	return group("kb", "query documents and feedback",
+		leaf("refs", "analyze local references", "[PATH]", refsAction, append(sourceFlags(), toggle("orphans", "documents without incoming links"), toggle("incoming", "incoming links"), toggle("outgoing", "outgoing links"), toggle("impact", "transitive dependencies on this target"))...),
 		query("list", "list documents or recent changes", "", toggle("tree", "print a directory tree"), str("recent", "created or updated")),
 		query("search", "search Markdown text", "QUERY", &u.IntFlag{Name: "limit", Value: 50, Usage: "maximum results (1–50)", Local: true}),
 		query("read", "read Markdown with original line endings", "PATH", str("section", "heading ID"), str("lines", "inclusive START:END")),
@@ -281,4 +283,38 @@ func queryKB(ctx context.Context, c *u.Command) error {
 		return errors.New("invalid UTF-8 in Markdown")
 	}
 	return output(c, map[string]any{"path": p, "hash": workspace.Hash(data), "startLine": start, "endLine": end, "content": string(raw), "url": src.Link(p, section)})
+}
+
+func refsAction(ctx context.Context, c *u.Command) error {
+	mode := ""
+	for _, flag := range []string{"incoming", "outgoing", "impact", "orphans"} {
+		if c.Bool(flag) {
+			if mode != "" {
+				return errors.New("choose only one reference mode")
+			}
+			mode = flag
+		}
+	}
+	p := c.Args().First()
+	if mode == "orphans" {
+		if c.Args().Len() != 0 {
+			return errors.New("--orphans takes no path")
+		}
+	} else if clean, err := files.CleanRelativePath(p); err != nil || clean != p || c.Args().Len() != 1 {
+		return errors.New("expected one relative path")
+	}
+	source, err := openSource(c)
+	if err != nil {
+		return err
+	}
+	var graph check.Graph
+	if client, ok := source.(*remote.Client); ok {
+		err = client.JSON(ctx, "GET", "/api/refs", nil, &graph)
+	} else {
+		_, err = check.Run(ctx, check.Options{Input: c.String("root"), Pattern: c.String("glob"), Depth: c.Int("depth"), Hidden: c.Bool("hidden"), Gitignore: c.Bool("gitignore"), Graph: &graph})
+	}
+	if err != nil {
+		return err
+	}
+	return output(c, graph.Query(p, mode))
 }

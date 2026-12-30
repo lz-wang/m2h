@@ -38,6 +38,15 @@ func WriteReport(writer io.Writer, result Result, format Format) error {
 }
 
 func writeTextReport(writer io.Writer, result Result, colorsEnabled bool) error {
+	for _, edit := range result.Edits {
+		verb := "Would fix"
+		if edit.Applied {
+			verb = "Fixed"
+		}
+		if _, err := fmt.Fprintf(writer, "%s %s [%d,%d) -> %q\n", verb, edit.Path, edit.StartByte, edit.EndByte, edit.Replacement); err != nil {
+			return err
+		}
+	}
 	for _, diagnostic := range result.Diagnostics {
 		_, err := fmt.Fprintf(
 			writer,
@@ -111,6 +120,7 @@ func terminalColorsEnabled(writer io.Writer) bool {
 // names must not change once published, because CI jobs and editor tooling
 // consume them directly.
 type jsonReport struct {
+	Edits       []Edit           `json:"edits,omitempty"`
 	Files       int              `json:"files"`
 	Errors      int              `json:"errors"`
 	Warnings    int              `json:"warnings"`
@@ -118,19 +128,23 @@ type jsonReport struct {
 }
 
 type jsonDiagnostic struct {
-	Path     string `json:"path"`
-	Line     int    `json:"line"`
-	Column   int    `json:"column"`
-	Severity string `json:"severity"`
-	Rule     string `json:"rule"`
-	Message  string `json:"message"`
+	Target         string `json:"target,omitempty"`
+	DefinitionLine int    `json:"definitionLine,omitempty"`
+	Suggestion     string `json:"suggestion,omitempty"`
+	Edit           *Edit  `json:"edit,omitempty"`
+	Path           string `json:"path"`
+	Line           int    `json:"line"`
+	Column         int    `json:"column"`
+	Severity       string `json:"severity"`
+	Rule           string `json:"rule"`
+	Message        string `json:"message"`
 }
 
 func writeJSONReport(writer io.Writer, result Result) error {
 	diagnostics := make([]jsonDiagnostic, 0, len(result.Diagnostics))
 	for _, diagnostic := range result.Diagnostics {
 		diagnostics = append(diagnostics, jsonDiagnostic{
-			Path:     diagnostic.Path,
+			Path: diagnostic.Path, Target: diagnostic.Target, DefinitionLine: diagnostic.DefinitionLine, Suggestion: diagnostic.Suggestion, Edit: diagnostic.Edit,
 			Line:     diagnostic.Line,
 			Column:   diagnostic.Column,
 			Severity: string(diagnostic.Severity),
@@ -139,7 +153,7 @@ func writeJSONReport(writer io.Writer, result Result) error {
 		})
 	}
 	encoded, err := json.MarshalIndent(jsonReport{
-		Files:       result.Files,
+		Files: result.Files, Edits: result.Edits,
 		Errors:      result.Errors,
 		Warnings:    result.Warnings,
 		Diagnostics: diagnostics,

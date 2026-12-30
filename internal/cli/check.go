@@ -41,6 +41,9 @@ func checkFlags() []urfavecli.Flag {
 			Local: true,
 		},
 		ignoreFlag(), hiddenFlag(),
+		toggle("list-rules", "list rules and effective settings"), str("explain", "explain one rule ID"),
+		toggle("changed", "check working tree changes and affected documents"), str("since", "compare the working tree to a Git commit"),
+		toggle("fix", "apply safe fixes and recheck"), dryRunFlag(),
 	}
 }
 
@@ -59,11 +62,41 @@ func checkAction(ctx context.Context, command *urfavecli.Command) error {
 	if command.Args().Len() == 0 && command.NumFlags() == 0 {
 		return urfavecli.ShowCommandHelp(ctx, command.Root(), command.Name)
 	}
+	if command.IsSet("explain") || command.Bool("list-rules") {
+		if command.Args().Len() != 0 || command.IsSet("explain") && (command.Bool("list-rules") || command.String("explain") == "") {
+			return errors.New("use --list-rules or --explain ID without a path")
+		}
+		for _, flag := range []string{"glob", "depth", "gitignore", "hidden", "strict", "fix", "dry-run", "changed", "since"} {
+			if command.IsSet(flag) {
+				return fmt.Errorf("--%s is not valid in rule queries", flag)
+			}
+		}
+		rules, err := check.Rules(command.StringSlice("enable"), command.StringSlice("disable"), command.String("explain"))
+		if err != nil {
+			return err
+		}
+		if command.String("format") == "json" {
+			return output(command, rules)
+		}
+		for _, r := range rules {
+			fmt.Fprintf(command.Root().Writer, "%s\t%s\tenabled=%t\t%s\n", r.ID, r.Severity, r.Enabled, r.Description)
+			if command.IsSet("explain") {
+				fmt.Fprintf(command.Root().Writer, "%s\nExample: %q\n", r.Suggestion, r.Example)
+			}
+		}
+		return nil
+	}
+	if command.Bool("dry-run") && !command.Bool("fix") {
+		return errors.New("--dry-run requires --fix")
+	}
+	if command.IsSet("since") && command.String("since") == "" {
+		return errors.New("--since requires a revision")
+	}
 	if command.Args().Len() != 1 {
 		return fmt.Errorf("Error: requires exactly one file or directory")
 	}
 	result, err := runCheck(ctx, check.Options{
-		Input:        command.Args().First(),
+		Input: command.Args().First(), Changed: command.Bool("changed"), Since: command.String("since"), Fix: command.Bool("fix"), DryRun: command.Bool("dry-run"),
 		Pattern:      command.String("glob"),
 		Depth:        command.Int("depth"),
 		Gitignore:    command.Bool("gitignore"),

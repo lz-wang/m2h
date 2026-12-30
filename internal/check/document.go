@@ -12,6 +12,7 @@ import (
 
 	"github.com/lz-wang/m2h/internal/files"
 	"github.com/lz-wang/m2h/internal/markdown"
+	"github.com/lz-wang/m2h/internal/workspace"
 )
 
 // document is one Markdown file inside the checked scope. relative is the
@@ -186,6 +187,7 @@ func (scope documentScope) ignoredByPolicy(status targetStatus) (bool, error) {
 // document with a 422, so its references can never be followed and are not
 // checked — and diagnostics carries that document-level finding.
 type indexedDocument struct {
+	hash string
 	document
 	inspectable bool
 	diagnostics []Diagnostic
@@ -256,7 +258,7 @@ func indexDocument(current document, rules RuleSet) (*indexedDocument, error) {
 	}
 
 	indexed := &indexedDocument{
-		document:    current,
+		document: current, hash: workspace.Hash(source),
 		inspectable: true,
 		frontMatter: frontMatter,
 		inspection:  inspection,
@@ -280,6 +282,12 @@ func indexDocument(current document, rules RuleSet) (*indexedDocument, error) {
 		}
 	}
 
+	for i := range diagnostics {
+		if diagnostics[i].Rule == RuleDocumentTrailingBlankLines &&
+			len(inspection.MergeConflicts) == 0 {
+			diagnostics[i].Edit = newlineEdit(source)
+		}
+	}
 	indexed.diagnostics = diagnostics
 	return indexed, nil
 }

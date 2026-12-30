@@ -141,6 +141,8 @@ m2h check README.md
 m2h check docs
 ```
 
+用 `m2h check --list-rules` 查看规则，`m2h check --explain anchor.missing` 查看示例。用 `m2h check docs --changed` 检查 Git 变更及引用方。用 `m2h check docs --fix --dry-run` 预览文件末尾换行修复。
+
 输出问题位置与规则名称，发现错误时退出码为 `1`。
 高级选项与 32 条规则见 [检查指南与规则演示](docs/demos/checkers/00-index.md)。
 

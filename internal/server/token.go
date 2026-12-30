@@ -375,7 +375,7 @@ func (handler *documentHandler) enforceTokenScope(
 		// Scoped tokens search too — serveSearch filters matches inside
 		// the scan loop, never after truncating the result page.
 		return nil
-	case path == "/api/files", path == "/api/recent":
+	case path == "/api/files", path == "/api/recent", path == "/api/refs":
 		if !scope.Allows(auth.PermissionDocumentRead) {
 			writeJSONError(response, http.StatusForbidden, "token scope does not permit document listing")
 			return errHandled

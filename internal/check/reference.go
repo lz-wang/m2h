@@ -45,6 +45,7 @@ type targetStatus struct {
 // accepts is reachable in the browser and one it rejects is not. Each unique
 // path is inspected once per run.
 type targetResolver struct {
+	graph       *Graph
 	root        string
 	status      map[string]targetStatus
 	visible     []string
@@ -159,7 +160,7 @@ func checkReference(
 		}
 		return diagnostics, nil
 	}
-	if !rules.NeedsTargetResolution() {
+	if !rules.NeedsTargetResolution() && (resolver == nil || resolver.graph == nil) {
 		return diagnostics, nil
 	}
 	if reference.Destination == "#" {
@@ -197,6 +198,7 @@ func checkReference(
 
 	status := resolver.resolve(resolved)
 	directoryLink := false
+	directoryTarget := ""
 	if reference.Route == markdown.ReferenceRouteLink && !scope.single && (status.state == targetNotRegular || resolved == ".") {
 		if resolver.directories == nil {
 			resolver.directories = make(map[string]string)
@@ -208,6 +210,7 @@ func checkReference(
 		if resolved == "." {
 			directory = "."
 		}
+		directoryTarget = directory
 		document, cached := resolver.directories[directory]
 		if !cached {
 			document = files.DirectoryDocument(scope.root, directory, resolver.visible, scope.discovery.SkipHidden)
@@ -218,6 +221,13 @@ func checkReference(
 			status = resolver.resolve(encoded.EscapedPath())
 			directoryLink = true
 		}
+	}
+	if resolver.graph != nil && status.target != "" && status.state != targetOutsideRoot && status.state != targetCrossesSymlink {
+		asset := reference.Route != markdown.ReferenceRouteLink || (!directoryLink && !markdown.RoutesToDocument(local.Path))
+		if status.state == targetMissing && reference.Route == markdown.ReferenceRouteLink {
+			directoryTarget = status.target
+		}
+		resolver.graph.Edges = append(resolver.graph.Edges, Edge{From: current.relative, To: status.target, Fragment: local.Fragment, Line: reference.Line, Asset: asset, Canonical: status.resolved, Directory: directoryTarget})
 	}
 	switch status.state {
 	case targetMissing:
@@ -359,7 +369,17 @@ func (current *indexedDocument) hasAnchor(fragment string) bool {
 
 // diagnostic builds one finding at a reference's source position.
 func (current *indexedDocument) diagnostic(rule string, message string, reference markdown.Reference) Diagnostic {
-	return current.diagnosticForRule(rule, message, markdown.Position{Line: reference.Line, Column: reference.Column})
+	d := current.diagnosticForRule(rule, message, markdown.Position{Line: reference.Line, Column: reference.Column})
+	d.Target = reference.Destination
+	if reference.ReferenceLabel != "" {
+		for _, def := range current.inspection.ReferenceDefinitions {
+			if markdown.NormalizeReferenceLabel(def.Label) == markdown.NormalizeReferenceLabel(reference.ReferenceLabel) {
+				d.DefinitionLine = def.Position.Line
+				break
+			}
+		}
+	}
+	return d
 }
 
 // diagnosticForRule builds one finding at an explicit fact position,

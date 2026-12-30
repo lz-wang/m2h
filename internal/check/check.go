@@ -30,16 +30,26 @@ const (
 // Line/Column locate the offending reference — 1-based, with column 1 meaning
 // "line only" when the exact column cannot be recovered from the AST.
 type Diagnostic struct {
-	Path     string
-	Line     int
-	Column   int
-	Severity Severity
-	Rule     string
-	Message  string
+	Path           string
+	Line           int
+	Column         int
+	Severity       Severity
+	Rule           string
+	Message        string
+	Target         string
+	DefinitionLine int
+	Suggestion     string
+	Edit           *Edit
 }
 
 // Options configures one check run.
 type Options struct {
+	Graph   *Graph
+	Changed bool
+	Since   string
+	Fix     bool
+	DryRun  bool
+
 	// Input is the Markdown file or directory to check.
 	Input string
 	// Pattern filters Markdown paths with a doublestar glob, exactly like the
@@ -69,6 +79,7 @@ type Options struct {
 // document in the scope, including documents whose frontmatter failed to
 // parse; Errors and Warnings count diagnostics by severity.
 type Result struct {
+	Edits       []Edit
 	Files       int
 	Errors      int
 	Warnings    int
@@ -128,6 +139,23 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		return Result{}, err
 	}
 
+	graph := options.Graph
+	var changed map[string]bool
+	if options.Changed || options.Since != "" {
+		if scope.single {
+			return Result{}, fmt.Errorf("incremental checks require a directory")
+		}
+		changed, err = changedFiles(ctx, scope.root, options.Since)
+		if err != nil {
+			return Result{}, err
+		}
+		if graph == nil {
+			graph = &Graph{}
+		}
+	}
+	if graph != nil {
+		*graph = Graph{Documents: []string{}, Edges: []Edge{}, Hashes: map[string]string{}}
+	}
 	result := Result{Diagnostics: make([]Diagnostic, 0)}
 
 	// Phase A: build the document index.
@@ -146,6 +174,10 @@ func Run(ctx context.Context, options Options) (Result, error) {
 			continue
 		}
 		index[indexed.relative] = indexed
+		if graph != nil {
+			graph.Documents = append(graph.Documents, current.relative)
+			graph.Hashes[current.relative] = indexed.hash
+		}
 		result.Files++
 		result.Diagnostics = append(result.Diagnostics, indexed.diagnostics...)
 	}
@@ -153,10 +185,11 @@ func Run(ctx context.Context, options Options) (Result, error) {
 	// Phase B: walk references only when a rule needs them. Cheap syntax and
 	// accessibility warnings share the walk, but the filesystem resolver is
 	// constructed only for target/anchor rules.
-	if rules.NeedsReferenceWalk() {
+	if rules.NeedsReferenceWalk() || graph != nil {
 		var resolver *targetResolver
-		if rules.NeedsTargetResolution() {
+		if rules.NeedsTargetResolution() || graph != nil {
 			resolver = newTargetResolver(scope.root)
+			resolver.graph = graph
 		}
 		for _, current := range scope.documents {
 			if err := ctx.Err(); err != nil {
@@ -174,7 +207,26 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		}
 	}
 
+	if changed != nil {
+		graph.filter(&result, scope, changed)
+	}
 	sortDiagnostics(result.Diagnostics)
+	for i := range result.Diagnostics {
+		d := &result.Diagnostics[i]
+		definition, _ := ruleDefinition(d.Rule)
+		d.Suggestion = definition.Suggestion
+	}
+	if options.Fix {
+		if err := apply(ctx, scope, &result, options); err != nil {
+			return Result{}, err
+		}
+		if !options.DryRun && len(result.Edits) > 0 {
+			options.Fix = false
+			verified, err := Run(ctx, options)
+			verified.Edits = result.Edits
+			return verified, err
+		}
+	}
 	for _, diagnostic := range result.Diagnostics {
 		switch diagnostic.Severity {
 		case SeverityError:
