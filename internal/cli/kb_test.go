@@ -37,6 +37,17 @@ func TestKnowledgeCLI(t *testing.T) {
 		}
 	}
 	ok("kb", "search")
+	ok("kb refs guide/doc.md --root DIR --impact", "affected")
+	ok("kb refs --root DIR --orphans", "guide/doc.md")
+	bad("kb refs --impact --incoming")
+	bad("kb refs --orphans page.md")
+	bad("kb refs ../x")
+	ok("check --list-rules --format json", "defaultEnabled")
+	ok("check --explain anchor.missing", "Example")
+	ok("check DIR --fix --dry-run", "Checked")
+	for _, s := range []string{"check --explain bad", "check --list-rules --strict", "check --list-rules docs", "check --dry-run docs", "check --since= docs"} {
+		bad(s)
+	}
 	ok("kb list --root DIR", "guide/doc.md")
 	ok("kb list --root DIR --format json", "files")
 	ok("kb list --root DIR --recent created", "Page")

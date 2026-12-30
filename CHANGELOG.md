@@ -10,6 +10,8 @@
 
 ### 新增
 
+- `kb refs` 分析引用、孤立文档和修改影响。`check --changed` 或 `--since` 检查 Git 变更及引用方。
+- `check` 支持规则查询、修复建议和文件末尾换行修复。用 `--fix --dry-run` 预览。
 - `kb` 支持本地和远程文档列表、最近变更、全文搜索、章节读取与结构分析。
 - `remote` 管理服务地址和凭据变量，`remote status` 查询服务版本及授权。
 - `export --dry-run` 预览导出，`export` 和 `--version` 支持 `--format json`。

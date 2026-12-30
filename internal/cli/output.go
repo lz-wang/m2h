@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/lz-wang/m2h/internal/files"
 	"io"
 	"io/fs"
 	"net"
@@ -23,7 +24,7 @@ func output(c *urfavecli.Command, value any) error {
 }
 func capabilities(version string) map[string]any {
 	return map[string]any{
-		"version": version, "commands": []string{"check", "export", "kb list", "kb read", "kb inspect", "kb search", "remote"},
+		"version": version, "commands": []string{"check", "export", "kb list", "kb read", "kb inspect", "kb refs", "kb search", "remote"},
 		"syntax": []string{"gfm", "frontmatter", "math", "mermaid", "timeline", "badge", "keys", "critic", "tabs", "footnotes", "definition-list", "superscript", "raw-html"},
 	}
 }
@@ -46,6 +47,8 @@ func ReportError(w io.Writer, args []string, err error) int {
 	var file *fs.PathError
 	var network net.Error
 	switch {
+	case errors.Is(err, files.ErrConflict):
+		code = "conflict"
 	case errors.As(err, &f):
 		code = f.FailureCode()
 	case errors.As(err, &file), errors.As(err, &network):

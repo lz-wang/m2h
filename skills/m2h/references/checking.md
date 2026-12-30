@@ -10,6 +10,26 @@ update_date: 2026-12-28
 
 先确认检查范围和规则集。仅在用户要求修复时修改文档。
 
+## 增量检查与修复
+
+以下功能从 0.35.0 起可用。旧版请检查整个文档根目录，按诊断手动处理。
+
+```bash
+m2h check --list-rules --format json
+m2h check --explain anchor.missing
+m2h kb refs guide.md --root docs --incoming
+m2h kb refs --root docs --orphans
+m2h check docs --changed
+m2h check docs --since HEAD~3
+m2h check docs --fix --dry-run --format json
+```
+
+`refs` 可选 `--outgoing`、`--incoming`、`--impact`。孤立文档仅表示当前范围内没有其他文档指向它。远程分析需要整个根目录的读取权限。
+
+增量模式以 HEAD 或指定提交为基准，比较当前目录，包含未跟踪且未忽略的文件。仍解析整个工作区，只报告变更及受影响的引用方。忽略规则变化时检查整个目录。
+
+JSON 诊断可包含 `target`、`definitionLine` 和 `suggestion`。仅 `edit` 给出可应用的字节区间，起点从 0 开始，终点不包含在内。获得修改授权后去掉 `--dry-run`。当前仅修复文件末尾换行，写入后重新检查。不要在故意构造的错误样例上批量修复。
+
 ## 选择命令
 
 ```bash
