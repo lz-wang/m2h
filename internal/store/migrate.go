@@ -131,6 +131,7 @@ var migrations = []migration{
 			)`,
 		},
 	},
+	{version: 8, statements: []string{`ALTER TABLE annotations ADD COLUMN resolved INTEGER NOT NULL DEFAULT 0`}},
 }
 
 // latestVersion is the highest schema version this build understands.

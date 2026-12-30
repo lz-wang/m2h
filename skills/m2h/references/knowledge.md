@@ -31,3 +31,14 @@ m2h kb search "安装" --remote wiki --format json
 ```
 
 旧服务端可能返回未知权限。不要据此推断有写入权限。使用文档路径、标题和锚点注明来源。
+
+## 读者反馈
+
+```bash
+m2h kb annotations list --remote wiki --status open
+m2h kb annotations list guide.md --remote wiki
+m2h kb annotations resolve "$ID" --remote wiki --dry-run
+m2h kb annotations reopen "$ID" --remote wiki --dry-run
+```
+
+使用 0.35.0 或更高版本的客户端和服务端。新签发的 `read` 可读取授权文档的反馈和附件。旧版及临时令牌不扩权。先核对反馈的文档版本及引用文字。获得处理授权后用 `write` 令牌去掉 `--dry-run` 执行。标注失效不代表问题已经解决。

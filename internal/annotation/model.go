@@ -84,6 +84,7 @@ type Selector struct {
 // the authenticated principal that created it; DocumentHash is the
 // sha256:… of the Markdown source bytes the annotation was made against.
 type Annotation struct {
+	Resolved     bool
 	ID           string
 	RootID       string
 	DocumentPath string

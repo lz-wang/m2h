@@ -72,6 +72,7 @@ type Options struct {
 	// zero value) keeps the server stateless: no database, no login, no
 	// annotations, no tokens. Any other mode requires AuthConfig, opens the
 	// SQLite database under DataDir, and protects every document route.
+	Writers    []string
 	AuthMode   auth.Mode
 	AuthConfig *auth.Config
 	DataDir    string
@@ -180,6 +181,7 @@ func run(ctx context.Context, options Options, deps dependencies) error {
 		if err != nil {
 			return fmt.Errorf("auth mode %q: %w", normalized.AuthMode, err)
 		}
+		stack.writers = normalized.Writers
 		if err := stack.pruneShareOwners(runContext); err != nil {
 			return err
 		}
@@ -305,6 +307,14 @@ func normalizeOptions(options Options) (Options, error) {
 		return Options{}, fmt.Errorf("invalid auth mode %q: expected none, local, or ldap", options.AuthMode)
 	}
 	options.AuthMode = mode
+	if len(options.Writers) > 0 && mode == auth.ModeNone {
+		return Options{}, fmt.Errorf("--allow-write requires --auth local or ldap")
+	}
+	for _, name := range options.Writers {
+		if strings.TrimSpace(name) == "" {
+			return Options{}, fmt.Errorf("--allow-write requires a username")
+		}
+	}
 	if options.PublicURL != "" {
 		parsed, parseErr := url.Parse(options.PublicURL)
 		if parseErr != nil || parsed.Scheme == "" || parsed.Host == "" ||

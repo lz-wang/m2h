@@ -97,7 +97,7 @@ func serverFlags() []urfavecli.Flag {
 		},
 		modeFlag(),
 		widthFlag(),
-		authFlag(),
+		authFlag(), &urfavecli.StringSliceFlag{Name: "allow-write", Usage: "allow a trusted account to issue write tokens (repeatable)", Local: true},
 		dataDirFlag(),
 		globFlag(),
 		depthFlag(),
@@ -148,7 +148,7 @@ func serveAction(ctx context.Context, command *urfavecli.Command, ui fs.FS, buil
 	if err != nil {
 		return err
 	}
-	err = runServer(ctx, server.Options{
+	err = runServer(ctx, server.Options{Writers: command.StringSlice("allow-write"),
 		Inputs:     inputs,
 		BasePath:   command.String("base-path"),
 		Host:       command.String("host"),

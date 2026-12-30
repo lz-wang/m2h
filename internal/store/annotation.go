@@ -56,7 +56,7 @@ func (store *Store) ListAnnotations(ctx context.Context, rootID, documentPath st
 		SELECT id, root_id, document_path, author_id, author_name,
 			quote_exact, quote_prefix, quote_suffix,
 			position_start, position_end, heading_id, tab_id, block_hint,
-			document_hash, selector_version, comment, created_at, updated_at, color
+			document_hash, selector_version, comment, created_at, updated_at, color, resolved
 		FROM annotations
 		WHERE root_id = ? AND document_path = ?
 		ORDER BY created_at, rowid`, rootID, documentPath)
@@ -81,7 +81,7 @@ func (store *Store) GetAnnotation(ctx context.Context, id string) (annotation.An
 		SELECT id, root_id, document_path, author_id, author_name,
 			quote_exact, quote_prefix, quote_suffix,
 			position_start, position_end, heading_id, tab_id, block_hint,
-			document_hash, selector_version, comment, created_at, updated_at, color
+			document_hash, selector_version, comment, created_at, updated_at, color, resolved
 		FROM annotations WHERE id = ?`, id)
 	entry, err := scanAnnotation(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -172,7 +172,7 @@ func scanAnnotation(scanner annotationScanner) (annotation.Annotation, error) {
 		&entry.Selector.Position.Start, &entry.Selector.Position.End,
 		&headingID, &tabID, &blockHint,
 		&entry.DocumentHash, &entry.Selector.Version, &entry.Comment,
-		&entry.CreatedAt, &entry.UpdatedAt, &entry.Color)
+		&entry.CreatedAt, &entry.UpdatedAt, &entry.Color, &entry.Resolved)
 	if err != nil {
 		return annotation.Annotation{}, err
 	}
@@ -180,4 +180,33 @@ func scanAnnotation(scanner annotationScanner) (annotation.Annotation, error) {
 	entry.Selector.TabID = tabID.String
 	entry.Selector.BlockHint = blockHint.String
 	return entry, nil
+}
+
+// SetResolved changes only the review state. Repeated requests are idempotent.
+func (s *Store) SetResolved(ctx context.Context, id string, resolved bool, version int64) (bool, error) {
+	result, err := s.db.ExecContext(ctx, `UPDATE annotations SET resolved=?, updated_at=MAX(updated_at+1,?) WHERE id=? AND updated_at=?`, resolved, time.Now().UnixMilli(), id, version)
+	if err != nil {
+		return false, err
+	}
+	rows, err := result.RowsAffected()
+	return rows == 1, err
+}
+func (s *Store) Feedback(ctx context.Context, rootID string) ([]annotation.Annotation, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id,root_id,document_path,author_id,author_name,
+ quote_exact,quote_prefix,quote_suffix,position_start,position_end,heading_id,tab_id,block_hint,
+ document_hash,selector_version,comment,created_at,updated_at,color,resolved FROM annotations
+ WHERE root_id=? ORDER BY document_path,created_at,rowid`, rootID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var entries []annotation.Annotation
+	for rows.Next() {
+		a, err := scanAnnotation(rows)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, a)
+	}
+	return entries, rows.Err()
 }

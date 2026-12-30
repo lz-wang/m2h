@@ -45,7 +45,7 @@ curl -fsS \
 
 - 原文即源文件字节（含 Frontmatter）；文档路径与搜索结果的 `path` 一致，多根工作区带 `r0/`、`r1/` 前缀。
 - 标注的 Markdown 和 JSON 复制按钮会生成绑定当前文档版本的 30 分钟临时 Token，并将授权信息放入剪贴板。文档修改后读取返回 `409 Conflict`，请重新复制。
-- Token 不能读取文档附件（图片等）；如需要，请让所有者单独提供。
+- 临时令牌与旧版令牌不能读取文档附件。
 
 ## 3. 基于检索结果回答并提供来源
 
@@ -64,12 +64,17 @@ list_documents()          → GET /api/files
 ## 边界与限制
 
 - 第一版不提供 MCP Server、Embedding、向量数据库或独立 RAG 服务。
-- Token 权限为只读（`document:read`、`search:read`），不能写入标注、不能管理 Token、不能调用登录接口。
+- 旧令牌保留原有的 `document:read` 和 `search:read` 权限。所有令牌均不能管理凭据或登录。
+- 新的长期 `read` 令牌允许读取范围内的文档、标注和附件。单篇授权只包含该文档直接引用的附件。`write` 还允许更新反馈状态和发布内容。仅信任的账号可使用该权限。
 - 临时 Token 最长有效 24 小时。长期 Token 可设置有效期或选择永久有效。撤销立即生效；明文只在创建时展示一次。
 - `POST /api/tokens` 的长期 Token 可使用 `permanent: true` 创建永久凭证，不能同时提供 `expiresInDays`；响应中 `expiresAt: 0` 表示永久有效。默认有效期仍为 180 天。
 - 临时 Token 仅支持单篇文档的 `document:read` 权限；旧的超范围临时 Token 不再可用。令牌列表只显示未过期且未撤销的 Token；过期超过 7 天的临时 Token 和撤销超过 7 天的 Token 会定期清理。
 - 反向代理部署下请使用对外地址；`Authorization` 头不要放进 URL 查询参数。
 
+
+## 反馈
+
+`GET /api/feedback` 接受可选的 `path` 和 `status`。用 `GET /api/feedback/{id}` 获取最新版本。向同一路径发送 PATCH，提供 `status`（`open` 或 `resolved`）和当前 `updatedAt`。并发修改返回 409。接口仅更新解决状态，保留原评论、选区和文档版本。
 
 ## 按文档日期浏览
 

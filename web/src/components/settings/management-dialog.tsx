@@ -16,6 +16,7 @@ export function ManagementDialog({
   reader,
   annotationsEnabled,
   tokensEnabled,
+  canWrite = false,
   sharesEnabled,
 }: {
   open: boolean;
@@ -23,6 +24,7 @@ export function ManagementDialog({
   reader: ReaderPreferences;
   annotationsEnabled: boolean;
   tokensEnabled: boolean;
+  canWrite?: boolean;
   sharesEnabled: boolean;
 }) {
   return (
@@ -68,7 +70,7 @@ export function ManagementDialog({
           </Tabs.Panel>
           {tokensEnabled ? (
             <Tabs.Panel value="tokens" keepMounted className={panelClassName}>
-              <TokenSettings />
+              <TokenSettings canWrite={canWrite} />
             </Tabs.Panel>
           ) : null}
           {sharesEnabled ? (
