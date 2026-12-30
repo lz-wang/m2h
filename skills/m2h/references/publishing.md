@@ -8,6 +8,8 @@ update_date: 2026-12-30
 
 # 预览与导出
 
+从 0.35.0 起，使用 `m2h export README.md --dry-run --format json` 验证导出并查看目标路径。该操作不写文件。
+
 预览用于检查阅读体验。交付 HTML 时还需从最终路径单独打开产物。
 
 ## 本地预览

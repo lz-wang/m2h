@@ -41,7 +41,7 @@ func New(buildVersion string, ui fs.FS, stdout, stderr io.Writer) (*Command, err
 		Writer:      stdout,
 		ErrWriter:   stderr,
 		Flags: append(
-			serverFlags(),
+			serverFlags(), formatFlag(),
 			&urfavecli.BoolFlag{
 				Name:    "version",
 				Aliases: []string{"v"},
@@ -57,7 +57,13 @@ func New(buildVersion string, ui fs.FS, stdout, stderr io.Writer) (*Command, err
 	}
 	command.Action = func(ctx context.Context, current *urfavecli.Command) error {
 		if current.Bool("version") {
+			if current.String("format") == "json" {
+				return output(current, capabilities(info.String()))
+			}
 			return info.Write(current.Writer)
+		}
+		if current.IsSet("format") {
+			return fmt.Errorf("Error: unknown option")
 		}
 		return serveAction(ctx, current, ui, info.String())
 	}
@@ -93,13 +99,13 @@ func serverFlags() []urfavecli.Flag {
 		widthFlag(),
 		authFlag(),
 		dataDirFlag(),
-		&urfavecli.StringFlag{Name: "glob", Usage: "match Markdown paths with a doublestar glob", Local: true},
-		&urfavecli.IntFlag{Name: "depth", Aliases: []string{"d"}, Value: defaultDepth, Usage: "maximum directory recursion depth", Local: true},
+		globFlag(),
+		depthFlag(),
 		&urfavecli.BoolWithInverseFlag{Name: "open", Value: true, Usage: "open the default browser after listening", Local: true},
 		&urfavecli.BoolWithInverseFlag{Name: "cdn", Value: false, Usage: "load WebUI rich-content dependencies from jsDelivr CDN", Local: true},
 		&urfavecli.BoolWithInverseFlag{Name: "toc", Value: defaultTOC, Usage: "show the document table of contents", Local: true},
-		&urfavecli.BoolWithInverseFlag{Name: "gitignore", Value: true, Usage: "respect .gitignore files within directory roots", Local: true},
-		&urfavecli.BoolWithInverseFlag{Name: "hidden", Value: false, Usage: "include hidden files and directories", Local: true},
+		ignoreFlag(),
+		hiddenFlag(),
 	}
 }
 
@@ -187,7 +193,7 @@ func exportCommand() *urfavecli.Command {
 // exportFlags returns the Markdown-to-HTML options for the export subcommand.
 func exportFlags() []urfavecli.Flag {
 	return []urfavecli.Flag{
-		&urfavecli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "write to an HTML file", Local: true},
+		formatFlag(), dryRunFlag(), &urfavecli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "write to an HTML file", Local: true},
 		modeFlag(),
 		widthFlag(),
 		&urfavecli.BoolFlag{
@@ -201,7 +207,7 @@ func exportFlags() []urfavecli.Flag {
 var runExport = export.Run
 
 func exportAction(ctx context.Context, command *urfavecli.Command) error {
-	if command.Args().Len() == 0 {
+	if command.Args().Len() == 0 && command.NumFlags() == 0 {
 		return urfavecli.ShowCommandHelp(ctx, command.Root(), command.Name)
 	}
 	if command.Args().Len() != 1 {
@@ -212,13 +218,20 @@ func exportAction(ctx context.Context, command *urfavecli.Command) error {
 		Output: command.String("output"),
 		Mode:   markdown.Mode(command.String("mode")),
 		Width:  markdown.Width(command.String("width")),
-		Force:  command.Bool("force"),
+		Force:  command.Bool("force"), DryRun: command.Bool("dry-run"),
 	})
 	if err == nil || strings.HasPrefix(err.Error(), "Error:") {
 		if err != nil {
 			return err
 		}
-		if _, err := fmt.Fprintf(command.Root().Writer, "Wrote %s\n", result.Output); err != nil {
+		if command.String("format") == "json" {
+			return output(command, map[string]any{"output": result.Output, "dryRun": command.Bool("dry-run")})
+		}
+		verb := "Wrote"
+		if command.Bool("dry-run") {
+			verb = "Would write"
+		}
+		if _, err := fmt.Fprintf(command.Root().Writer, "%s %s\n", verb, result.Output); err != nil {
 			return fmt.Errorf("Error: write export result: %w", err)
 		}
 		return nil

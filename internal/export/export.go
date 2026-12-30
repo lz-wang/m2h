@@ -22,7 +22,8 @@ type Options struct {
 	Width  markdown.Width
 	// Force replaces an existing output file; without it an existing output is
 	// an error.
-	Force bool
+	Force  bool
+	DryRun bool
 }
 
 // Result reports the HTML file produced by a successful export.
@@ -92,6 +93,9 @@ func Run(ctx context.Context, options Options) (Result, error) {
 	page, err := buildPage(options.Mode, options.Width, rendered)
 	if err != nil {
 		return Result{}, fmt.Errorf("build HTML page for %q: %w", source, err)
+	}
+	if options.DryRun {
+		return Result{Output: destination}, nil
 	}
 	if err := writeAtomic(destination, []byte(page), 0o644); err != nil {
 		return Result{}, fmt.Errorf("write HTML %q: %w", destination, err)

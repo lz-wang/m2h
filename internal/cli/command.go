@@ -19,15 +19,20 @@ type Command struct {
 func (command *Command) Run(ctx context.Context, args []string) error {
 	// urfave normalizes both --toc and --toc=true to the same boolean before
 	// flag validators run. Inspect tokens first to keep TOC a valueless switch.
+	positional := false
 	for index := 1; index < len(args); index++ {
 		argument := strings.TrimSpace(args[index])
 		if argument == "--" || argument == "-" {
 			break
 		}
 		if !strings.HasPrefix(argument, "-") {
-			if command.root.Command(argument) != nil {
+			if !positional && command.root.Command(argument) != nil {
+				if index != 1 {
+					return fmt.Errorf("Error: place options after the subcommand %s", argument)
+				}
 				break // Subcommands enforce their own flag contracts.
 			}
+			positional = true
 			continue
 		}
 		if !strings.HasPrefix(argument, "--") && !unicode.IsLetter(rune(argument[1])) {
