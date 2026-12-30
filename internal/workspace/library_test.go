@@ -1,11 +1,12 @@
 package workspace
 
 import (
-	"github.com/lz-wang/m2h/internal/files"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/lz-wang/m2h/internal/files"
 )
 
 func TestLocal(t *testing.T) {

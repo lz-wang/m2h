@@ -18,6 +18,7 @@ type Edge struct {
 	Directory string `json:"-"`
 	Canonical string `json:"-"`
 }
+
 type Graph struct {
 	Documents []string          `json:"documents"`
 	Edges     []Edge            `json:"edges"`
@@ -135,6 +136,7 @@ func changedFiles(ctx context.Context, root, since string) (map[string]bool, err
 	}
 	return changes, nil
 }
+
 func (g Graph) filter(result *Result, scope documentScope, changed map[string]bool) {
 	affected := g.Affected(changed)
 	keep := map[string]bool{}

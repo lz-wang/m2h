@@ -191,6 +191,7 @@ func (s *Store) SetResolved(ctx context.Context, id string, resolved bool, versi
 	rows, err := result.RowsAffected()
 	return rows == 1, err
 }
+
 func (s *Store) Feedback(ctx context.Context, rootID string) ([]annotation.Annotation, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id,root_id,document_path,author_id,author_name,
  quote_exact,quote_prefix,quote_suffix,position_start,position_end,heading_id,tab_id,block_hint,

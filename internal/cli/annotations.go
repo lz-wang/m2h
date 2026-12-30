@@ -5,8 +5,9 @@ import (
 	"errors"
 	"net/url"
 
-	"github.com/lz-wang/m2h/internal/remote"
 	u "github.com/urfave/cli/v3"
+
+	"github.com/lz-wang/m2h/internal/remote"
 )
 
 func annotationsCommand() *u.Command {
@@ -19,6 +20,7 @@ func annotationsCommand() *u.Command {
 		leaf("resolve", "mark feedback resolved", "ID", annotationsAction, server(), revision(), dryRunFlag()),
 		leaf("reopen", "return feedback to open", "ID", annotationsAction, server(), revision(), dryRunFlag()))
 }
+
 func annotationsAction(ctx context.Context, c *u.Command) error {
 	name, p := c.String("remote"), c.Args().First()
 	if !remote.ValidName(name) {
