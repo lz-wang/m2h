@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 )
@@ -21,12 +20,10 @@ const (
 	TokenPersistent TokenKind = "persistent"
 )
 
-// Legacy grants remain distinct from read and write.
+// Write includes all read access within the same resource.
 const (
-	PermissionRead         = "read"
-	PermissionWrite        = "write"
-	PermissionDocumentRead = "document:read"
-	PermissionSearchRead   = "search:read"
+	PermissionRead  = "read"
+	PermissionWrite = "write"
 )
 
 // Resource types scope a token's reach: every published document, one
@@ -39,8 +36,8 @@ const (
 
 // TokenScope is the authorization envelope of one token.
 type TokenScope struct {
-	Permissions []string `json:"permissions"`
-	Resource    struct {
+	Permission string `json:"permission"`
+	Resource   struct {
 		Type   string `json:"type"`
 		RootID string `json:"rootId,omitempty"`
 		Path   string `json:"path,omitempty"`
@@ -68,50 +65,42 @@ func ParseTokenScope(payload []byte) (TokenScope, error) {
 	if err := json.Unmarshal(payload, &scope); err != nil {
 		return TokenScope{}, fmt.Errorf("%w: malformed JSON", ErrInvalidScope)
 	}
-	if len(scope.Permissions) == 0 {
-		return TokenScope{}, fmt.Errorf("%w: at least one permission is required", ErrInvalidScope)
-	}
-	seen := make(map[string]bool, len(scope.Permissions))
-	for _, permission := range scope.Permissions {
-		if permission == PermissionRead || permission == PermissionWrite {
-			if len(scope.Permissions) != 1 {
-				return TokenScope{}, fmt.Errorf("%w: choose read or write", ErrInvalidScope)
-			}
-			continue
-		}
-		if permission != PermissionDocumentRead && permission != PermissionSearchRead {
-			return TokenScope{}, fmt.Errorf("%w: unknown permission %q", ErrInvalidScope, permission)
-		}
-		if seen[permission] {
-			return TokenScope{}, fmt.Errorf("%w: duplicate permission %q", ErrInvalidScope, permission)
-		}
-		seen[permission] = true
+	return scope, scope.Validate()
+}
+
+func (scope TokenScope) Validate() error {
+	if scope.Permission != PermissionRead && scope.Permission != PermissionWrite {
+		return fmt.Errorf("%w: choose read or write", ErrInvalidScope)
 	}
 	switch scope.Resource.Type {
 	case ResourceAllPublished:
 		if scope.Resource.RootID != "" || scope.Resource.Path != "" {
-			return TokenScope{}, fmt.Errorf("%w: all_published takes no resource ids", ErrInvalidScope)
+			return fmt.Errorf("%w: all_published takes no resource ids", ErrInvalidScope)
 		}
 	case ResourceRoot:
 		if scope.Resource.RootID == "" || scope.Resource.Path != "" {
-			return TokenScope{}, fmt.Errorf("%w: root scope requires rootId", ErrInvalidScope)
+			return fmt.Errorf("%w: root scope requires rootId", ErrInvalidScope)
 		}
 	case ResourceDocument:
 		if scope.Resource.RootID == "" || scope.Resource.Path == "" {
-			return TokenScope{}, fmt.Errorf("%w: document scope requires rootId and path", ErrInvalidScope)
+			return fmt.Errorf("%w: document scope requires rootId and path", ErrInvalidScope)
 		}
 	default:
-		return TokenScope{}, fmt.Errorf("%w: unknown resource type %q", ErrInvalidScope, scope.Resource.Type)
+		return fmt.Errorf("%w: unknown resource type %q", ErrInvalidScope, scope.Resource.Type)
 	}
-	return scope, nil
+	return nil
 }
 
-// Allows reports whether the scope grants one permission.
+// Allows reports effective access within the selected resource.
 func (scope TokenScope) Allows(permission string) bool {
-	if len(scope.Permissions) == 1 && (scope.Permissions[0] == PermissionRead || scope.Permissions[0] == PermissionWrite) {
-		return permission == PermissionRead || permission == PermissionDocumentRead || permission == PermissionSearchRead || permission == PermissionWrite && scope.Permissions[0] == PermissionWrite
+	switch permission {
+	case PermissionRead:
+		return scope.Permission == PermissionRead || scope.Permission == PermissionWrite
+	case PermissionWrite:
+		return scope.Permission == PermissionWrite
+	default:
+		return false
 	}
-	return slices.Contains(scope.Permissions, permission)
 }
 
 // CoversDocument reports whether the scope reaches one root-relative
@@ -139,14 +128,9 @@ func MarshalScope(scope TokenScope) (string, error) {
 	return string(encoded), nil
 }
 
-// UnmarshalScope decodes a stored scope; a scope that was valid when
-// written stays valid now (unknown parts were rejected at creation).
+// UnmarshalScope validates stored credentials against the current policy.
 func UnmarshalScope(raw string) (TokenScope, error) {
-	var scope TokenScope
-	if err := json.Unmarshal([]byte(raw), &scope); err != nil {
-		return TokenScope{}, fmt.Errorf("stored token scope: %w", err)
-	}
-	return scope, nil
+	return ParseTokenScope([]byte(raw))
 }
 
 // TokenKindBounds returns the default and maximum lifetime of one kind.

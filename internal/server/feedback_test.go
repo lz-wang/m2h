@@ -13,7 +13,7 @@ import (
 
 func issue(t *testing.T, f *annotationFixture, permission string, resource map[string]any, want int) string {
 	t.Helper()
-	status, tok := (&tokenFixture{f.authedTestServer}).createTokenViaSession(t, f.alice, map[string]any{"kind": "persistent", "name": "agent", "scope": map[string]any{"permissions": []string{permission}, "resource": resource}})
+	status, tok := (&tokenFixture{f.authedTestServer}).createTokenViaSession(t, f.alice, map[string]any{"kind": "persistent", "name": "agent", "scope": map[string]any{"permission": permission, "resource": resource}})
 	if status != want {
 		t.Fatalf("create %q = %d", permission, status)
 	}
@@ -39,13 +39,8 @@ func TestFeedbackWorkflow(t *testing.T) {
 	all := map[string]any{"type": "all_published"}
 	issue(t, f, "write", all, 403)
 	f.stack.writers = []string{"alice"}
-	legacy := issue(t, f, "document:read", all, 201)
-	for _, path := range []string{"/api/feedback", "/assets/asset.txt", "/api/annotations?path=guide.md", "/api/search?q=Guide"} {
-		callAgent(t, f, legacy, "GET", path, nil, 403)
-	}
-	if info := string(callAgent(t, f, legacy, "GET", "/api/capabilities", nil, 200)); strings.Contains(info, "search") || strings.Contains(info, `"publish"`) {
-		t.Fatal(info)
-	}
+	issue(t, f, "document:read", all, 400)
+	issue(t, f, "search:read", all, 400)
 	read := issue(t, f, "read", all, 201)
 	write := issue(t, f, "write", all, 201)
 	grant := map[string]any{"type": "document", "rootId": f.document.Ref.RootID, "path": "guide.md"}

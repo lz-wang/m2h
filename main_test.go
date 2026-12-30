@@ -28,7 +28,7 @@ func TestRunReturnsExitCodeAndRoutesOutput(t *testing.T) {
 		{
 			name:       "unknown option",
 			args:       []string{"m2h", "--unknown"},
-			wantCode:   1,
+			wantCode:   2,
 			wantStderr: "Error: unknown option\n",
 		},
 	}
@@ -268,8 +268,8 @@ func TestRunRejectsInvalidInjectedVersion(t *testing.T) {
 
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
-	if got := run([]string{"m2h", "--version"}, nil, &stdout, &stderr); got != 1 {
-		t.Fatalf("run() exit code = %d, want 1", got)
+	if got := run([]string{"m2h", "--version"}, nil, &stdout, &stderr); got != 2 {
+		t.Fatalf("run() exit code = %d, want 2", got)
 	}
 	if !bytes.Contains(stderr.Bytes(), []byte("invalid m2h version")) {
 		t.Fatalf("stderr = %q, want invalid version error", stderr.String())

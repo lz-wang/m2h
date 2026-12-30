@@ -23,7 +23,7 @@ func TestScopedFilesHideOtherRoots(t *testing.T) {
 	workspace.roots[1].identity = "second"
 	for _, kind := range []string{auth.ResourceRoot, auth.ResourceDocument} {
 		t.Run(kind, func(t *testing.T) {
-			scope := auth.TokenScope{Permissions: []string{auth.PermissionDocumentRead}}
+			scope := auth.TokenScope{Permission: auth.PermissionRead}
 			scope.Resource.Type, scope.Resource.RootID = kind, "first"
 			if kind == auth.ResourceDocument {
 				scope.Resource.Path = "README.md"
@@ -124,8 +124,8 @@ func TestTokenCreateListRevoke(t *testing.T) {
 		"kind": "persistent",
 		"name": "llm-agent",
 		"scope": map[string]any{
-			"permissions": []string{"document:read", "search:read"},
-			"resource":    map[string]any{"type": "all_published"},
+			"permission": "read",
+			"resource":   map[string]any{"type": "all_published"},
 		},
 	})
 	if status != http.StatusCreated {
@@ -192,18 +192,18 @@ func TestTokenCreateValidation(t *testing.T) {
 		name string
 		body map[string]any
 	}{
-		{name: "unknown kind", body: map[string]any{"kind": "eternal", "name": "x", "scope": map[string]any{"permissions": []string{"document:read"}, "resource": map[string]any{"type": "all_published"}}}},
-		{name: "empty name", body: map[string]any{"kind": "persistent", "name": " ", "scope": map[string]any{"permissions": []string{"document:read"}, "resource": map[string]any{"type": "all_published"}}}},
+		{name: "unknown kind", body: map[string]any{"kind": "eternal", "name": "x", "scope": map[string]any{"permission": "read", "resource": map[string]any{"type": "all_published"}}}},
+		{name: "empty name", body: map[string]any{"kind": "persistent", "name": " ", "scope": map[string]any{"permission": "read", "resource": map[string]any{"type": "all_published"}}}},
 		{name: "out-of-range expiry", body: map[string]any{
 			"kind": "temporary", "name": "x", "expiresInDays": 30,
-			"scope": map[string]any{"permissions": []string{"document:read"}, "resource": map[string]any{"type": "all_published"}},
+			"scope": map[string]any{"permission": "read", "resource": map[string]any{"type": "all_published"}},
 		}},
-		{name: "bad scope", body: map[string]any{"kind": "persistent", "name": "x", "scope": map[string]any{"permissions": []string{"document:write"}, "resource": map[string]any{"type": "all_published"}}}},
-		{name: "temporary all documents", body: map[string]any{"kind": "temporary", "name": "x", "scope": map[string]any{"permissions": []string{"document:read"}, "resource": map[string]any{"type": "all_published"}}}},
-		{name: "temporary search permission", body: map[string]any{"kind": "temporary", "name": "x", "scope": map[string]any{"permissions": []string{"document:read", "search:read"}, "resource": map[string]any{"type": "document", "rootId": "root", "path": "guide.md"}}}},
+		{name: "bad scope", body: map[string]any{"kind": "persistent", "name": "x", "scope": map[string]any{"permission": "admin", "resource": map[string]any{"type": "all_published"}}}},
+		{name: "temporary all documents", body: map[string]any{"kind": "temporary", "name": "x", "scope": map[string]any{"permission": "read", "resource": map[string]any{"type": "all_published"}}}},
+		{name: "temporary write permission", body: map[string]any{"kind": "temporary", "name": "x", "scope": map[string]any{"permission": "write", "resource": map[string]any{"type": "document", "rootId": "root", "path": "guide.md"}}}},
 		{name: "unknown document scope", body: map[string]any{"kind": "persistent", "name": "x", "scope": map[string]any{
-			"permissions": []string{"document:read"},
-			"resource":    map[string]any{"type": "document", "rootId": "nope", "path": "a.md"},
+			"permission": "read",
+			"resource":   map[string]any{"type": "document", "rootId": "nope", "path": "a.md"},
 		}}},
 	}
 	for _, test := range tests {
@@ -218,7 +218,7 @@ func TestTokenCreateValidation(t *testing.T) {
 func TestPermanentTokenLifecycle(t *testing.T) {
 	fixture := newTokenFixture(t)
 	alice := fixture.loginAs(t, "alice", "password-1")
-	status, token := fixture.createTokenViaSession(t, alice, map[string]any{"kind": "persistent", "name": "permanent", "permanent": true, "scope": map[string]any{"permissions": []string{"document:read"}, "resource": map[string]any{"type": "all_published"}}})
+	status, token := fixture.createTokenViaSession(t, alice, map[string]any{"kind": "persistent", "name": "permanent", "permanent": true, "scope": map[string]any{"permission": "read", "resource": map[string]any{"type": "all_published"}}})
 	if status != http.StatusCreated || token.ExpiresAt != 0 {
 		t.Fatalf("created = %d %+v", status, token)
 	}
@@ -229,7 +229,7 @@ func TestPermanentTokenLifecycle(t *testing.T) {
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("permanent token status = %d", response.StatusCode)
 	}
-	status, _ = fixture.createTokenViaSession(t, alice, map[string]any{"kind": "temporary", "name": "bad", "permanent": true, "scope": map[string]any{"permissions": []string{"document:read"}, "resource": map[string]any{"type": "all_published"}}})
+	status, _ = fixture.createTokenViaSession(t, alice, map[string]any{"kind": "temporary", "name": "bad", "permanent": true, "scope": map[string]any{"permission": "read", "resource": map[string]any{"type": "all_published"}}})
 	if status != http.StatusBadRequest {
 		t.Fatalf("permanent temporary token = %d", status)
 	}
@@ -258,11 +258,11 @@ func TestBearerAuthorization(t *testing.T) {
 		return created.Secret
 	}
 	allScope := map[string]any{
-		"permissions": []string{"document:read", "search:read"},
-		"resource":    map[string]any{"type": "all_published"},
+		"permission": "read",
+		"resource":   map[string]any{"type": "all_published"},
 	}
 	documentScope := map[string]any{
-		"permissions": []string{"document:read"},
+		"permission": "read",
 		"resource": map[string]any{
 			"type":   "document",
 			"rootId": fixtureDocumentRef(t, fixture).RootID,
@@ -287,8 +287,8 @@ func TestBearerAuthorization(t *testing.T) {
 	t.Run("literal percent filename keeps its document scope", func(t *testing.T) {
 		writeTestFile(t, fixture.docsDir+"/%67uide.md", "# Literal")
 		secret := mint(t, map[string]any{
-			"permissions": []string{"document:read"},
-			"resource":    map[string]any{"type": "document", "rootId": fixtureDocumentRef(t, fixture).RootID, "path": "%67uide.md"},
+			"permission": "read",
+			"resource":   map[string]any{"type": "document", "rootId": fixtureDocumentRef(t, fixture).RootID, "path": "%67uide.md"},
 		})
 		for _, prefix := range []string{"/api/document?path=", "/api/file-metadata?path=", "/raw/"} {
 			for path, want := range map[string]int{"%2567uide.md": http.StatusOK, "guide.md": http.StatusForbidden} {
@@ -346,6 +346,15 @@ func TestBearerAuthorization(t *testing.T) {
 	t.Run("content-bound token 409s after edit", func(t *testing.T) {
 		hash := fixtureDocumentHash(t, fixture)
 		secret := mint(t, documentScope, map[string]any{"documentHash": hash})
+		for _, path := range []string{"/api/search?q=body", "/api/feedback", "/api/annotations?path=guide.md", "/assets/asset.txt", "/api/refs"} {
+			req, _ := http.NewRequest("GET", fixture.server.URL+path, nil)
+			req.Header.Set("Authorization", "Bearer "+secret)
+			res := fixture.do(req)
+			res.Body.Close()
+			if res.StatusCode != 403 {
+				t.Fatal(path, res.StatusCode)
+			}
+		}
 		read, _ := http.NewRequest(http.MethodGet, fixture.server.URL+"/raw/guide.md", nil)
 		read.Header.Set("Authorization", "Bearer "+secret)
 		if response := fixture.do(read); response.StatusCode != http.StatusOK {
@@ -380,12 +389,12 @@ func TestBearerAuthorization(t *testing.T) {
 		}
 	})
 
-	t.Run("tokens never touch annotations, read or write", func(t *testing.T) {
+	t.Run("read tokens may view but not edit annotations", func(t *testing.T) {
 		secret := mint(t, allScope)
 		annotations, _ := http.NewRequest(http.MethodGet, fixture.server.URL+"/api/annotations?path=guide.md", nil)
 		annotations.Header.Set("Authorization", "Bearer "+secret)
-		if response := fixture.do(annotations); response.StatusCode != http.StatusForbidden {
-			t.Fatalf("annotation read via bearer = %d, want 403 — shared review comments are session-only", response.StatusCode)
+		if response := fixture.do(annotations); response.StatusCode != http.StatusOK {
+			t.Fatalf("annotation read via bearer = %d, want 200", response.StatusCode)
 		}
 		create, _ := http.NewRequest(http.MethodPost, fixture.server.URL+"/api/annotations",
 			bytes.NewReader([]byte("{}")))
@@ -395,11 +404,11 @@ func TestBearerAuthorization(t *testing.T) {
 		}
 	})
 
-	t.Run("tokens cannot read attachments", func(t *testing.T) {
+	t.Run("read tokens can fetch in-scope attachments", func(t *testing.T) {
 		secret := mint(t, allScope)
 		asset, _ := http.NewRequest(http.MethodGet, fixture.server.URL+"/assets/asset.txt", nil)
 		asset.Header.Set("Authorization", "Bearer "+secret)
-		if response := fixture.do(asset); response.StatusCode != http.StatusForbidden {
+		if response := fixture.do(asset); response.StatusCode != http.StatusOK {
 			t.Fatalf("asset read via bearer = %d", response.StatusCode)
 		}
 	})
@@ -502,8 +511,8 @@ func TestTokenExpiryEnforcedOnWire(t *testing.T) {
 		"kind": "temporary",
 		"name": "share",
 		"scope": map[string]any{
-			"permissions": []string{"document:read"},
-			"resource":    map[string]any{"type": "document", "rootId": ref.RootID, "path": "guide.md"},
+			"permission": "read",
+			"resource":   map[string]any{"type": "document", "rootId": ref.RootID, "path": "guide.md"},
 		},
 	})
 	if status != http.StatusCreated {
@@ -531,7 +540,7 @@ func TestScopedSearchFiltersInsideTheScan(t *testing.T) {
 		"kind": "persistent",
 		"name": "doc-token",
 		"scope": map[string]any{
-			"permissions": []string{"document:read", "search:read"},
+			"permission": "read",
 			"resource": map[string]any{
 				"type": "document", "rootId": ref.RootID, "path": "guide.md",
 			},
@@ -614,8 +623,8 @@ func TestTokenScopeFilterBranches(t *testing.T) {
 		"kind": "persistent",
 		"name": "scoped",
 		"scope": map[string]any{
-			"permissions": []string{"document:read"},
-			"resource":    map[string]any{"type": "document", "rootId": ref.RootID, "path": "guide.md"},
+			"permission": "read",
+			"resource":   map[string]any{"type": "document", "rootId": ref.RootID, "path": "guide.md"},
 		},
 	})
 	if status != http.StatusCreated {
@@ -685,8 +694,8 @@ func TestTokenRouteEdges(t *testing.T) {
 		"kind": "persistent",
 		"name": "edges",
 		"scope": map[string]any{
-			"permissions": []string{"document:read"},
-			"resource":    map[string]any{"type": "document", "rootId": ref.RootID, "path": "guide.md"},
+			"permission": "read",
+			"resource":   map[string]any{"type": "document", "rootId": ref.RootID, "path": "guide.md"},
 		},
 	})
 	if status != http.StatusCreated {
@@ -707,10 +716,9 @@ func TestTokenRouteEdges(t *testing.T) {
 		t.Fatalf("out-of-scope metadata = %d, want 403", response.StatusCode)
 	}
 
-	// Annotations are session-only for tokens, whatever the scope: the
-	// listing is a human review surface, not part of document reading.
-	if response := fixture.do(bearer(http.MethodGet, "/api/annotations?path=guide.md")); response.StatusCode != http.StatusForbidden {
-		t.Fatalf("in-scope annotations = %d, want 403", response.StatusCode)
+	// Annotation listings have the same scope as the source document.
+	if response := fixture.do(bearer(http.MethodGet, "/api/annotations?path=guide.md")); response.StatusCode != http.StatusOK {
+		t.Fatalf("in-scope annotations = %d, want 200", response.StatusCode)
 	}
 	if response := fixture.do(bearer(http.MethodGet, "/api/annotations?path=foreign.md")); response.StatusCode != http.StatusForbidden {
 		t.Fatalf("out-of-scope annotations = %d, want 403", response.StatusCode)
@@ -785,12 +793,12 @@ func TestFilesExposeTokenScopeRootId(t *testing.T) {
 	// Both restricted scopes mint from the listing's identity.
 	for name, scope := range map[string]map[string]any{
 		"root": {
-			"permissions": []string{"document:read"},
-			"resource":    map[string]any{"type": "root", "rootId": root.RootID},
+			"permission": "read",
+			"resource":   map[string]any{"type": "root", "rootId": root.RootID},
 		},
 		"document": {
-			"permissions": []string{"document:read"},
-			"resource":    map[string]any{"type": "document", "rootId": root.RootID, "path": "guide.md"},
+			"permission": "read",
+			"resource":   map[string]any{"type": "document", "rootId": root.RootID, "path": "guide.md"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -815,8 +823,8 @@ func TestCreateRootScopedToken(t *testing.T) {
 		"kind": "persistent",
 		"name": "root-token",
 		"scope": map[string]any{
-			"permissions": []string{"document:read"},
-			"resource":    map[string]any{"type": "root", "rootId": ref.RootID},
+			"permission": "read",
+			"resource":   map[string]any{"type": "root", "rootId": ref.RootID},
 		},
 	})
 	if status != http.StatusCreated {
@@ -835,7 +843,7 @@ func TestCreateRootScopedToken(t *testing.T) {
 		"kind": "persistent",
 		"name": "doc-token",
 		"scope": map[string]any{
-			"permissions": []string{"document:read"},
+			"permission": "read",
 			"resource": map[string]any{
 				"type": "document", "rootId": ref.RootID, "path": "./guide.md",
 			},
@@ -862,8 +870,8 @@ func TestBearerCannotProbeDeepLinkExistence(t *testing.T) {
 		"kind": "persistent",
 		"name": "doc-only",
 		"scope": map[string]any{
-			"permissions": []string{"document:read"},
-			"resource":    map[string]any{"type": "document", "rootId": ref.RootID, "path": "guide.md"},
+			"permission": "read",
+			"resource":   map[string]any{"type": "document", "rootId": ref.RootID, "path": "guide.md"},
 		},
 	})
 	if status != http.StatusCreated {
@@ -888,8 +896,8 @@ func TestContentBoundTokenCoversMetadata(t *testing.T) {
 		"kind": "temporary",
 		"name": "share",
 		"scope": map[string]any{
-			"permissions": []string{"document:read"},
-			"resource":    map[string]any{"type": "document", "rootId": ref.RootID, "path": "guide.md"},
+			"permission": "read",
+			"resource":   map[string]any{"type": "document", "rootId": ref.RootID, "path": "guide.md"},
 		},
 		"documentHash": hash,
 	})

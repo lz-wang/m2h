@@ -551,7 +551,7 @@ export async function reanchorAnnotation(
 
 // API token wire types.
 export interface TokenScopeData {
-  permissions: string[];
+  permission: "read" | "write";
   resource: {
     type: "all_published" | "root" | "document";
     rootId?: string;
@@ -582,7 +582,7 @@ function parseTokenItem(value: unknown): TokenItem {
     typeof value.expiresAt !== "number" ||
     typeof value.lastUsedAt !== "number" ||
     !isRecord(value.scope) ||
-    !Array.isArray(value.scope.permissions) ||
+    (value.scope.permission !== "read" && value.scope.permission !== "write") ||
     !isRecord(value.scope.resource)
   ) {
     throw new Error("令牌响应格式无效");
@@ -596,9 +596,7 @@ function parseTokenItem(value: unknown): TokenItem {
     name: value.name,
     kind: value.kind === "temporary" ? "temporary" : "persistent",
     scope: {
-      permissions: value.scope.permissions.filter(
-        (item): item is string => typeof item === "string",
-      ),
+      permission: value.scope.permission,
       resource: {
         type: resource.type as TokenScopeData["resource"]["type"],
       },

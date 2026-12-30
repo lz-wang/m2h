@@ -16,9 +16,9 @@ update_date: 2026-12-30
 
 从 0.35.0 起可使用 [知识库命令](https://github.com/lz-wang/m2h/blob/main/skills/m2h/references/knowledge.md)。本地默认使用当前目录。远程地址包含部署子路径。`remote add` 默认匿名访问。对启用认证的站点，用 `--token-env` 指定存有 Token 的环境变量名。配置位于系统用户配置目录的 `m2h/remotes.json`。可用 `M2H_CONFIG_DIR` 指定配置目录。将配置保存在文档根之外。使用 `m2h remote remove wiki` 移除配置，服务端凭据仍然有效。
 
-`GET /api/capabilities` 返回版本、语法、功能、权限和凭据范围。新版读写令牌可通过 `roots` 查看有权访问的目录及持久标识。旧版服务端回退到 `/api/config`，无法确认的权限标记为 `unknown`。
+`GET /api/capabilities` 返回版本、语法、功能、权限和凭据范围。长期令牌可通过 `roots` 查看有权访问的目录及持久标识。服务端不支持该接口或拒绝访问时，命令直接返回错误。
 
-选项放在具体操作后。`--format json` 将结果写入标准输出，调用失败时将错误对象写入标准错误。退出码 0 表示成功，1 表示检查发现问题或旧版文本模式失败，2 表示参数无效，3 表示执行失败，4 表示认证或权限错误，5 表示版本冲突。仅在确认有重试条件时重试。
+选项放在具体操作后。`--format json` 将结果写入标准输出，调用失败时将错误对象写入标准错误。退出码 0 表示成功，1 表示检查未通过，2 表示参数无效，3 表示执行失败，4 表示认证或权限错误，5 表示版本冲突。仅在确认有重试条件时重试。
 
 ```bash
 m2h remote add wiki https://docs.example.com --token-env M2H_WIKI_TOKEN
@@ -54,7 +54,7 @@ curl -fsS \
 
 - 原文即源文件字节（含 Frontmatter）；文档路径与搜索结果的 `path` 一致，多根工作区带 `r0/`、`r1/` 前缀。
 - 标注的 Markdown 和 JSON 复制按钮会生成绑定当前文档版本的 30 分钟临时 Token，并将授权信息放入剪贴板。文档修改后读取返回 `409 Conflict`，请重新复制。
-- 临时令牌与旧版令牌不能读取文档附件。
+- 临时令牌只适用于指定文档，不能搜索、读取附件或查看反馈。
 
 ## 3. 基于检索结果回答并提供来源
 
@@ -73,11 +73,11 @@ list_documents()          → GET /api/files
 ## 边界与限制
 
 - 第一版不提供 MCP Server、Embedding、向量数据库或独立 RAG 服务。
-- 旧令牌保留原有的 `document:read` 和 `search:read` 权限。所有令牌均不能管理凭据或登录。
-- 新的长期 `read` 令牌允许读取范围内的文档、标注和附件。单篇授权只包含该文档直接引用的附件。`write` 还允许更新反馈状态和发布内容。仅信任的账号可使用该权限。
+- 令牌由服务端签发。`POST /api/tokens` 的 `scope.permission` 只接受 `read` 或 `write`。升级前创建的令牌需重新签发。所有令牌均不能管理凭据或登录。
+- 长期 `read` 令牌允许读取范围内的文档、标注和附件。单篇授权只包含该文档直接引用的附件。`write` 还允许更新反馈状态和发布内容。仅信任的账号可使用该权限。
 - 临时 Token 最长有效 24 小时。长期 Token 可设置有效期或选择永久有效。撤销立即生效；明文只在创建时展示一次。
 - `POST /api/tokens` 的长期 Token 可使用 `permanent: true` 创建永久凭证，不能同时提供 `expiresInDays`；响应中 `expiresAt: 0` 表示永久有效。默认有效期仍为 180 天。
-- 临时 Token 仅支持单篇文档的 `document:read` 权限；旧的超范围临时 Token 不再可用。令牌列表只显示未过期且未撤销的 Token；过期超过 7 天的临时 Token 和撤销超过 7 天的 Token 会定期清理。
+- 临时 Token 仅支持单篇文档的 `read` 权限。令牌列表只显示未过期且未撤销的 Token；过期超过 7 天的临时 Token 和撤销超过 7 天的 Token 会定期清理。
 - 反向代理部署下请使用对外地址；`Authorization` 头不要放进 URL 查询参数。
 
 ## 增量发布
@@ -105,7 +105,7 @@ m2h publish guide.md --root docs --remote wiki --format json
 
 ## 按文档日期浏览
 
-`GET /api/recent` 返回 `created` 和 `updated` 两组结果，各最多 10 条。每条包含 `path`、`title`、`date` 和 `dateSource`。多根工作区的 `path` 带 `r0/` 等根前缀。认证模式下，API 令牌须有 `document:read` 权限，结果仅包含其范围内可读取的文档。
+`GET /api/recent` 返回 `created` 和 `updated` 两组结果，各最多 10 条。每条包含 `path`、`title`、`date` 和 `dateSource`。多根工作区的 `path` 带 `r0/` 等根前缀。认证模式下，结果仅包含其范围内可读取的文档。
 
 日期为 `YYYY-MM-DD`。有效 Frontmatter 日期的 `dateSource` 为 `frontmatter`。使用文件修改日期时为 `mtime`，此时创建日期为估算值。同一天的条目按文件修改时间倒序排列，再按路径升序排列。
 

@@ -12,7 +12,7 @@ update_date: 2026-12-30
 
 ## 时间轴
 
-m2h 0.33.0 及更早版本用有序列表。使用 0.34.0 或更高版本时，用独立的 `timeline` 围栏。时间轴在 Web 预览和 HTML 导出中默认启用，无需加载 Mermaid。其他阅读器可能只显示源码。
+用独立的 `timeline` 围栏。时间轴在 Web 预览和 HTML 导出中默认启用，无需加载 Mermaid。其他阅读器可能只显示源码。
 
 ````markdown
 ```timeline

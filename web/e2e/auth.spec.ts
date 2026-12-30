@@ -1182,7 +1182,7 @@ test.describe("authenticated mode", () => {
         kind: "persistent",
         name: "e2e-agent",
         scope: {
-          permissions: ["document:read", "search:read"],
+          permission: "read",
           resource: { type: "all_published" },
         },
       },
@@ -1206,12 +1206,12 @@ test.describe("authenticated mode", () => {
     });
     expect(listed.status()).toBe(403);
 
-    // Shared review comments are never part of document:read.
+    // A persistent read token includes the document’s review comments.
     const annotations = await request.get(
       `${baseURL}/api/annotations?path=README.md`,
       { headers: { Authorization: `Bearer ${token}` } },
     );
-    expect(annotations.status()).toBe(403);
+    expect(annotations.status()).toBe(200);
   });
 
   test("an unresolved annotation is re-anchored through the UI", async ({

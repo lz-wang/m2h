@@ -17,7 +17,7 @@ func TestRemote(t *testing.T) {
 	if _, err := Open("missing"); err == nil {
 		t.Fatal("missing")
 	}
-	var legacy bool
+	var forbidden bool
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer fixture" {
 			t.Error("missing bearer")
@@ -25,7 +25,7 @@ func TestRemote(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/docs/api/capabilities":
-			if legacy {
+			if forbidden {
 				w.WriteHeader(403)
 			} else {
 				fmt.Fprint(w, `{"version":"1"}`)
@@ -69,8 +69,8 @@ func TestRemote(t *testing.T) {
 	if st, e := c.Status(ctx); e != nil || st["version"] != "1" {
 		t.Fatal(st, e)
 	}
-	legacy = true
-	if st, e := c.Status(ctx); e != nil || st["permissions"] != "unknown" {
+	forbidden = true
+	if st, e := c.Status(ctx); e == nil || st != nil {
 		t.Fatal(st, e)
 	}
 	paths, e := c.List(ctx)

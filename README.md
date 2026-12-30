@@ -60,7 +60,7 @@ npx skills check m2h
 npx skills update m2h
 ```
 
-安装后请核对 [CLI 兼容范围和更新方式](skills/m2h/references/installation.md)。需要固定版本时，选择对应的 Git 标签，复制完整的 `skills/m2h/` 目录。
+安装后请核对 [CLI 版本和更新方式](skills/m2h/references/installation.md)。需要固定版本时，选择对应的 Git 标签，复制完整的 `skills/m2h/` 目录。
 
 也可从 [m2h 源码](https://github.com/lz-wang/m2h) 根目录运行对应命令。以下命令适用于 macOS 和 Linux，安装到当前用户目录。目标已存在时先核对本地修改，再决定是否替换。
 
@@ -113,7 +113,7 @@ M2H_LOCAL_USERS_JSON='{"alice":"请替换为你的密码"}' m2h docs --auth loca
 登录后，选中正文并点击「标注」。可选琥珀、绿、红、紫、蓝五色，浏览器按账号记住上次新建标注的颜色。首次使用默认选中琥珀色。可在「偏好设置」中隐藏失效标注。复制标注时仅包含可定位的内容。
 LDAP 默认使用 LDAPS 或 StartTLS。明文连接需显式启用，配置见 [内置认证](docs/guides/deployment.md#内置认证可选v0270-起)。
 
-可在管理面板创建 `read` 令牌读取文档、附件和反馈。服务端默认禁止令牌写入。使用 `--allow-write alice` 授权可信账号签发 `write` 令牌。详见[部署指南](docs/guides/deployment.md#可信写入账号)。
+升级到 0.35.0 后，请在管理面板重新创建 API 令牌并更新环境变量。`read` 可读取授权范围内的文档、附件和反馈。服务端默认禁止令牌写入。使用 `--allow-write alice` 授权可信账号签发 `write` 令牌。详见[部署指南](docs/guides/deployment.md#可信写入账号)。
 
 ### 分享文档
 

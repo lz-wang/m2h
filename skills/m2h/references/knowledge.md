@@ -8,7 +8,7 @@ update_date: 2026-12-30
 
 # 知识库操作
 
-以下命令需要 CLI 0.35.0 或更高版本。旧版可直接读取本地文件，或用服务端的搜索和原文接口。先用 `m2h --version --format json` 确认能力。
+先用 `m2h --version --format json` 确认能力。
 
 ```bash
 m2h kb list --root docs --tree
@@ -30,7 +30,7 @@ m2h remote status wiki --format json
 m2h kb search "安装" --remote wiki --format json
 ```
 
-旧服务端可能返回未知权限。不要据此推断有写入权限。使用文档路径、标题和锚点注明来源。
+检查 `permission`、`resource` 和 `features`。凭据失效后请重新签发。使用文档路径、标题和锚点注明来源。
 
 ## 引用与影响
 
@@ -52,11 +52,11 @@ m2h kb annotations resolve "$ID" --remote wiki --updated-at "$UPDATED_AT" --dry-
 m2h kb annotations reopen "$ID" --remote wiki --dry-run
 ```
 
-使用 0.35.0 或更高版本的客户端和服务端。新签发的 `read` 可读取授权文档的反馈和附件。旧版及临时令牌不扩权。先核对反馈的文档版本及引用文字。用列表中的 `updatedAt` 设置 `--updated-at`。如果反馈版本变化，重新读取并评估后再处理。获得处理授权后用 `write` 令牌去掉 `--dry-run` 执行。标注失效不代表问题已经解决。
+长期令牌 `read` 可读取授权文档的反馈和附件。临时令牌不能获取反馈。先核对反馈的文档版本及引用文字。用列表中的 `updatedAt` 设置 `--updated-at`。如果反馈版本变化，重新读取并评估后再处理。获得处理授权后用 `write` 令牌去掉 `--dry-run` 执行。标注失效不代表问题已经解决。
 
 ## 增量发布
 
-客户端和服务端均需 0.35.0 或更高版本。用服务端签发的 `write` 令牌。先核对目标、权限和当前版本，再预览。
+用服务端签发的 `write` 令牌。先核对目标、权限和当前版本，再预览。
 
 ```bash
 m2h remote status wiki --format json

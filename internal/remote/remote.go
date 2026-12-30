@@ -272,14 +272,6 @@ func (c *Client) Search(ctx context.Context, q string) ([]workspace.Hit, error) 
 func (c *Client) Status(ctx context.Context) (map[string]any, error) {
 	var status map[string]any
 	err := c.JSON(ctx, "GET", "/api/capabilities", nil, &status)
-	var failure *Failure
-	if errors.As(err, &failure) && (failure.Code == "not_found" || failure.Code == "forbidden") {
-		err = c.JSON(ctx, "GET", "/api/config", nil, &status)
-		if err == nil && status != nil {
-			status["permissions"] = "unknown"
-			status["version"] = "unknown"
-		}
-	}
 	if err == nil && status == nil {
 		return nil, &Failure{"invalid_response", "missing capabilities"}
 	}

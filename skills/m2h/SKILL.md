@@ -6,7 +6,7 @@ metadata:
   skill-path: "skills/m2h"
   version: "0.34.1"
   cli: "m2h"
-  min-cli-version: "0.33.0"
+  min-cli-version: "0.35.0"
   title: m2h
   tags: markdown
   create_date: '2026-12-28'
@@ -23,7 +23,7 @@ metadata:
 只读取当前步骤需要的文件。组合任务按进度补读。
 
 - 安装或更新 Skill 和 CLI、核对版本或遇到参数不兼容时，读[安装与更新](references/installation.md)。
-- 了解近期变化或选择旧版替代语法时，读[能力变化](references/changes.md)。
+- 核对本版变化和升级操作时，读[能力变化](references/changes.md)。
 - 查询知识库、分析文档结构和引用影响、配置远程连接、发布文档或处理读者反馈时，读[知识库操作](references/knowledge.md)。
 - 新写、整理素材或改进文章时，读[编写与评审](references/writing.md)。
 - 选择徽章、上标、定义列表、表格、提示块、标签页、快捷键或修订语法时，读[特性选择](references/features.md)。
@@ -36,7 +36,7 @@ metadata:
 
 1. 阅读相关原文、相邻示例和项目约定。保留事实、来源、适用条件与未确认事项。
 2. 优先选能直接表达内容的语法。需要跨阅读器展示时，确保核心信息在各目标环境中都可读。
-3. 写作和语法咨询无需安装 CLI。执行命令前用 `m2h --version` 确认可用性。从 0.35.0 起可用 `m2h --version --format json` 查询本地能力。将选项放在子命令后。参数以本机 `m2h --help`、`m2h check --help` 或 `m2h export --help` 为准。
+3. 写作和语法咨询无需安装 CLI。执行命令前用 `m2h --version --format json` 查询本地能力。将选项放在子命令后。参数以本机 `m2h --help`、`m2h check --help` 或 `m2h export --help` 为准。
 4. 修改后检查差异并对受影响的文档运行检查。多篇互链时以实际浏览目录为根。涉及图表或交互时按需验证渲染。
 5. 未安装 CLI 时继续可独立完成的工作，列出未执行的命令。未经授权不要安装工具、覆盖已有导出物、对外开放服务或发布内容。
 

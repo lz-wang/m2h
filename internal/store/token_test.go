@@ -16,7 +16,7 @@ func tokenFixture(owner string, expiresIn time.Duration) storeTokenFixture {
 	secret, hash, _ := auth.GenerateTokenSecret()
 	scope, _ := auth.MarshalScope(func() auth.TokenScope {
 		var scope auth.TokenScope
-		scope.Permissions = []string{auth.PermissionDocumentRead}
+		scope.Permission = auth.PermissionRead
 		scope.Resource.Type = auth.ResourceAllPublished
 		return scope
 	}())
