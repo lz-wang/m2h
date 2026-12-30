@@ -5,6 +5,7 @@
 # m2h
 
 [![codecov](https://codecov.io/gh/lz-wang/m2h/graph/badge.svg?token=iNo6LuOlzm)](https://codecov.io/gh/lz-wang/m2h)
+[![skills.sh](https://skills.sh/b/lz-wang/m2h)](https://skills.sh/lz-wang/m2h)
 
 `m2h` 是一个 Markdown 浏览、标注、检查与 HTML 导出工具。
 
@@ -51,7 +52,17 @@ brew upgrade m2h
 
 [m2h Skill](skills/m2h/SKILL.md) 可帮助 Agent 编写 Markdown、选择扩展语法、检查文档、预览和导出 HTML。执行检查、预览或导出时需另行安装上面的 m2h CLI。
 
-从 [m2h 源码](https://github.com/lz-wang/m2h) 根目录运行对应命令。以下命令适用于 macOS 和 Linux，安装到当前用户目录。目标已存在时先核对本地修改，再决定是否替换。
+有 Node.js 和 npx 时，使用 [Skills CLI](https://github.com/vercel-labs/skills) 安装。后两条命令用于检查更新和单独更新 m2h Skill。
+
+```sh
+npx skills add lz-wang/m2h --skill m2h
+npx skills check m2h
+npx skills update m2h
+```
+
+安装后请核对 [CLI 兼容范围和更新方式](skills/m2h/references/installation.md)。需要固定版本时，选择对应的 Git 标签，复制完整的 `skills/m2h/` 目录。
+
+也可从 [m2h 源码](https://github.com/lz-wang/m2h) 根目录运行对应命令。以下命令适用于 macOS 和 Linux，安装到当前用户目录。目标已存在时先核对本地修改，再决定是否替换。
 
 [Codex](https://developers.openai.com/codex/skills/) 安装后在新会话中输入 `$m2h 检查 docs 目录`。
 

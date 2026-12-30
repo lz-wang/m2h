@@ -117,6 +117,9 @@ jobs:
       - name: Check, test with coverage and build the native binary
         run: make ci GO_COVERAGE=1
 
+      - name: Check Skill discovery and isolated installation
+        run: python3 scripts/check-skill.py
+
       - name: Upload coverage to Codecov
         id: upload
         if: github.event_name != 'pull_request'
