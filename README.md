@@ -98,6 +98,8 @@ m2h docs wiki notes.md
 m2h export README.md
 ```
 
+在 `export` 后追加 `--dry-run --format json` 可预览输出路径。所有子命令的选项都放在命令名后。
+
 更多用法见 [浏览与导出 Markdown](docs/guides/browsing.md)，全部选项见 `m2h --help`。
 
 ### 标注 Markdown

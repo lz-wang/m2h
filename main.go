@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -36,8 +35,7 @@ func runContext(ctx context.Context, args []string, ui fs.FS, stdout, stderr io.
 		if appcli.IsCheckFailure(err) {
 			return 1
 		}
-		_, _ = fmt.Fprintln(stderr, err)
-		return 1
+		return appcli.ReportError(stderr, args, err)
 	}
 	return 0
 }

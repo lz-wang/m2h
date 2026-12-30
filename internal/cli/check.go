@@ -28,35 +28,7 @@ func checkCommand() *urfavecli.Command {
 // defaults, widened by --enable and narrowed by --disable (which wins).
 func checkFlags() []urfavecli.Flag {
 	return []urfavecli.Flag{
-		&urfavecli.StringFlag{Name: "glob", Usage: "match Markdown paths with a doublestar glob", Local: true},
-		&urfavecli.IntFlag{
-			Name:    "depth",
-			Aliases: []string{"d"},
-			Value:   defaultDepth,
-			Usage:   "maximum directory recursion depth",
-			Local:   true,
-			Validator: func(value int) error {
-				if value < 0 {
-					return fmt.Errorf("Error: --depth must be zero or greater")
-				}
-				return nil
-			},
-		},
-		&urfavecli.StringFlag{
-			Name:             "format",
-			Value:            string(check.FormatText),
-			Usage:            "output format: text or json",
-			ValidateDefaults: true,
-			Local:            true,
-			Validator: func(value string) error {
-				switch check.Format(value) {
-				case check.FormatText, check.FormatJSON:
-					return nil
-				default:
-					return fmt.Errorf("Error: --format must be text or json")
-				}
-			},
-		},
+		globFlag(), depthFlag(), formatFlag(),
 		&urfavecli.BoolFlag{Name: "strict", Usage: "treat warnings as failures", Local: true},
 		&urfavecli.StringSliceFlag{
 			Name:  "enable",
@@ -68,8 +40,7 @@ func checkFlags() []urfavecli.Flag {
 			Usage: `disable check rules, overriding --enable (comma-separated; "all" addresses every rule)`,
 			Local: true,
 		},
-		&urfavecli.BoolWithInverseFlag{Name: "gitignore", Value: true, Usage: "respect .gitignore files within directory roots", Local: true},
-		&urfavecli.BoolWithInverseFlag{Name: "hidden", Value: false, Usage: "include hidden files and directories", Local: true},
+		ignoreFlag(), hiddenFlag(),
 	}
 }
 
@@ -85,7 +56,7 @@ func IsCheckFailure(err error) bool {
 }
 
 func checkAction(ctx context.Context, command *urfavecli.Command) error {
-	if command.Args().Len() == 0 {
+	if command.Args().Len() == 0 && command.NumFlags() == 0 {
 		return urfavecli.ShowCommandHelp(ctx, command.Root(), command.Name)
 	}
 	if command.Args().Len() != 1 {
@@ -110,4 +81,46 @@ func checkAction(ctx context.Context, command *urfavecli.Command) error {
 		return errCheckFailure
 	}
 	return nil
+}
+
+func globFlag() urfavecli.Flag {
+	return &urfavecli.StringFlag{Name: "glob", Usage: "match Markdown paths with a doublestar glob", Local: true}
+}
+func depthFlag() urfavecli.Flag {
+	return &urfavecli.IntFlag{
+		Name:    "depth",
+		Aliases: []string{"d"},
+		Value:   defaultDepth,
+		Usage:   "maximum directory recursion depth",
+		Local:   true,
+		Validator: func(value int) error {
+			if value < 0 {
+				return fmt.Errorf("Error: --depth must be zero or greater")
+			}
+			return nil
+		},
+	}
+}
+func formatFlag() urfavecli.Flag {
+	return &urfavecli.StringFlag{
+		Name:             "format",
+		Value:            string(check.FormatText),
+		Usage:            "output format: text or json",
+		ValidateDefaults: true,
+		Local:            true,
+		Validator: func(value string) error {
+			switch check.Format(value) {
+			case check.FormatText, check.FormatJSON:
+				return nil
+			default:
+				return fmt.Errorf("Error: --format must be text or json")
+			}
+		},
+	}
+}
+func ignoreFlag() urfavecli.Flag {
+	return &urfavecli.BoolWithInverseFlag{Name: "gitignore", Value: true, Usage: "respect .gitignore files within directory roots", Local: true}
+}
+func hiddenFlag() urfavecli.Flag {
+	return &urfavecli.BoolWithInverseFlag{Name: "hidden", Value: false, Usage: "include hidden files and directories", Local: true}
 }
