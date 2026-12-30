@@ -403,23 +403,19 @@ func checkDataDirBoundary(dataDir string, workspace workspace) error {
 func (h *documentHandler) serveCapabilities(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	scope, scoped := h.scopeOfRequestToken(r)
-	features := []string{}
-	result := map[string]any{"version": h.version, "syntax": markdown.Syntax(), "permissions": []string{"document:read", "search:read"}}
-	if !scoped || scope.Allows(auth.PermissionDocumentRead) {
-		features = append(features, "list", "recent", "raw")
-		if !scoped || scope.Resource.Type != auth.ResourceDocument {
-			features = append(features, "refs")
-		}
-	}
-	if !scoped || scope.Allows(auth.PermissionSearchRead) {
+	features := []string{"list", "recent", "raw"}
+	result := map[string]any{"version": h.version, "syntax": markdown.Syntax(), "permission": auth.PermissionRead}
+	record, _ := r.Context().Value(tokenRecordContextKey{}).(store.TokenRecord)
+	if !limitedToken(record) {
 		features = append(features, "search")
 	}
+	if !scoped || scope.Resource.Type != auth.ResourceDocument {
+		features = append(features, "refs")
+	}
 	if scoped {
-		result["permissions"] = scope.Permissions
+		result["permission"] = scope.Permission
 		result["resource"] = scope.Resource
-		if scope.Allows(auth.PermissionRead) {
-			result["feedback"] = true
-			result["attachments"] = true
+		if !limitedToken(record) {
 			features = append(features, "feedback", "attachments")
 			roots := []map[string]string{}
 			directory := false
@@ -432,7 +428,6 @@ func (h *documentHandler) serveCapabilities(w http.ResponseWriter, r *http.Reque
 			}
 			result["roots"] = roots
 			if scope.Allows(auth.PermissionWrite) {
-				result["write"] = true
 				features = append(features, "resolve")
 				if directory {
 					features = append(features, "publish")

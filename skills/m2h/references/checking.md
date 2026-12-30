@@ -12,8 +12,6 @@ update_date: 2026-12-30
 
 ## 增量检查与修复
 
-以下功能从 0.35.0 起可用。旧版请检查整个文档根目录，按诊断手动处理。
-
 ```bash
 m2h check --list-rules --format json
 m2h check --explain anchor.missing

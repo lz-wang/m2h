@@ -8,9 +8,9 @@ import (
 
 func TestParseTokenScope(t *testing.T) {
 	valid := []string{
-		`{"permissions":["document:read","search:read"],"resource":{"type":"all_published"}}`,
-		`{"permissions":["document:read"],"resource":{"type":"root","rootId":"r-1"}}`,
-		`{"permissions":["document:read"],"resource":{"type":"document","rootId":"r-1","path":"a.md"}}`,
+		`{"permission":"write","resource":{"type":"all_published"}}`,
+		`{"permission":"read","resource":{"type":"root","rootId":"r-1"}}`,
+		`{"permission":"read","resource":{"type":"document","rootId":"r-1","path":"a.md"}}`,
 	}
 	for _, payload := range valid {
 		if _, err := ParseTokenScope([]byte(payload)); err != nil {
@@ -19,12 +19,12 @@ func TestParseTokenScope(t *testing.T) {
 	}
 	invalid := map[string]string{
 		"no permissions":        `{"permissions":[],"resource":{"type":"all_published"}}`,
-		"unknown permission":    `{"permissions":["document:write"],"resource":{"type":"all_published"}}`,
+		"unknown permission":    `{"permission":"admin","resource":{"type":"all_published"}}`,
 		"duplicate permission":  `{"permissions":["document:read","document:read"],"resource":{"type":"all_published"}}`,
-		"unknown resource type": `{"permissions":["document:read"],"resource":{"type":"wildcard"}}`,
-		"all_published with id": `{"permissions":["document:read"],"resource":{"type":"all_published","rootId":"r"}}`,
-		"root without id":       `{"permissions":["document:read"],"resource":{"type":"root"}}`,
-		"document without path": `{"permissions":["document:read"],"resource":{"type":"document","rootId":"r"}}`,
+		"unknown resource type": `{"permission":"read","resource":{"type":"wildcard"}}`,
+		"all_published with id": `{"permission":"read","resource":{"type":"all_published","rootId":"r"}}`,
+		"root without id":       `{"permission":"read","resource":{"type":"root"}}`,
+		"document without path": `{"permission":"read","resource":{"type":"document","rootId":"r"}}`,
 		"malformed JSON":        `{`,
 	}
 	for name, payload := range invalid {
@@ -38,16 +38,16 @@ func TestParseTokenScope(t *testing.T) {
 
 func TestTokenScopeCoverage(t *testing.T) {
 	var all TokenScope
-	all.Permissions = []string{PermissionDocumentRead, PermissionSearchRead}
+	all.Permission = PermissionWrite
 	all.Resource.Type = ResourceAllPublished
 
 	var root TokenScope
-	root.Permissions = []string{PermissionDocumentRead}
+	root.Permission = PermissionRead
 	root.Resource.Type = ResourceRoot
 	root.Resource.RootID = "r-1"
 
 	var document TokenScope
-	document.Permissions = []string{PermissionDocumentRead}
+	document.Permission = PermissionRead
 	document.Resource.Type = ResourceDocument
 	document.Resource.RootID = "r-1"
 	document.Resource.Path = "design.md"
@@ -63,9 +63,7 @@ func TestTokenScopeCoverage(t *testing.T) {
 		document.CoversDocument("r-2", "design.md") {
 		t.Fatalf("document scope must cover exactly its document")
 	}
-	if all.Allows(PermissionSearchRead) && !document.Allows(PermissionSearchRead) {
-		// expected split
-	} else {
+	if !all.Allows(PermissionRead) || !all.Allows(PermissionWrite) || !document.Allows(PermissionRead) || document.Allows(PermissionWrite) || all.Allows("admin") {
 		t.Fatalf("permission check broken")
 	}
 }
@@ -109,7 +107,7 @@ func TestTokenSecretRoundTrip(t *testing.T) {
 
 func TestScopeMarshalRoundTrip(t *testing.T) {
 	var scope TokenScope
-	scope.Permissions = []string{PermissionDocumentRead}
+	scope.Permission = PermissionRead
 	scope.Resource.Type = ResourceDocument
 	scope.Resource.RootID = "r-1"
 	scope.Resource.Path = "a.md"
@@ -118,24 +116,15 @@ func TestScopeMarshalRoundTrip(t *testing.T) {
 		t.Fatalf("MarshalScope failed: %v", err)
 	}
 	back, err := UnmarshalScope(encoded)
-	if err != nil || !back.CoversDocument("r-1", "a.md") || !back.Allows(PermissionDocumentRead) {
+	if err != nil || !back.CoversDocument("r-1", "a.md") || !back.Allows(PermissionRead) {
 		t.Fatalf("round trip lost scope: %+v %v", back, err)
 	}
 }
 
-func TestAgentPermissions(t *testing.T) {
-	for _, permission := range []string{"write", "read", "document:read", "search:read"} {
-		s, err := ParseTokenScope([]byte(`{"permissions":["` + permission + `"],"resource":{"type":"all_published"}}`))
-		if err != nil {
+func TestRejectInvalidStoredAccess(t *testing.T) {
+	for _, raw := range []string{`{"permissions":["document:read"],"resource":{"type":"all_published"}}`, `{"permission":"search:read","resource":{"type":"all_published"}}`} {
+		if _, err := UnmarshalScope(raw); !errors.Is(err, ErrInvalidScope) {
 			t.Fatal(err)
-		}
-		if s.Allows(PermissionWrite) != (permission == "write") || s.Allows(PermissionRead) != (permission == "write" || permission == "read") || s.Allows(PermissionDocumentRead) != (permission != "search:read") || s.Allows(PermissionSearchRead) != (permission != "document:read") || s.Allows("admin") {
-			t.Fatal(s)
-		}
-	}
-	for _, p := range []string{`"read","write"`, `"read","read"`, `"search:read","write"`} {
-		if _, err := ParseTokenScope([]byte(`{"permissions":[` + p + `],"resource":{"type":"all_published"}}`)); !errors.Is(err, ErrInvalidScope) {
-			t.Fatal(p, err)
 		}
 	}
 }

@@ -19,35 +19,24 @@ import (
 
 // Token API wire types.
 
-type tokenResourceRequest struct {
-	Type   string `json:"type"`
-	RootID string `json:"rootId"`
-	Path   string `json:"path"`
-}
-
-type tokenScopeRequest struct {
-	Permissions []string             `json:"permissions"`
-	Resource    tokenResourceRequest `json:"resource"`
-}
-
 type createTokenRequest struct {
-	Kind          string            `json:"kind"`
-	Name          string            `json:"name"`
-	ExpiresInDays *float64          `json:"expiresInDays"`
-	Permanent     bool              `json:"permanent"`
-	Scope         tokenScopeRequest `json:"scope"`
-	DocumentHash  string            `json:"documentHash"`
+	Kind          string          `json:"kind"`
+	Name          string          `json:"name"`
+	ExpiresInDays *float64        `json:"expiresInDays"`
+	Permanent     bool            `json:"permanent"`
+	Scope         auth.TokenScope `json:"scope"`
+	DocumentHash  string          `json:"documentHash"`
 }
 
 type tokenResponse struct {
-	ID           string            `json:"id"`
-	Name         string            `json:"name"`
-	Kind         string            `json:"kind"`
-	Scope        tokenScopeRequest `json:"scope"`
-	CreatedAt    int64             `json:"createdAt"`
-	ExpiresAt    int64             `json:"expiresAt"`
-	LastUsedAt   int64             `json:"lastUsedAt"`
-	DocumentHash string            `json:"documentHash,omitempty"`
+	ID           string          `json:"id"`
+	Name         string          `json:"name"`
+	Kind         string          `json:"kind"`
+	Scope        auth.TokenScope `json:"scope"`
+	CreatedAt    int64           `json:"createdAt"`
+	ExpiresAt    int64           `json:"expiresAt"`
+	LastUsedAt   int64           `json:"lastUsedAt"`
+	DocumentHash string          `json:"documentHash,omitempty"`
 	// Secret carries the plaintext exactly once, on creation.
 	Secret string `json:"secret,omitempty"`
 }
@@ -75,19 +64,11 @@ func (handler *documentHandler) serveTokenItem(response http.ResponseWriter, req
 }
 
 func tokenResponseFrom(record store.TokenRecord, scope auth.TokenScope) tokenResponse {
-	converted := tokenScopeRequest{
-		Permissions: scope.Permissions,
-		Resource: tokenResourceRequest{
-			Type:   scope.Resource.Type,
-			RootID: scope.Resource.RootID,
-			Path:   scope.Resource.Path,
-		},
-	}
 	return tokenResponse{
 		ID:           record.ID,
 		Name:         record.Name,
 		Kind:         record.Kind,
-		Scope:        converted,
+		Scope:        scope,
 		CreatedAt:    record.CreatedAt,
 		ExpiresAt:    record.ExpiresAt,
 		LastUsedAt:   record.LastUsedAt,
@@ -158,26 +139,17 @@ func (handler *documentHandler) serveCreateToken(response http.ResponseWriter, r
 		}
 	}
 
-	scopePayload, err := json.Marshal(body.Scope)
-	if err != nil {
-		writeJSONError(response, http.StatusBadRequest, "invalid token scope")
+	scope := body.Scope
+	if err := scope.Validate(); err != nil {
+		writeJSONError(response, http.StatusBadRequest, err.Error())
 		return
 	}
-	scope, err := auth.ParseTokenScope(scopePayload)
-	if err != nil {
-		writeJSONError(response, http.StatusBadRequest, err.Error())
+	if (kind == auth.TokenTemporary || body.DocumentHash != "") && !temporaryScopeAllowed(scope) {
+		writeJSONError(response, http.StatusBadRequest, "temporary and version-bound tokens require one read-only document")
 		return
 	}
 	if scope.Allows(auth.PermissionWrite) && !slices.Contains(handler.auth.writers, identity.Username) {
 		writeJSONError(response, 403, "write access is disabled for this account")
-		return
-	}
-	if body.DocumentHash != "" && scope.Allows(auth.PermissionRead) {
-		writeJSONError(response, 400, "use a document-only legacy grant for version-bound tokens")
-		return
-	}
-	if kind == auth.TokenTemporary && !temporaryScopeAllowed(scope) {
-		writeJSONError(response, http.StatusBadRequest, "temporary tokens require document-only read scope")
 		return
 	}
 	// Root- and document-scoped tokens must name documents this workspace
@@ -300,7 +272,7 @@ func (handler *documentHandler) authorizeBearer(response http.ResponseWriter, re
 		writeUnauthorized(response, request.URL.Path)
 		return
 	}
-	if record.Kind == string(auth.TokenTemporary) && !temporaryScopeAllowed(scope) {
+	if limitedToken(record) && !temporaryScopeAllowed(scope) {
 		writeUnauthorized(response, request.URL.Path)
 		return
 	}
@@ -379,6 +351,16 @@ func (handler *documentHandler) enforceTokenScope(
 	scope auth.TokenScope,
 	record store.TokenRecord,
 ) error {
+	if limitedToken(record) {
+		switch path {
+		case "/api/files", "/api/recent", "/api/document", "/api/file-metadata", "/api/capabilities", "/api/config", "/healthz":
+		default:
+			if !strings.HasPrefix(path, "/raw/") {
+				writeJSONError(response, 403, "single-document token")
+				return errHandled
+			}
+		}
+	}
 	switch {
 	case path == "/api/publish":
 		if scope.Allows(auth.PermissionWrite) {
@@ -387,36 +369,24 @@ func (handler *documentHandler) enforceTokenScope(
 		writeJSONError(response, 403, "write token required")
 		return errHandled
 	case path == "/api/feedback" || strings.HasPrefix(path, "/api/feedback/"):
-		if scope.Allows(auth.PermissionRead) && (request.Method == http.MethodGet || scope.Allows(auth.PermissionWrite)) {
+		if request.Method == http.MethodGet || scope.Allows(auth.PermissionWrite) {
 			return nil
 		}
-		writeJSONError(response, 403, "token cannot access feedback")
+		writeJSONError(response, 403, "write token required")
 		return errHandled
-	case path == "/api/search":
-		if !scope.Allows(auth.PermissionSearchRead) {
-			writeJSONError(response, http.StatusForbidden, "token scope does not permit search")
-			return errHandled
-		}
-		// Scoped tokens search too — serveSearch filters matches inside
-		// the scan loop, never after truncating the result page.
-		return nil
-	case path == "/api/files", path == "/api/recent", path == "/api/refs":
-		if !scope.Allows(auth.PermissionDocumentRead) {
-			writeJSONError(response, http.StatusForbidden, "token scope does not permit document listing")
-			return errHandled
-		}
-		// Both listing handlers filter by the same document scope.
+	case path == "/api/search", path == "/api/files", path == "/api/recent", path == "/api/refs":
+		// These handlers apply the resource filter before returning any results.
 		return nil
 	case path == "/api/document", path == "/api/file-metadata", path == "/raw/", strings.HasPrefix(path, "/raw/"):
 		return handler.enforceTokenDocumentScope(response, request, path, scope, record)
 	case path == "/api/annotations" || strings.HasPrefix(path, "/api/annotations/"):
-		if path == "/api/annotations" && request.Method == "GET" && scope.Allows(auth.PermissionRead) {
+		if path == "/api/annotations" && request.Method == "GET" {
 			return handler.enforceTokenDocumentScope(response, request, path, scope, record)
 		}
-		writeJSONError(response, http.StatusForbidden, "annotations are only available to browser sessions")
+		writeJSONError(response, http.StatusForbidden, "annotation editing requires a browser session")
 		return errHandled
 	case path == "/assets/" || strings.HasPrefix(path, "/assets/"):
-		if scope.Allows(auth.PermissionRead) && handler.authorizedAsset(request, scope) {
+		if handler.authorizedAsset(request, scope) {
 			return nil
 		}
 		writeJSONError(response, http.StatusForbidden, "tokens cannot read attachments")
@@ -452,10 +422,6 @@ func (handler *documentHandler) enforceTokenDocumentScope(
 	scope auth.TokenScope,
 	record store.TokenRecord,
 ) error {
-	if !scope.Allows(auth.PermissionDocumentRead) {
-		writeJSONError(response, http.StatusForbidden, "token scope does not permit document reads")
-		return errHandled
-	}
 	var virtual string
 	switch path {
 	case "/api/document", "/api/file-metadata", "/api/annotations":
@@ -549,8 +515,12 @@ func (handler *documentHandler) scopeOfRequestToken(request *http.Request) (auth
 // authorization middleware to scope-aware handlers.
 type tokenRecordContextKey struct{}
 
+func limitedToken(record store.TokenRecord) bool {
+	return record.Kind == string(auth.TokenTemporary) || record.DocumentHash != ""
+}
+
 func temporaryScopeAllowed(scope auth.TokenScope) bool {
-	return scope.Resource.Type == auth.ResourceDocument && len(scope.Permissions) == 1 && scope.Permissions[0] == auth.PermissionDocumentRead
+	return scope.Resource.Type == auth.ResourceDocument && scope.Permission == auth.PermissionRead
 }
 
 // tokenContentMatches checks the bytes that the handler will actually serve.

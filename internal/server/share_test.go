@@ -435,7 +435,7 @@ func TestSharesCanBeQueriedByOwnerAndDocument(t *testing.T) {
 	}
 
 	token := fixture.call(http.MethodPost, "/api/tokens", `{"kind":"persistent","name":"test",
-		"scope":{"permissions":["document:read"],"resource":{"type":"all_published"}}}`, alice, shareTestOrigin, "")
+		"scope":{"permission":"read","resource":{"type":"all_published"}}}`, alice, shareTestOrigin, "")
 	expectShareStatus(t, token, http.StatusCreated)
 	var credential tokenResponse
 	decodeJSON(t, token, &credential)

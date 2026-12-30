@@ -127,8 +127,8 @@ func TestRevokedLocalUserCredentialsDieOnRebuild(t *testing.T) {
 		"kind": "persistent",
 		"name": "agent",
 		"scope": map[string]any{
-			"permissions": []string{"document:read", "search:read"},
-			"resource":    map[string]any{"type": "all_published"},
+			"permission": "read",
+			"resource":   map[string]any{"type": "all_published"},
 		},
 	})
 	if status != http.StatusCreated {

@@ -71,10 +71,6 @@ func ReportError(w io.Writer, args []string, err error) int {
 		_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"code": code, "message": strings.TrimPrefix(err.Error(), "Error: "), "retryable": code == "unavailable"}})
 	} else {
 		_, _ = fmt.Fprintln(w, err)
-		// Keep legacy text-mode status for existing invocations.
-		if !errors.As(err, &f) && !errors.Is(err, files.ErrConflict) {
-			return 1
-		}
 	}
 	return exit
 }

@@ -747,7 +747,7 @@ function Reader({
           name: "文档评审",
           expiresInDays: 30 / 1440,
           scope: {
-            permissions: ["document:read"],
+            permission: "read",
             resource: {
               type: "document",
               rootId: annotationIdentity.documentRef.rootId,

@@ -24,7 +24,7 @@ function tokenPayload(
     name: "llm-agent",
     kind: "persistent",
     scope: {
-      permissions: ["document:read", "search:read"],
+      permission: "read",
       resource: { type: "all_published" },
     },
     createdAt: 1,
@@ -264,7 +264,7 @@ describe("TokenSettings", () => {
         jsonResponse(
           tokenPayload({
             scope: {
-              permissions: ["document:read", "search:read"],
+              permission: "read",
               resource: { type: "root", rootId: "root-1" },
             },
           }),
@@ -500,7 +500,7 @@ it("offers publishing only to trusted writers", async () => {
     fetchMock.mock.calls.some(
       ([, init]) =>
         typeof init?.body === "string" &&
-        init.body.includes('"permissions":["write"]'),
+        init.body.includes('"permission":"write"'),
     ),
   ).toBe(true);
 });

@@ -73,18 +73,18 @@ func TestRecentOrdersLogicalDatesWithStableTieBreakers(t *testing.T) {
 	handler, routed := recentTestHandler(t, root)
 	got := recentFrom(t, routed, "/api/recent")
 	wantCreated := []recentDocument{
-		{"new.md", "New", "2026-11-12", "frontmatter"},
-		{"c.md", "C heading", "2026-11-05", "frontmatter"},
-		{"a.md", "Explicit title", "2026-11-05", "frontmatter"},
-		{"b.md", "B heading", "2026-11-05", "frontmatter"},
-		{"d.md", "D heading", "2025-01-04", "mtime"},
-		{"e.md", "E heading", "2025-01-01", "mtime"},
-		{"filename.md", "filename.md", "2025-01-01", "mtime"},
+		{Path: "new.md", Title: "New", Date: "2026-11-12", DateSource: "frontmatter"},
+		{Path: "c.md", Title: "C heading", Date: "2026-11-05", DateSource: "frontmatter"},
+		{Path: "a.md", Title: "Explicit title", Date: "2026-11-05", DateSource: "frontmatter"},
+		{Path: "b.md", Title: "B heading", Date: "2026-11-05", DateSource: "frontmatter"},
+		{Path: "d.md", Title: "D heading", Date: "2025-01-04", DateSource: "mtime"},
+		{Path: "e.md", Title: "E heading", Date: "2025-01-01", DateSource: "mtime"},
+		{Path: "filename.md", Title: "filename.md", Date: "2025-01-01", DateSource: "mtime"},
 	}
 	wantUpdated := []recentDocument{
-		{"c.md", "C heading", "2026-11-11", "frontmatter"},
-		{"a.md", "Explicit title", "2026-11-10", "frontmatter"},
-		{"b.md", "B heading", "2026-11-09", "frontmatter"},
+		{Path: "c.md", Title: "C heading", Date: "2026-11-11", DateSource: "frontmatter"},
+		{Path: "a.md", Title: "Explicit title", Date: "2026-11-10", DateSource: "frontmatter"},
+		{Path: "b.md", Title: "B heading", Date: "2026-11-09", DateSource: "frontmatter"},
 	}
 	if !reflect.DeepEqual(got.Created, wantCreated) || !reflect.DeepEqual(got.Updated, wantUpdated) {
 		t.Fatalf("unexpected result: %+v", got)
@@ -295,7 +295,7 @@ func TestRecentDocumentTokenSkipsWorkspaceDiscovery(t *testing.T) {
 		},
 	}
 
-	scope := auth.TokenScope{Permissions: []string{auth.PermissionDocumentRead}}
+	scope := auth.TokenScope{Permission: auth.PermissionRead}
 	scope.Resource.Type = auth.ResourceDocument
 	scope.Resource.RootID = "second"
 	scope.Resource.Path = "README.md"
@@ -329,12 +329,12 @@ func TestRecentTokenPermissionsAndVersionBinding(t *testing.T) {
 			"---\ncreate_date: 9999-01-01\nupdate_date: 9999-01-01\n---\n# Another note")
 	}
 	ref := fixtureDocumentRef(t, fixture)
-	mint := func(kind string, permissions []string, resource map[string]any, hash string) string {
+	mint := func(kind string, resource map[string]any, hash string) string {
 		t.Helper()
 		status, token := fixture.createTokenViaSession(t, alice, map[string]any{
 			"kind":         kind,
 			"name":         "recent test",
-			"scope":        map[string]any{"permissions": permissions, "resource": resource},
+			"scope":        map[string]any{"permission": "read", "resource": resource},
 			"documentHash": hash,
 		})
 		if status != http.StatusCreated {
@@ -373,9 +373,8 @@ func TestRecentTokenPermissionsAndVersionBinding(t *testing.T) {
 	if len(warm.Created) != 10 || warm.Created[9].Date != "9999-01-01" {
 		t.Fatalf("Guide must rank outside the unfiltered results: %+v", warm)
 	}
-	read := []string{"document:read"}
 	guide := map[string]any{"type": "document", "rootId": ref.RootID, "path": "guide.md"}
-	scoped := mint("persistent", read, guide, "")
+	scoped := mint("persistent", guide, "")
 	assertGuide := func(got recentResponse) {
 		t.Helper()
 		for _, list := range [][]recentDocument{got.Created, got.Updated} {
@@ -386,10 +385,7 @@ func TestRecentTokenPermissionsAndVersionBinding(t *testing.T) {
 	}
 	assertGuide(get(scoped, nil, http.StatusOK))
 
-	searchOnly := mint("persistent", []string{"search:read"}, map[string]any{"type": "all_published"}, "")
-	get(searchOnly, nil, http.StatusForbidden)
-
-	bound := mint("temporary", read, guide, fixtureDocumentHash(t, fixture))
+	bound := mint("temporary", guide, fixtureDocumentHash(t, fixture))
 	assertGuide(get(bound, nil, http.StatusOK))
 	path := filepath.Join(fixture.docsDir, "guide.md")
 	original, err := os.ReadFile(path)
