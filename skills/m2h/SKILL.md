@@ -2,6 +2,11 @@
 name: m2h
 description: 在使用 m2h 的项目中编写、整理和评审 Markdown，选择扩展语法，维护 Wiki、索引和引用。用户要求用 m2h 检查、修复、预览 Markdown 或导出 HTML 时也使用此技能。
 metadata:
+  repository: "https://github.com/lz-wang/m2h"
+  skill-path: "skills/m2h"
+  version: "0.34.1"
+  cli: "m2h"
+  min-cli-version: "0.33.0"
   title: m2h
   tags: markdown
   create_date: '2026-12-28'
@@ -17,6 +22,8 @@ metadata:
 
 只读取当前步骤需要的文件。组合任务按进度补读。
 
+- 安装或更新 Skill 和 CLI、核对版本或遇到参数不兼容时，读[安装与更新](references/installation.md)。
+- 了解近期变化或选择旧版替代语法时，读[能力变化](references/changes.md)。
 - 新写、整理素材或改进文章时，读[编写与评审](references/writing.md)。
 - 选择徽章、上标、定义列表、表格、提示块、标签页、快捷键或修订语法时，读[特性选择](references/features.md)。
 - 编写时间轴、表达流程、调用、数据关系或公式时，读[图表与公式](references/diagrams.md)。

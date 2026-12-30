@@ -93,6 +93,17 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
+      - name: Check the Skill against the release version
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        shell: bash
+        run: |
+          if [[ "$(printf '%s\n' 0.34.1 "$VERSION" | sort -V | head -n 1)" == "0.34.1" ]]; then
+            python3 scripts/check-skill.py "$VERSION"
+          else
+            echo "Skill validation starts with 0.34.1. Skipping historical release $VERSION."
+          fi
+
       - name: Build the WebUI for all six release binaries
         run: |
           make web-ci-install

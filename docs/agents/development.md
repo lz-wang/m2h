@@ -5,7 +5,7 @@ tags:
   - 开发
   - 验证
 create_date: 2026-12-27
-update_date: 2026-12-27
+update_date: 2026-12-30
 ---
 
 # 开发验证与交付
@@ -38,6 +38,8 @@ update_date: 2026-12-27
 - `make ci` 依次安装依赖、检查、测试和构建。用 `make ci GO_COVERAGE=1` 在同一轮 Go 测试中生成覆盖率。也可单独执行 `make coverage`。
 - 构建工作流复用本次运行的 Web 产物。浏览器和 Nginx 检查使用同一份 Linux 二进制。仅当本次构建已提供可执行的 `build/e2e/m2h` 时设置 `M2H_E2E_PREBUILT=1`。
 - PR 执行验证，不发送通知或上传到外部服务。其他构建的 Codecov 上传失败不阻断构建。构建和发布分别汇总阶段结果、北京时间和本次任务耗时。
+- 用 `python3 scripts/check-skill.py` 检查 Skill 与 CHANGELOG 最新发行版本，并在临时项目中验证发现和安装。需要 Node.js、npx 和 npm 仓库访问。CI 使用固定版本的 Skills CLI，禁用遥测。发布准备阶段传入目标版本，例如 `python3 scripts/check-skill.py 0.34.1`。归档烟测单独核对同一版本的 CLI 输出。
+- 发布前同步 `skills/m2h/SKILL.md` 的版本和受影响的参考文档。用最低兼容版本及候选版本执行示例。公开后在独立临时目录执行 `npx skills add lz-wang/m2h --list` 并验证 README 的安装命令，记录实际版本。
 - 推送发布标签前，确认标签指向的提交已通过 `main` 推送触发的 CI。发布流程使用正式归档执行 Linux、macOS 和 Windows 烟测。
 - 推送代码到远程仓库前，必须确保 `make test` 通过且 `make build` 成功；任一命令失败时不得推送。
 - 若某项验证无法运行，交付说明必须写明未验证项、原因和建议命令。
