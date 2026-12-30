@@ -215,6 +215,8 @@ func (handler *documentHandler) routes(logger io.Writer) http.Handler {
 		mux.HandleFunc("/api/auth/login", handler.serveLogin)
 		mux.HandleFunc("/api/auth/logout", handler.serveLogout)
 		mux.HandleFunc("/api/auth/me", requireGET(handler.serveAuthMe))
+		mux.HandleFunc("/api/feedback", handler.serveFeedback)
+		mux.HandleFunc("/api/feedback/", handler.serveFeedback)
 		mux.HandleFunc("/api/annotations", handler.serveAnnotations)
 		mux.HandleFunc("/api/annotations/", handler.serveAnnotationItem)
 		mux.HandleFunc("/api/tokens", handler.serveTokens)

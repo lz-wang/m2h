@@ -113,7 +113,22 @@ func TestAnnotationColorsSurviveUpgrade(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	before, err := dataStore.ListAnnotations(ctx, rootID, "design.md")
+	// Read the v5 layout before migrating. Legacy rows have open feedback.
+	rows, err := dataStore.db.QueryContext(ctx, `SELECT id,root_id,document_path,author_id,author_name,
+ quote_exact,quote_prefix,quote_suffix,position_start,position_end,heading_id,tab_id,block_hint,
+ document_hash,selector_version,comment,created_at,updated_at,color,0 FROM annotations ORDER BY created_at,rowid`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before []annotation.Annotation
+	for rows.Next() {
+		a, e := scanAnnotation(rows)
+		if e != nil {
+			t.Fatal(e)
+		}
+		before = append(before, a)
+	}
+	err = rows.Close()
 	if err != nil || len(before) != 3 || before[0].Color != annotation.ColorBlue {
 		t.Fatalf("v5 annotations = %+v, %v", before, err)
 	}

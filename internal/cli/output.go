@@ -24,7 +24,7 @@ func output(c *urfavecli.Command, value any) error {
 }
 func capabilities(version string) map[string]any {
 	return map[string]any{
-		"version": version, "commands": []string{"check", "export", "kb list", "kb read", "kb inspect", "kb refs", "kb search", "remote"},
+		"version": version, "commands": []string{"check", "export", "kb list", "kb read", "kb inspect", "kb refs", "kb annotations", "kb search", "remote"},
 		"syntax": []string{"gfm", "frontmatter", "math", "mermaid", "timeline", "badge", "keys", "critic", "tabs", "footnotes", "definition-list", "superscript", "raw-html"},
 	}
 }

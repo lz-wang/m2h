@@ -235,6 +235,7 @@ export interface SiteConfig {
 export type AuthMode = "none" | "local" | "ldap";
 
 export interface AuthIdentity {
+  canWrite?: boolean;
   username: string;
   displayName: string;
   provider: string;
@@ -274,6 +275,7 @@ function parseIdentity(payload: unknown): AuthIdentity {
   }
   return {
     username: payload.username,
+    ...(payload.canWrite === true ? { canWrite: true } : {}),
     displayName: payload.displayName,
     provider: payload.provider,
   };

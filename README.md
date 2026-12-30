@@ -113,6 +113,8 @@ M2H_LOCAL_USERS_JSON='{"alice":"请替换为你的密码"}' m2h docs --auth loca
 登录后，选中正文并点击「标注」。可选琥珀、绿、红、紫、蓝五色，浏览器按账号记住上次新建标注的颜色。首次使用默认选中琥珀色。可在「偏好设置」中隐藏失效标注。复制标注时仅包含可定位的内容。
 LDAP 默认使用 LDAPS 或 StartTLS。明文连接需显式启用，配置见 [内置认证](docs/guides/deployment.md#内置认证可选v0270-起)。
 
+可在管理面板创建 `read` 令牌读取文档、附件和反馈。服务端默认禁止令牌写入。使用 `--allow-write alice` 授权可信账号签发 `write` 令牌。详见[部署指南](docs/guides/deployment.md#可信写入账号)。
+
 ### 分享文档
 
 使用本地账号或 LDAP 登录后，打开文档，点击右上角的「分享文档」。菜单提供公开分享链接、复制 Markdown 原文、下载 Markdown 文件，以及打印或另存为 PDF。

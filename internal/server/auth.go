@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -46,6 +47,7 @@ const (
 // the authenticator behind the mode, the scs session manager backed by
 // SQLite, the login limiter, and the trusted public origin.
 type authStack struct {
+	writers       []string
 	mode          auth.Mode
 	authenticator auth.Authenticator
 	sessions      *scs.SessionManager
@@ -206,6 +208,7 @@ type loginRequest struct {
 
 // principalResponse is the JSON body of /api/auth/me and login success.
 type principalResponse struct {
+	CanWrite    bool   `json:"canWrite,omitempty"`
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
 	Provider    string `json:"provider"`
@@ -262,7 +265,7 @@ func (handler *documentHandler) serveLogin(response http.ResponseWriter, request
 	stack.sessions.Put(request.Context(), sessionDisplayName, identity.DisplayName)
 	stack.sessions.Put(request.Context(), sessionProvider, identity.Provider)
 
-	writeJSON(response, http.StatusOK, principalResponse{
+	writeJSON(response, http.StatusOK, principalResponse{CanWrite: slices.Contains(handler.auth.writers, identity.Username),
 		Username:    identity.Username,
 		DisplayName: identity.DisplayName,
 		Provider:    identity.Provider,
@@ -302,7 +305,7 @@ func (handler *documentHandler) serveAuthMe(response http.ResponseWriter, reques
 		writeJSONError(response, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	writeJSON(response, http.StatusOK, principalResponse{
+	writeJSON(response, http.StatusOK, principalResponse{CanWrite: slices.Contains(handler.auth.writers, identity.Username),
 		Username:    identity.Username,
 		DisplayName: identity.DisplayName,
 		Provider:    identity.Provider,
@@ -402,6 +405,13 @@ func (h *documentHandler) serveCapabilities(w http.ResponseWriter, r *http.Reque
 	if scope, ok := h.scopeOfRequestToken(r); ok {
 		result["permissions"] = scope.Permissions
 		result["resource"] = scope.Resource
+		if scope.Allows(auth.PermissionRead) {
+			result["feedback"] = true
+			result["attachments"] = true
+		}
+		if scope.Allows(auth.PermissionWrite) {
+			result["write"] = true
+		}
 	}
 	writeJSON(w, http.StatusOK, result)
 }

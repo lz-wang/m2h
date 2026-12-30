@@ -22,7 +22,7 @@ func group(name, usage string, children ...*u.Command) *u.Command {
 		if c.Args().Len() > 0 {
 			return fmt.Errorf("unknown %s subcommand %q", c.Name, c.Args().First())
 		}
-		return u.ShowCommandHelp(ctx, c.Root(), c.Name)
+		return u.ShowCommandHelp(ctx, c.Lineage()[1], c.Name)
 	}}
 }
 func leaf(name, usage, args string, action u.ActionFunc, flags ...u.Flag) *u.Command {
@@ -92,7 +92,7 @@ func kbCommand() *u.Command {
 	query := func(name, usage, args string, flags ...u.Flag) *u.Command {
 		return leaf(name, usage, args, queryKB, append(sourceFlags(), flags...)...)
 	}
-	return group("kb", "query documents and feedback",
+	return group("kb", "query documents and feedback", annotationsCommand(),
 		leaf("refs", "analyze local references", "[PATH]", refsAction, append(sourceFlags(), toggle("orphans", "documents without incoming links"), toggle("incoming", "incoming links"), toggle("outgoing", "outgoing links"), toggle("impact", "transitive dependencies on this target"))...),
 		query("list", "list documents or recent changes", "", toggle("tree", "print a directory tree"), str("recent", "created or updated")),
 		query("search", "search Markdown text", "QUERY", &u.IntFlag{Name: "limit", Value: 50, Usage: "maximum results (1–50)", Local: true}),

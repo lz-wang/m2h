@@ -369,7 +369,13 @@ M2H_LDAP_PLAINTEXT=true \
 
 ### Agent 与 API Token
 
-认证模式下可在 WebUI「API 令牌」设置中创建长期只读 Token，或在标注面板一键生成绑定当前文档版本的临时分享。Agent 通过 `Authorization: Bearer m2h_…` 搜索与读取原文，规范见 [Agent 知识库接入](agent-access.md)。
+认证模式下可在 WebUI「API 令牌」设置中创建只读 Token，或为允许写入的账号创建读写 Token，或在标注面板一键生成绑定当前文档版本的临时分享。Agent 通过 `Authorization: Bearer m2h_…` 搜索与读取原文，规范见 [Agent 知识库接入](agent-access.md)。
+
+### 可信写入账号
+
+升级前备份数据目录。0.35.0 将标注表升级到 v8，旧标注初始状态为待处理。回退旧版时还原升级前的数据库。
+
+使用 `--auth local` 或 `--auth ldap` 后，可重复指定 `--allow-write alice` 来授权可信的发布账号。此账号可以为任意已发布的根签发读写凭据。移除账号的写入授权并重启后，服务端拒绝该账号的写令牌。重新授权前先撤销不再使用的令牌。
 
 ## 公开分享
 
@@ -380,7 +386,7 @@ M2H_LDAP_PLAINTEXT=true \
 - `GET /api/public/shares/{id}` 返回标题、正文、目录和文件名（`filename`）。`GET /api/public/shares/{id}/raw` 仅返回该分享当前的 Markdown 源文件。分享链接不授予创建或管理分享的权限。
 - 本地附件必须由正文直接引用，并符合文件发布策略。公开分享始终拒绝隐藏文件，跨文档的本地链接只保留文字。公开正文保留 GitHub Alerts 的内置图标。
 - 撤销或过期后，后续请求无法使用原链接。从 m2h 本地账号或 LDAP 白名单移除创建者后，重启服务会撤销其分享，包括当前未提供的文档根目录中的分享。仅禁用 LDAP 目录账号时，也要从 m2h 白名单移除该账号。
-- 分享记录随 SQLite 数据库保存。每个认证实例应使用独立的数据目录。备份包含有效分享链接，应按凭据保护。数据库升级到 schema v7。回退旧版时，使用升级前的数据库备份。
+- 分享记录随 SQLite 数据库保存。每个认证实例应使用独立的数据目录。备份包含有效分享链接，应按凭据保护。数据库升级到 schema v8。回退旧版时，使用升级前的数据库备份。
 
 反向代理部署应配置 `M2H_PUBLIC_URL` 和 `--base-path`。对外允许访问 `/share/` 和 `/api/public/shares/`（带上已配置的前缀），以及阅读页使用的 `/ui/` 和 `/runtime/`。分享管理接口 `/api/shares` 使用 m2h 会话认证。列表请求可同时提供 `rootId` 和 `path`，只查询该文档的有效分享。
 

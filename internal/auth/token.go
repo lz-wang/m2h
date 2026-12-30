@@ -21,9 +21,10 @@ const (
 	TokenPersistent TokenKind = "persistent"
 )
 
-// Token permissions. The first version grants read-only knowledge-base
-// access; annotation writes are session-only by construction.
+// Legacy grants remain distinct from read and write.
 const (
+	PermissionRead         = "read"
+	PermissionWrite        = "write"
 	PermissionDocumentRead = "document:read"
 	PermissionSearchRead   = "search:read"
 )
@@ -72,6 +73,12 @@ func ParseTokenScope(payload []byte) (TokenScope, error) {
 	}
 	seen := make(map[string]bool, len(scope.Permissions))
 	for _, permission := range scope.Permissions {
+		if permission == PermissionRead || permission == PermissionWrite {
+			if len(scope.Permissions) != 1 {
+				return TokenScope{}, fmt.Errorf("%w: choose read or write", ErrInvalidScope)
+			}
+			continue
+		}
 		if permission != PermissionDocumentRead && permission != PermissionSearchRead {
 			return TokenScope{}, fmt.Errorf("%w: unknown permission %q", ErrInvalidScope, permission)
 		}
@@ -101,6 +108,9 @@ func ParseTokenScope(payload []byte) (TokenScope, error) {
 
 // Allows reports whether the scope grants one permission.
 func (scope TokenScope) Allows(permission string) bool {
+	if len(scope.Permissions) == 1 && (scope.Permissions[0] == PermissionRead || scope.Permissions[0] == PermissionWrite) {
+		return permission == PermissionRead || permission == PermissionDocumentRead || permission == PermissionSearchRead || permission == PermissionWrite && scope.Permissions[0] == PermissionWrite
+	}
 	return slices.Contains(scope.Permissions, permission)
 }
 

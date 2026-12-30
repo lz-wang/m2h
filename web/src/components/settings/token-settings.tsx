@@ -47,7 +47,10 @@ interface RootOption {
 // last-used time, revoke. Scope edits are deliberately absent — a token
 // whose reach changed would need re-issuing; revocation plus a new token
 // is the honest flow.
-export function TokenSettings() {
+export function TokenSettings({
+  canWrite = false,
+}: { canWrite?: boolean } = {}) {
+  const [permission, setPermission] = useState("read");
   const [tokens, setTokens] = useState<TokenItem[]>([]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -208,7 +211,7 @@ export function TokenSettings() {
           ? { permanent: true }
           : { expiresInDays: days }),
         scope: {
-          permissions: ["document:read", "search:read"],
+          permissions: [permission],
           resource:
             scopeType === "all_published"
               ? { type: "all_published" }
@@ -221,6 +224,7 @@ export function TokenSettings() {
       setFreshSecret(created.secret ?? null);
       setCopied(false);
       setName("");
+      setPermission("read");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "创建令牌失败");
     } finally {
@@ -279,6 +283,7 @@ export function TokenSettings() {
           size="sm"
           onClick={() => {
             setName("");
+            setPermission("read");
             setExpiresInDays(String(30 / 1440));
             setScopeType("all_published");
             setDocumentPath("");
@@ -356,7 +361,16 @@ export function TokenSettings() {
                   className="border-b last:border-0 hover:bg-muted/40"
                 >
                   <td className="px-3 py-3 font-medium">{token.name}</td>
-                  <td className="px-3 py-3">{describeScope(token)}</td>
+                  <td className="px-3 py-3">
+                    <span>{describeScope(token)}</span>
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      {token.scope.permissions.includes("write")
+                        ? "读写"
+                        : token.scope.permissions.includes("read")
+                          ? "只读"
+                          : "旧版只读"}
+                    </span>
+                  </td>
                   <td className="px-3 py-3 whitespace-nowrap">
                     {token.expiresAt === 0
                       ? "永久"
@@ -460,6 +474,20 @@ export function TokenSettings() {
                 </select>
               </label>
               <div className="flex flex-col gap-1.5 text-sm">
+                <label className="flex flex-col gap-1.5 text-sm">
+                  权限
+                  <select
+                    aria-label="权限"
+                    className="border-border bg-background h-9 rounded-md border px-2 text-sm"
+                    value={permission}
+                    onChange={(event) => setPermission(event.target.value)}
+                  >
+                    <option value="read">只读 · 文档、附件与标注</option>
+                    {canWrite ? (
+                      <option value="write">读写 · 可发布文档并处理标注</option>
+                    ) : null}
+                  </select>
+                </label>
                 <label htmlFor="token-scope-type">访问范围</label>
                 <div className="flex gap-2">
                   <select

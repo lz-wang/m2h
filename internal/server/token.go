@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -167,6 +168,14 @@ func (handler *documentHandler) serveCreateToken(response http.ResponseWriter, r
 		writeJSONError(response, http.StatusBadRequest, err.Error())
 		return
 	}
+	if scope.Allows(auth.PermissionWrite) && !slices.Contains(handler.auth.writers, identity.Username) {
+		writeJSONError(response, 403, "write access is disabled for this account")
+		return
+	}
+	if body.DocumentHash != "" && scope.Allows(auth.PermissionRead) {
+		writeJSONError(response, 400, "use a document-only legacy grant for version-bound tokens")
+		return
+	}
 	if kind == auth.TokenTemporary && !temporaryScopeAllowed(scope) {
 		writeJSONError(response, http.StatusBadRequest, "temporary tokens require document-only read scope")
 		return
@@ -314,6 +323,10 @@ func (handler *documentHandler) authorizeBearer(response http.ResponseWriter, re
 	}
 
 	path := request.URL.Path
+	if scope.Allows(auth.PermissionWrite) && !slices.Contains(handler.auth.writers, record.OwnerName) {
+		writeJSONError(response, 403, "write access is disabled for this account")
+		return
+	}
 	if bearerForbiddenPath(path) {
 		writeJSONError(response, http.StatusForbidden, "tokens cannot call this endpoint")
 		return
@@ -367,6 +380,12 @@ func (handler *documentHandler) enforceTokenScope(
 	record store.TokenRecord,
 ) error {
 	switch {
+	case path == "/api/feedback" || strings.HasPrefix(path, "/api/feedback/"):
+		if scope.Allows(auth.PermissionRead) && (request.Method == http.MethodGet || scope.Allows(auth.PermissionWrite)) {
+			return nil
+		}
+		writeJSONError(response, 403, "token cannot access feedback")
+		return errHandled
 	case path == "/api/search":
 		if !scope.Allows(auth.PermissionSearchRead) {
 			writeJSONError(response, http.StatusForbidden, "token scope does not permit search")
@@ -385,13 +404,15 @@ func (handler *documentHandler) enforceTokenScope(
 	case path == "/api/document", path == "/api/file-metadata", path == "/raw/", strings.HasPrefix(path, "/raw/"):
 		return handler.enforceTokenDocumentScope(response, request, path, scope, record)
 	case path == "/api/annotations" || strings.HasPrefix(path, "/api/annotations/"):
-		// Shared review comments are a human surface: reading them is
-		// not part of document:read, and writes were always
-		// session-only. Agent access to annotations would need its own
-		// explicitly granted permission.
+		if path == "/api/annotations" && request.Method == "GET" && scope.Allows(auth.PermissionRead) {
+			return handler.enforceTokenDocumentScope(response, request, path, scope, record)
+		}
 		writeJSONError(response, http.StatusForbidden, "annotations are only available to browser sessions")
 		return errHandled
 	case path == "/assets/" || strings.HasPrefix(path, "/assets/"):
+		if scope.Allows(auth.PermissionRead) && handler.authorizedAsset(request, scope) {
+			return nil
+		}
 		writeJSONError(response, http.StatusForbidden, "tokens cannot read attachments")
 		return errHandled
 	case path == "/doc" || strings.HasPrefix(path, "/doc/"):
@@ -431,7 +452,7 @@ func (handler *documentHandler) enforceTokenDocumentScope(
 	}
 	var virtual string
 	switch path {
-	case "/api/document", "/api/file-metadata":
+	case "/api/document", "/api/file-metadata", "/api/annotations":
 		value, ok := singlePathQuery(request)
 		if !ok {
 			writeJSONError(response, http.StatusBadRequest, "exactly one path query parameter is required")
@@ -523,7 +544,7 @@ func (handler *documentHandler) scopeOfRequestToken(request *http.Request) (auth
 type tokenRecordContextKey struct{}
 
 func temporaryScopeAllowed(scope auth.TokenScope) bool {
-	return scope.Resource.Type == auth.ResourceDocument && len(scope.Permissions) == 1 && scope.Allows(auth.PermissionDocumentRead)
+	return scope.Resource.Type == auth.ResourceDocument && len(scope.Permissions) == 1 && scope.Permissions[0] == auth.PermissionDocumentRead
 }
 
 // tokenContentMatches checks the bytes that the handler will actually serve.

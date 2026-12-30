@@ -39,7 +39,7 @@ beforeEach(() => {
   fetchMock.mockReset();
 });
 
-async function openDialog() {
+async function openDialog(canWrite = false) {
   function Harness() {
     const [open, setOpen] = useState(false);
     return (
@@ -48,6 +48,7 @@ async function openDialog() {
           API 令牌设置
         </button>
         <ManagementDialog
+          canWrite={canWrite}
           reader={{
             mode: "auto",
             width: "standard",
@@ -482,4 +483,24 @@ describe("Account settings in the app toolbar", () => {
     await user.click(screen.getByRole("button", { name: "退出登录" }));
     expect(onLogout).toHaveBeenCalledTimes(1);
   });
+});
+
+it("offers publishing only to trusted writers", async () => {
+  fetchMock
+    .mockResolvedValueOnce(jsonResponse({ tokens: [] }))
+    .mockResolvedValueOnce(jsonResponse(tokenPayload({ secret: "fixture" })));
+  await openDialog(true);
+  await userEvent.click(await screen.findByRole("button", { name: "新建" }));
+  const permission = screen.getByLabelText("权限");
+  expect((permission as HTMLSelectElement).value).toBe("read");
+  await userEvent.selectOptions(permission, "write");
+  await userEvent.click(screen.getByRole("button", { name: "创建" }));
+  await screen.findByText("fixture");
+  expect(
+    fetchMock.mock.calls.some(
+      ([, init]) =>
+        typeof init?.body === "string" &&
+        init.body.includes('"permissions":["write"]'),
+    ),
+  ).toBe(true);
 });
