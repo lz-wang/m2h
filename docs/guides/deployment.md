@@ -5,7 +5,7 @@ tags:
   - 部署
   - 安全
 create_date: 2026-08-30
-update_date: 2026-12-27
+update_date: 2026-12-30
 ---
 
 # VPS 部署指南
@@ -48,10 +48,10 @@ Internet
 
 ## 安全模型
 
-m2h 自身不负责身份认证，发布边界由以下规则构成：
+m2h 默认关闭内置认证。可启用本地账号、LDAP 或反向代理认证。以下规则限定发布范围。
 
 1. CLI 指定的 root 是"允许发布的内容边界"。单文件模式下，为支持 Markdown 相对附件引用，文件所在目录是附件解析边界，因此同目录中的其他非隐藏、非主动类型附件也可能通过 `/assets/` 被访问。VPS 长期服务推荐使用专门的文档目录作为 root。
-2. 目录 root 下任何包含 `.` 开头路径段的内容（`.env`、`.git/`、`foo/.private/`）不属于 Web 可见内容；显式以单文件路径启动（如 `m2h notes/.private.md`）是主动发布行为，不受此限制。发布策略同时作用于请求路径与符号链接解析后的 canonical 目标：可见别名无法指向隐藏文件或主动 Web 内容绕过边界。
+2. 默认情况下，目录 root 下任何包含 `.` 开头路径段的内容（`.env`、`.git/`、`foo/.private/`）不属于 Web 可见内容；显式以单文件路径启动（如 `m2h notes/.private.md`）是主动发布行为，不受此限制。使用 `--hidden` 可开放普通隐藏路径，保护路径始终排除。发布策略同时作用于请求路径与符号链接解析后的 canonical 目标：可见别名无法指向隐藏文件或主动 Web 内容绕过边界。
 3. Markdown 文档视为管理员提供的**可信内容**：raw HTML 按输入原样渲染。认证只控制谁可以读取文档，并不能把恶意 Markdown 转换为可信内容——不要使用 m2h 直接托管未经审核的用户上传 Markdown。如需展示不可信内容，应在反向代理层隔离 origin，或等待独立的 safe rendering mode。
 4. HTML/JS/CSS 等主动 Web 文件不得通过 `/assets/` 运行（返回 404）；SVG 等普通附件允许访问，但 `/assets` 响应携带 `Content-Security-Policy: sandbox; default-src 'none'`，直接导航到 SVG 时其中的内嵌脚本不会执行。
 5. 不要试图把秘密文件放进 root 再依赖文件名规则保护：真正的秘密必须位于 root 之外。
@@ -323,7 +323,7 @@ m2h 自带可选的认证与协作层。默认启动（不带 `--auth`）保持�
 ```console
 # 本地账号（明文或 Argon2id PHC 哈希）
 M2H_LOCAL_USERS_JSON='{"alice":"password-1"}' \
-  m2h docs --auth local --host 127.0.0.1 /srv/docs
+  m2h --auth local --host 127.0.0.1 /srv/docs
 
 # LDAP（LDAPS + 用户白名单）
 M2H_LDAP_URL=ldaps://ldap.example.internal:636 \
@@ -332,7 +332,7 @@ M2H_LDAP_BIND_PASSWORD=... \
 M2H_LDAP_USER_BASE_DN='ou=people,dc=example,dc=internal' \
 M2H_LDAP_USER_FILTER='(uid=%s)' \
 M2H_LDAP_ALLOWED_USERS='alice,bob' \
-  m2h docs --auth ldap /srv/docs
+  m2h --auth ldap /srv/docs
 ```
 
 使用 StartTLS 时，将示例中的地址改为 `M2H_LDAP_URL=ldap://ldap.example.internal:389`。如果 StartTLS 失败，m2h 会断开连接。
