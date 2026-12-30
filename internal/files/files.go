@@ -468,3 +468,18 @@ func sortEntries(entries []Entry) {
 		return entries[left].RelativePath < entries[right].RelativePath
 	})
 }
+
+// Visible applies the common publication boundary to a relative name.
+func Visible(relative string, skipHidden bool) bool {
+	return !IsProtectedPath(relative) && !(skipHidden && IsHiddenPath(relative))
+}
+
+// DocumentAllowed applies glob and depth only to the addressed document.
+func DocumentAllowed(relative string, discovery DiscoverOptions) bool {
+	return Visible(relative, discovery.SkipHidden) && IsMarkdown(relative) && Matches(relative, discovery)
+}
+
+// AssetAllowed excludes executable content and Markdown on either identity.
+func AssetAllowed(relative string, skipHidden bool) bool {
+	return Visible(relative, skipHidden) && !IsMarkdown(relative) && !IsActiveWebAsset(relative)
+}

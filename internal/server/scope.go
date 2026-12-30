@@ -128,13 +128,7 @@ func (scope rootScope) allowsDocument(relative string) bool {
 	if scope.isSingleFile() {
 		return relative == scope.file
 	}
-	if files.IsProtectedPath(relative) {
-		return false
-	}
-	if scope.discovery.SkipHidden && files.IsHiddenPath(relative) {
-		return false
-	}
-	return files.IsMarkdown(relative) && files.Matches(relative, scope.discovery)
+	return files.DocumentAllowed(relative, scope.discovery)
 }
 
 // allowsResolvedDocument re-checks only the security properties — a hidden
@@ -147,10 +141,7 @@ func (scope rootScope) allowsResolvedDocument(relative string) bool {
 	if scope.isSingleFile() {
 		return true
 	}
-	if files.IsProtectedPath(relative) {
-		return false
-	}
-	return !scope.discovery.SkipHidden || !files.IsHiddenPath(relative)
+	return files.Visible(relative, scope.discovery.SkipHidden)
 }
 
 // allowsAsset reports whether a normalized relative path may be served
@@ -162,16 +153,7 @@ func (scope rootScope) allowsResolvedDocument(relative string) bool {
 // --hidden decision of its own, so its neighborhood keeps the default
 // filtering instead of quietly widening the explicit input's reach.
 func (scope rootScope) allowsAsset(relative string) bool {
-	if files.IsMarkdown(relative) {
-		return false
-	}
-	if files.IsProtectedPath(relative) {
-		return false
-	}
-	if (scope.isSingleFile() || scope.discovery.SkipHidden) && files.IsHiddenPath(relative) {
-		return false
-	}
-	return !files.IsActiveWebAsset(relative)
+	return files.AssetAllowed(relative, scope.isSingleFile() || scope.discovery.SkipHidden)
 }
 
 // The policy checks below layer the root's ignore rules on top of the

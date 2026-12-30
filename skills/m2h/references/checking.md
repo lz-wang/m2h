@@ -21,7 +21,7 @@ m2h check docs --enable all
 m2h check docs --enable section.empty,unicode.mojibake
 ```
 
-单文件用于独立文档。跨篇引用按实际浏览的目录根检查。诊断格式为 `路径:行:列: 级别 [规则]: 消息`，批量处理用 JSON。默认有错误时退出码为 1。警告默认不导致失败。`--strict` 使警告也导致失败，`--enable all` 才开启全部规则。`--disable` 优先，不能用 `--disable all` 再开启单条规则。
+检查软链接时同时核对别名和实际目标的忽略规则。单文件用于独立文档。跨篇引用按实际浏览的目录根检查。诊断格式为 `路径:行:列: 级别 [规则]: 消息`，批量处理用 JSON。默认有错误时退出码为 1。警告默认不导致失败。`--strict` 使警告也导致失败，`--enable all` 才开启全部规则。`--disable` 优先，不能用 `--disable all` 再开启单条规则。
 
 ## 默认错误
 

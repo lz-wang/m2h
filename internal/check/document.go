@@ -104,13 +104,7 @@ func (scope documentScope) allowsDocument(relative string) bool {
 	if scope.single {
 		return relative == scope.file
 	}
-	if files.IsProtectedPath(relative) {
-		return false
-	}
-	if scope.discovery.SkipHidden && files.IsHiddenPath(relative) {
-		return false
-	}
-	return files.IsMarkdown(relative) && files.Matches(relative, scope.discovery)
+	return files.DocumentAllowed(relative, scope.discovery)
 }
 
 // notServedReason explains why an existing Markdown target is unreachable in
@@ -176,11 +170,15 @@ func (scope documentScope) assetNotServed(status targetStatus) (notServedReason,
 // ignoredByPolicy reports whether the scope's .gitignore rules exclude the
 // target. Single-file scopes and gitignore-off runs never ignore. The error
 // (an unreadable rule file) propagates: check aborts rather than guessing.
-func (scope documentScope) ignoredByPolicy(relative string) (bool, error) {
+func (scope documentScope) ignoredByPolicy(status targetStatus) (bool, error) {
 	if scope.single || scope.ignore == nil {
 		return false, nil
 	}
-	return scope.ignore.Ignored(relative, false)
+	ignored, err := scope.ignore.Ignored(status.target, false)
+	if err != nil || ignored || status.resolved == "" || status.resolved == status.target {
+		return ignored, err
+	}
+	return scope.ignore.Ignored(status.resolved, false)
 }
 
 // indexedDocument is one parsed document of a check run. inspectable is

@@ -45,8 +45,10 @@ type targetStatus struct {
 // accepts is reachable in the browser and one it rejects is not. Each unique
 // path is inspected once per run.
 type targetResolver struct {
-	root   string
-	status map[string]targetStatus
+	root        string
+	status      map[string]targetStatus
+	visible     []string
+	directories map[string]string
 }
 
 func newTargetResolver(root string) *targetResolver {
@@ -196,15 +198,22 @@ func checkReference(
 	status := resolver.resolve(resolved)
 	directoryLink := false
 	if reference.Route == markdown.ReferenceRouteLink && !scope.single && (status.state == targetNotRegular || resolved == ".") {
-		visible := make([]string, 0, len(index))
-		for candidate := range index {
-			visible = append(visible, candidate)
+		if resolver.directories == nil {
+			resolver.directories = make(map[string]string)
+			for candidate := range index {
+				resolver.visible = append(resolver.visible, candidate)
+			}
 		}
 		directory := status.target
 		if resolved == "." {
 			directory = "."
 		}
-		if document := files.DirectoryDocument(scope.root, directory, visible, scope.discovery.SkipHidden); document != "" {
+		document, cached := resolver.directories[directory]
+		if !cached {
+			document = files.DirectoryDocument(scope.root, directory, resolver.visible, scope.discovery.SkipHidden)
+			resolver.directories[directory] = document
+		}
+		if document != "" {
 			encoded := url.URL{Path: document}
 			status = resolver.resolve(encoded.EscapedPath())
 			directoryLink = true
@@ -249,7 +258,7 @@ func checkReference(
 	// /assets, and the assets route never serves Markdown files. Such a
 	// target is unreachable in the browser even though it exists on disk.
 	if reference.Route != markdown.ReferenceRouteLink || (!directoryLink && !markdown.RoutesToDocument(local.Path)) {
-		if files.IsMarkdown(status.target) && rules.Enabled(RuleLocalTargetMissing) {
+		if (files.IsMarkdown(status.target) || files.IsMarkdown(status.resolved)) && rules.Enabled(RuleLocalTargetMissing) {
 			return append(diagnostics, current.diagnostic(RuleLocalTargetMissing,
 				fmt.Sprintf("target %q is not accessible: the assets route never serves Markdown files", status.target), reference)), nil
 		}
@@ -272,7 +281,7 @@ func checkReference(
 		// Assets only need to exist and be regular — but the .gitignore rules
 		// still decide reachability: the server refuses an ignored asset, so
 		// the reference reads as broken here too.
-		ignored, err := scope.ignoredByPolicy(status.target)
+		ignored, err := scope.ignoredByPolicy(status)
 		if err != nil {
 			return nil, err
 		}
@@ -292,7 +301,7 @@ func checkReference(
 	// The document exists and passes depth and glob — the ignore rules are
 	// the last gate before the anchor check: a target the server will not
 	// serve cannot carry the heading the link promises.
-	ignored, err := scope.ignoredByPolicy(status.target)
+	ignored, err := scope.ignoredByPolicy(status)
 	if err != nil {
 		return nil, err
 	}
