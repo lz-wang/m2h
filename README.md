@@ -121,6 +121,17 @@ LDAP 默认使用 LDAPS 或 StartTLS。明文连接需显式启用，配置见 [
 
 公开范围及部署说明见 [公开分享](docs/guides/deployment.md#公开分享)。
 
+### 知识库查询
+
+```console
+m2h kb list --root docs --tree
+m2h kb search "认证" --root docs --format json
+m2h kb read guides/deployment.md --root docs --section 安全模型
+m2h kb inspect guides/deployment.md --root docs
+```
+
+用 `m2h remote add wiki https://docs.example.com --token-env M2H_WIKI_TOKEN` 保存远程配置。设置环境变量后，用 `--remote wiki` 代替本地查询的 `--root docs`。详见 [Agent 知识库接入](docs/guides/agent-access.md)。
+
 ### 检查 Markdown
 
 检查文件或目录：

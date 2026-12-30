@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	library "github.com/lz-wang/m2h/internal/workspace"
 	"io"
 	"io/fs"
 	"net/http"
@@ -25,13 +26,7 @@ const (
 	recentHeaderSize = 64 * 1024
 )
 
-type recentDocument struct {
-	Path       string `json:"path"`
-	Title      string `json:"title"`
-	Date       string `json:"date"`
-	DateSource string `json:"dateSource"`
-}
-
+type recentDocument = library.RecentDocument
 type recentResponse struct {
 	Created []recentDocument `json:"created"`
 	Updated []recentDocument `json:"updated"`
@@ -247,14 +242,7 @@ func (handler *documentHandler) loadRecent(virtual string, cached recentMetadata
 	if frontMatter != nil {
 		created, updated = frontMatter.CreatedDate, frontMatter.UpdatedDate
 	}
-	entry := func(date string) recentDocument {
-		source := "frontmatter"
-		if date == "" {
-			date = info.ModTime().Format(time.DateOnly)
-			source = "mtime"
-		}
-		return recentDocument{Path: virtual, Title: title, Date: date, DateSource: source}
-	}
+	entry := func(date string) recentDocument { return library.Dated(virtual, title, date, info.ModTime()) }
 	return recentMetadata{created: entry(created), updated: entry(updated), info: info, target: target}, true, nil
 }
 

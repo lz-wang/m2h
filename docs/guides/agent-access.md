@@ -5,12 +5,20 @@ tags:
   - agent
   - api
 create_date: 2026-11-18
-update_date: 2026-12-27
+update_date: 2026-12-30
 ---
 
 # Agent 知识库接入
 
 认证模式（`--auth local` 或 `--auth ldap`）下的 m2h 提供两步式只读知识库接口：先全文搜索定位文档，再取原始 Markdown。凭据为 API Token（在 WebUI 的「设置 → 管理面板 → 凭据管理」中创建，或在标注面板一键生成临时分享）。默认无认证模式下这些接口同样工作，只是不需要 `Authorization` 头。
+
+## CLI 接入
+
+从 0.35.0 起可使用 [知识库命令](../../skills/m2h/references/knowledge.md)。本地默认使用当前目录。远程地址包含部署子路径。`remote add` 默认匿名访问。对启用认证的站点，用 `--token-env` 指定存有 Token 的环境变量名。配置位于系统用户配置目录的 `m2h/remotes.json`。可用 `M2H_CONFIG_DIR` 指定配置目录。将配置保存在文档根之外。使用 `m2h remote remove wiki` 移除配置，服务端凭据仍然有效。
+
+`GET /api/capabilities` 返回版本、功能、权限和凭据范围。旧版服务端回退到 `/api/config`，无法确认的权限标记为 `unknown`。
+
+选项放在具体操作后。`--format json` 将结果写入标准输出，调用失败时将错误对象写入标准错误。退出码 0 表示成功，1 表示检查发现问题或旧版文本模式失败，2 表示参数无效，3 表示执行失败，4 表示认证或权限错误，5 表示版本冲突。仅在确认有重试条件时重试。
 
 ## 1. 搜索相关文档
 
