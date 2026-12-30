@@ -380,6 +380,12 @@ func (handler *documentHandler) enforceTokenScope(
 	record store.TokenRecord,
 ) error {
 	switch {
+	case path == "/api/publish":
+		if scope.Allows(auth.PermissionWrite) {
+			return nil
+		}
+		writeJSONError(response, 403, "write token required")
+		return errHandled
 	case path == "/api/feedback" || strings.HasPrefix(path, "/api/feedback/"):
 		if scope.Allows(auth.PermissionRead) && (request.Method == http.MethodGet || scope.Allows(auth.PermissionWrite)) {
 			return nil

@@ -113,6 +113,7 @@ type searchIndex struct {
 	mu          sync.Mutex
 	snapshot    atomic.Pointer[searchSnapshot]
 	refreshing  bool
+	generation  uint64
 	initial     *buildAttempt // the in-flight initial build, nil when none
 	nextRetry   time.Time     // no new refresh may start before this
 	onRefreshed func(error)   // test notification, invoked outside mu
@@ -128,6 +129,14 @@ func newSearchIndex(handler *documentHandler, logger io.Writer) *searchIndex {
 		clock:   systemClock{},
 		logger:  logger,
 	}
+}
+
+// invalidate prevents an in-flight scan from restoring data from before a publish.
+func (index *searchIndex) invalidate() {
+	index.mu.Lock()
+	defer index.mu.Unlock()
+	index.generation++
+	index.snapshot.Store(nil)
 }
 
 // acquire returns the snapshot that answers one query.
@@ -148,7 +157,7 @@ func (index *searchIndex) acquire(ctx context.Context) (*searchSnapshot, error) 
 			if index.initial == nil {
 				index.refreshing = true
 				index.initial = &buildAttempt{done: make(chan struct{})}
-				go index.initialBuild(index.initial)
+				go index.initialBuild(index.initial, index.generation)
 			}
 			attempt := index.initial
 			index.mu.Unlock()
@@ -172,8 +181,9 @@ func (index *searchIndex) acquire(ctx context.Context) (*searchSnapshot, error) 
 		// the failure backoff has not elapsed yet.
 		if !index.refreshing && index.clock.Now().After(index.nextRetry) {
 			index.refreshing = true
+			generation := index.generation
 			index.mu.Unlock()
-			go index.backgroundRefresh()
+			go index.backgroundRefresh(generation)
 		} else {
 			index.mu.Unlock()
 		}
@@ -188,7 +198,7 @@ func (index *searchIndex) acquire(ctx context.Context) (*searchSnapshot, error) 
 // there is nothing to serve, so the next request retries the build
 // immediately — nextRetry's backoff only governs refreshes once a snapshot
 // exists.
-func (index *searchIndex) initialBuild(attempt *buildAttempt) {
+func (index *searchIndex) initialBuild(attempt *buildAttempt, generation uint64) {
 	snapshot, err := index.refresh(index.ctx, nil)
 	if err != nil && !errors.Is(err, context.Canceled) {
 		_, _ = fmt.Fprintf(index.logger, "m2h: build search index: %v\n", err)
@@ -199,7 +209,7 @@ func (index *searchIndex) initialBuild(attempt *buildAttempt) {
 	index.initial = nil
 	if err != nil {
 		index.nextRetry = index.clock.Now().Add(searchRefreshInterval)
-	} else {
+	} else if index.generation == generation {
 		index.snapshot.Store(snapshot)
 		index.nextRetry = time.Time{}
 	}
@@ -216,11 +226,15 @@ func (index *searchIndex) initialBuild(attempt *buildAttempt) {
 // backgroundRefresh runs one refresh off the request path, on the server's
 // lifecycle context. It publishes only on full success; a failure keeps the
 // previous snapshot and delays the next attempt by one TTL.
-func (index *searchIndex) backgroundRefresh() {
+func (index *searchIndex) backgroundRefresh(generation uint64) {
 	previous := index.snapshot.Load()
 	snapshot, err := index.refresh(index.ctx, previous)
 
 	index.mu.Lock()
+	if generation != index.generation {
+		index.mu.Unlock()
+		return
+	}
 	index.refreshing = false
 	if err != nil {
 		index.nextRetry = index.clock.Now().Add(searchRefreshInterval)

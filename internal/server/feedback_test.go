@@ -19,6 +19,7 @@ func issue(t *testing.T, f *annotationFixture, permission string, resource map[s
 	}
 	return tok.Secret
 }
+
 func callAgent(t *testing.T, f *annotationFixture, token, method, path string, payload any, want int) []byte {
 	t.Helper()
 	body, _ := json.Marshal(payload)
@@ -32,11 +33,19 @@ func callAgent(t *testing.T, f *annotationFixture, token, method, path string, p
 	}
 	return data
 }
+
 func TestFeedbackWorkflow(t *testing.T) {
 	f := newAnnotationFixture(t)
 	all := map[string]any{"type": "all_published"}
 	issue(t, f, "write", all, 403)
 	f.stack.writers = []string{"alice"}
+	legacy := issue(t, f, "document:read", all, 201)
+	for _, path := range []string{"/api/feedback", "/assets/asset.txt", "/api/annotations?path=guide.md", "/api/search?q=Guide"} {
+		callAgent(t, f, legacy, "GET", path, nil, 403)
+	}
+	if info := string(callAgent(t, f, legacy, "GET", "/api/capabilities", nil, 200)); strings.Contains(info, "search") || strings.Contains(info, `"publish"`) {
+		t.Fatal(info)
+	}
 	read := issue(t, f, "read", all, 201)
 	write := issue(t, f, "write", all, 201)
 	grant := map[string]any{"type": "document", "rootId": f.document.Ref.RootID, "path": "guide.md"}
@@ -54,6 +63,8 @@ func TestFeedbackWorkflow(t *testing.T) {
 	writeTestFile(t, filepath.Join(f.docsDir, "guide.md"), "# Guide\n\n[file](asset.txt)\n")
 	callAgent(t, f, one, "GET", "/assets/asset.txt", nil, 200)
 	callAgent(t, f, one, "GET", "/api/tokens", nil, 403)
+	callAgent(t, f, write, "PATCH", "/api/feedback", nil, 405)
+	callAgent(t, f, read, "GET", "/api/feedback?path=other.md", nil, 200)
 	callAgent(t, f, read, "GET", "/api/feedback?status=foo", nil, 400)
 	callAgent(t, f, read, "GET", "/api/feedback?bad=x", nil, 400)
 	callAgent(t, f, read, "GET", "/api/refs?bad=x", nil, 400)

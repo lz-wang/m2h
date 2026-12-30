@@ -5,7 +5,7 @@ tags:
   - 文档检查
   - 演示索引
 create_date: 2026-08-30
-update_date: 2026-11-18
+update_date: 2026-12-30
 ---
 
 # 检查规则演示索引

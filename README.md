@@ -7,7 +7,7 @@
 [![codecov](https://codecov.io/gh/lz-wang/m2h/graph/badge.svg?token=iNo6LuOlzm)](https://codecov.io/gh/lz-wang/m2h)
 [![skills.sh](https://skills.sh/b/lz-wang/m2h)](https://skills.sh/lz-wang/m2h)
 
-`m2h` 是一个 Markdown 浏览、标注、检查与 HTML 导出工具。
+`m2h` 是一个支持知识库检索、标注、检查、HTML 导出和增量发布的 Markdown 工具。
 
 ## 特性
 
@@ -50,7 +50,7 @@ brew upgrade m2h
 
 ### 安装 m2h Skill
 
-[m2h Skill](skills/m2h/SKILL.md) 可帮助 Agent 编写 Markdown、选择扩展语法、检查文档、预览和导出 HTML。执行检查、预览或导出时需另行安装上面的 m2h CLI。
+[m2h Skill](skills/m2h/SKILL.md) 可帮助 Agent 编写 Markdown、选择扩展语法、检索资料、检查文档、导出 HTML、发布文档和处理反馈。执行检查、预览或导出时需另行安装上面的 m2h CLI。
 
 有 Node.js 和 npx 时，使用 [Skills CLI](https://github.com/vercel-labs/skills) 安装。后两条命令用于检查更新和单独更新 m2h Skill。
 
@@ -133,6 +133,15 @@ m2h kb inspect guides/deployment.md --root docs
 ```
 
 用 `m2h remote add wiki https://docs.example.com --token-env M2H_WIKI_TOKEN` 保存远程配置。设置环境变量后，用 `--remote wiki` 代替本地查询的 `--root docs`。详见 [Agent 知识库接入](docs/guides/agent-access.md)。
+
+使用服务端签发的读写令牌发布前，先检查授权范围和预计改动。确认后去掉 `--dry-run`。此操作只上传所选文档及其直接引用的本地附件，保留远端其他文件。
+
+```bash
+m2h remote status wiki --format json
+m2h kb refs guides/deployment.md --root docs --impact
+m2h publish guides/deployment.md --root docs --remote wiki --dry-run
+m2h kb annotations list --remote wiki --status open
+```
 
 ### 检查 Markdown
 

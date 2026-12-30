@@ -3,7 +3,7 @@ title: 检查与修复
 description: 选择检查范围，按规则定位并复查 Markdown 问题。
 tags: [markdown, m2h]
 create_date: 2026-12-28
-update_date: 2026-12-28
+update_date: 2026-12-30
 ---
 
 # 检查与修复

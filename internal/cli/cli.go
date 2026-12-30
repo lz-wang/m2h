@@ -36,7 +36,7 @@ func New(buildVersion string, ui fs.FS, stdout, stderr io.Writer) (*Command, err
 	command := &urfavecli.Command{
 		Name:        "m2h",
 		Usage:       "serve Markdown documents in a browser",
-		UsageText:   "m2h [options] <file|directory>...\n   m2h export [options] <file>\n   m2h check [options] <file|directory>\n   m2h kb <command>\n   m2h remote <command>",
+		UsageText:   "m2h [options] <file|directory>...\n   m2h export [options] <file>\n   m2h check [options] <file|directory>\n   m2h kb <command>\n   m2h remote <command>\n   m2h publish --root DIR --remote NAME [path]",
 		HideVersion: true,
 		Writer:      stdout,
 		ErrWriter:   stderr,
@@ -51,7 +51,7 @@ func New(buildVersion string, ui fs.FS, stdout, stderr io.Writer) (*Command, err
 		),
 		Commands: []*urfavecli.Command{
 			exportCommand(),
-			checkCommand(), kbCommand(), remoteCommand(),
+			checkCommand(), kbCommand(), remoteCommand(), publishCommand(),
 		},
 		OnUsageError: normalizeUsageError,
 	}
