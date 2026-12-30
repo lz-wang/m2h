@@ -395,3 +395,13 @@ func checkDataDirBoundary(dataDir string, workspace workspace) error {
 	}
 	return nil
 }
+
+func (h *documentHandler) serveCapabilities(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	result := map[string]any{"version": h.version, "permissions": []string{"document:read", "search:read"}, "features": []string{"list", "recent", "search", "raw"}}
+	if scope, ok := h.scopeOfRequestToken(r); ok {
+		result["permissions"] = scope.Permissions
+		result["resource"] = scope.Resource
+	}
+	writeJSON(w, http.StatusOK, result)
+}

@@ -400,7 +400,7 @@ func (handler *documentHandler) enforceTokenScope(
 		// the shell's status codes.
 		writeJSONError(response, http.StatusForbidden, "tokens cannot fetch the document shell")
 		return errHandled
-	case path == "/healthz" || path == "/api/config" ||
+	case path == "/api/capabilities" || path == "/healthz" || path == "/api/config" ||
 		strings.HasPrefix(path, "/ui/") || strings.HasPrefix(path, "/runtime/"):
 		// The public capability surfaces carry no document knowledge and
 		// stay reachable, exactly as for anonymous callers.

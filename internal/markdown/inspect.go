@@ -185,6 +185,7 @@ type InvisibleCharacter struct {
 // the Markdown contains, never what a rule should conclude — rule ids and
 // severities live in the check package.
 type Inspection struct {
+	Extensions             []string
 	Headings               []Heading
 	References             []Reference
 	ReferenceDefinitions   []ReferenceDefinition
@@ -308,7 +309,7 @@ func Inspect(source []byte) Inspection {
 	}
 	document := engine.Parser().Parse(text.NewReader(source), parser.WithContext(context))
 
-	inspection := Inspection{Headings: extractHeadings(document, source)}
+	inspection := Inspection{Headings: extractHeadings(document, source), Extensions: usedExtensions(document, source)}
 	for _, heading := range inspection.Headings {
 		if heading.Level == 1 {
 			inspection.H1Count++
@@ -849,4 +850,49 @@ func (locator sourceLocator) locate(offset int) (int, int) {
 	})
 	line = max(1, min(line, len(locator.lineStarts)))
 	return line, offset - locator.lineStarts[line-1] + 1
+}
+
+func usedExtensions(root ast.Node, source []byte) []string {
+	names := map[string]bool{}
+	_ = ast.Walk(root, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if entering {
+			name := ""
+			switch n.Kind().String() {
+			case "MathInline", "MathBlock":
+				name = "math"
+			case "TabSet":
+				name = "tabs"
+			case "CriticInline", "CriticBlock":
+				name = "critic"
+			case "TimelineEvent":
+				name = "timeline"
+			case "DefinitionList":
+				name = "definition-list"
+			case "FootnoteList":
+				name = "footnotes"
+			case "HTMLBlock", "RawHTML":
+				name = "raw-html"
+			case "Badge", "Keys", "Alert", "Table", "Strikethrough", "TaskCheckBox":
+				name = strings.ToLower(n.Kind().String())
+			}
+			switch v := n.(type) {
+			case *markupNode:
+				name = []string{"mark", "insert", "superscript"}[v.Markup]
+			case *ast.FencedCodeBlock:
+				if lang := strings.ToLower(string(v.Language(source))); lang == "mermaid" || lang == "timeline" {
+					name = lang
+				}
+			}
+			if name != "" {
+				names[name] = true
+			}
+		}
+		return ast.WalkContinue, nil
+	})
+	result := make([]string, 0, len(names))
+	for k := range names {
+		result = append(result, k)
+	}
+	sort.Strings(result)
+	return result
 }

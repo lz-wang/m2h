@@ -10,6 +10,8 @@
 
 ### 新增
 
+- `kb` 支持本地和远程文档列表、最近变更、全文搜索、章节读取与结构分析。
+- `remote` 管理服务地址和凭据变量，`remote status` 查询服务版本及授权。
 - `export --dry-run` 预览导出，`export` 和 `--version` 支持 `--format json`。
 
 ### 变更

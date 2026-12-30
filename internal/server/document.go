@@ -222,6 +222,7 @@ func (handler *documentHandler) routes(logger io.Writer) http.Handler {
 		mux.HandleFunc("/api/shares", handler.serveShares)
 		mux.HandleFunc(shareManagementPrefix, handler.serveShareItem)
 	}
+	mux.HandleFunc("/api/capabilities", requireGET(handler.serveCapabilities))
 	mux.HandleFunc("/api/files", requireGET(handler.serveFiles))
 	mux.HandleFunc("/api/recent", requireGET(handler.serveRecent))
 	mux.HandleFunc("/api/document", requireGET(handler.serveDocument))
