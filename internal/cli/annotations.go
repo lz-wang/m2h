@@ -10,11 +10,14 @@ import (
 )
 
 func annotationsCommand() *u.Command {
+	revision := func() u.Flag {
+		return &u.Int64Flag{Name: "updated-at", Usage: "require this feedback revision in milliseconds", Local: true}
+	}
 	server := func() u.Flag { return str("remote", "named server") }
 	return group("annotations", "read or resolve feedback",
 		leaf("list", "list comments and highlights", "[PATH]", annotationsAction, server(), str("status", "open or resolved")),
-		leaf("resolve", "mark feedback resolved", "ID", annotationsAction, server(), dryRunFlag()),
-		leaf("reopen", "return feedback to open", "ID", annotationsAction, server(), dryRunFlag()))
+		leaf("resolve", "mark feedback resolved", "ID", annotationsAction, server(), revision(), dryRunFlag()),
+		leaf("reopen", "return feedback to open", "ID", annotationsAction, server(), revision(), dryRunFlag()))
 }
 func annotationsAction(ctx context.Context, c *u.Command) error {
 	name, p := c.String("remote"), c.Args().First()
@@ -44,6 +47,9 @@ func annotationsAction(ctx context.Context, c *u.Command) error {
 		if c.Args().Len() != 1 || !remote.ValidName(p) {
 			return errors.New("expected an annotation ID")
 		}
+		if c.IsSet("updated-at") && c.Int64("updated-at") <= 0 {
+			return errors.New("expected positive --updated-at")
+		}
 		path += "/" + p
 	}
 	client, err := remote.Open(name)
@@ -59,8 +65,11 @@ func annotationsAction(ctx context.Context, c *u.Command) error {
 		if c.Name == "reopen" {
 			status = "open"
 		}
+		if c.IsSet("updated-at") && data["updatedAt"] != float64(c.Int64("updated-at")) {
+			return &remote.Failure{Code: "conflict", Message: "feedback changed"}
+		}
 		if c.Bool("dry-run") {
-			return output(c, map[string]any{"id": p, "status": status, "previous": data["status"], "dryRun": true})
+			return output(c, map[string]any{"id": p, "status": status, "previous": data["status"], "updatedAt": data["updatedAt"], "dryRun": true})
 		}
 		body := map[string]any{"status": status, "updatedAt": data["updatedAt"]}
 		data = nil

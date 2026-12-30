@@ -122,3 +122,20 @@ func TestScopeMarshalRoundTrip(t *testing.T) {
 		t.Fatalf("round trip lost scope: %+v %v", back, err)
 	}
 }
+
+func TestAgentPermissions(t *testing.T) {
+	for _, permission := range []string{"write", "read", "document:read", "search:read"} {
+		s, err := ParseTokenScope([]byte(`{"permissions":["` + permission + `"],"resource":{"type":"all_published"}}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.Allows(PermissionWrite) != (permission == "write") || s.Allows(PermissionRead) != (permission == "write" || permission == "read") || s.Allows(PermissionDocumentRead) != (permission != "search:read") || s.Allows(PermissionSearchRead) != (permission != "document:read") || s.Allows("admin") {
+			t.Fatal(s)
+		}
+	}
+	for _, p := range []string{`"read","write"`, `"read","read"`, `"search:read","write"`} {
+		if _, err := ParseTokenScope([]byte(`{"permissions":[` + p + `],"resource":{"type":"all_published"}}`)); !errors.Is(err, ErrInvalidScope) {
+			t.Fatal(p, err)
+		}
+	}
+}
