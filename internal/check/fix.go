@@ -44,6 +44,7 @@ func newlineEdit(data []byte) *Edit {
 	}
 	return &Edit{StartByte: end, EndByte: len(data), Replacement: newline, Hash: workspace.Hash(data)}
 }
+
 func apply(ctx context.Context, scope documentScope, result *Result, options Options) error {
 	byPath := map[string]document{}
 	for _, doc := range scope.documents {
@@ -69,6 +70,7 @@ func apply(ctx context.Context, scope documentScope, result *Result, options Opt
 	}
 	return nil
 }
+
 func applyEdit(dir string, doc document, edit Edit) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {

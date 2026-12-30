@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	library "github.com/lz-wang/m2h/internal/workspace"
 	"io"
 	"io/fs"
 	"net/http"
@@ -18,6 +17,7 @@ import (
 	"github.com/lz-wang/m2h/internal/auth"
 	"github.com/lz-wang/m2h/internal/markdown"
 	"github.com/lz-wang/m2h/internal/store"
+	library "github.com/lz-wang/m2h/internal/workspace"
 )
 
 const (
@@ -27,6 +27,7 @@ const (
 )
 
 type recentDocument = library.RecentDocument
+
 type recentResponse struct {
 	Created []recentDocument `json:"created"`
 	Updated []recentDocument `json:"updated"`

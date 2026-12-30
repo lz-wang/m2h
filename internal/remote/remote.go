@@ -25,12 +25,15 @@ type Profile struct {
 	URL      string `json:"url"`
 	TokenEnv string `json:"tokenEnv,omitempty"`
 }
+
 type Profiles map[string]Profile
 
 var namePattern = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9_.-]*$")
+
 var envPattern = regexp.MustCompile("^[a-zA-Z_][a-zA-Z0-9_]*$")
 
 func ValidName(name string) bool { return namePattern.MatchString(name) }
+
 func Validate(p Profile) error {
 	u, err := url.Parse(p.URL)
 	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || (u.Scheme != "https" && u.Scheme != "http") {
@@ -41,6 +44,7 @@ func Validate(p Profile) error {
 	}
 	return nil
 }
+
 func Directory() (string, error) {
 	if dir := os.Getenv("M2H_CONFIG_DIR"); dir != "" {
 		return dir, nil
@@ -48,6 +52,7 @@ func Directory() (string, error) {
 	root, err := os.UserConfigDir()
 	return filepath.Join(root, "m2h"), err
 }
+
 func Load() (Profiles, error) {
 	dir, err := Directory()
 	if err != nil {
@@ -123,8 +128,10 @@ func Open(name string) (*Client, error) {
 
 type Failure struct{ Code, Message string }
 
-func (e *Failure) Error() string       { return e.Message }
+func (e *Failure) Error() string { return e.Message }
+
 func (e *Failure) FailureCode() string { return e.Code }
+
 func (c *Client) do(ctx context.Context, method, path string, input any) ([]byte, string, error) {
 	var body []byte
 	var err error
@@ -176,6 +183,7 @@ func (c *Client) do(ctx context.Context, method, path string, input any) ([]byte
 	}
 	return data, media, nil
 }
+
 func (c *Client) JSON(ctx context.Context, method, path string, input, out any) error {
 	data, media, err := c.do(ctx, method, path, input)
 	if err != nil {
@@ -186,7 +194,9 @@ func (c *Client) JSON(ctx context.Context, method, path string, input, out any) 
 	}
 	return nil
 }
+
 func escape(p string) string { return (&url.URL{Path: p}).EscapedPath() }
+
 func (c *Client) Link(p, section string) string {
 	link := strings.TrimRight(c.URL, "/") + "/doc/" + escape(p)
 	if section != "" {
@@ -194,6 +204,7 @@ func (c *Client) Link(p, section string) string {
 	}
 	return link
 }
+
 func (c *Client) Raw(ctx context.Context, p string) ([]byte, error) {
 	data, media, err := c.do(ctx, "GET", "/raw/"+escape(p), nil)
 	if err != nil {
@@ -212,6 +223,7 @@ type Root struct {
 		Path string `json:"path"`
 	} `json:"files"`
 }
+
 type Listing struct {
 	Kind    string `json:"kind"`
 	Roots   []Root `json:"roots"`
@@ -223,6 +235,7 @@ func (c *Client) Files(ctx context.Context) (Listing, error) {
 	err := c.JSON(ctx, "GET", "/api/files", nil, &r)
 	return r, err
 }
+
 func (c *Client) List(ctx context.Context) ([]string, error) {
 	list, err := c.Files(ctx)
 	if err != nil {
@@ -241,11 +254,13 @@ func (c *Client) List(ctx context.Context) ([]string, error) {
 	sort.Strings(paths)
 	return paths, nil
 }
+
 func (c *Client) Recent(ctx context.Context, kind string) ([]workspace.RecentDocument, error) {
 	var groups map[string][]workspace.RecentDocument
 	err := c.JSON(ctx, "GET", "/api/recent", nil, &groups)
 	return groups[kind], err
 }
+
 func (c *Client) Search(ctx context.Context, q string) ([]workspace.Hit, error) {
 	var response struct {
 		Results []workspace.Hit `json:"results"`
@@ -253,6 +268,7 @@ func (c *Client) Search(ctx context.Context, q string) ([]workspace.Hit, error) 
 	err := c.JSON(ctx, "GET", "/api/search?q="+url.QueryEscape(q), nil, &response)
 	return response.Results, err
 }
+
 func (c *Client) Status(ctx context.Context) (map[string]any, error) {
 	var status map[string]any
 	err := c.JSON(ctx, "GET", "/api/capabilities", nil, &status)

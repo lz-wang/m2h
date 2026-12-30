@@ -68,6 +68,7 @@ func TestIncremental(t *testing.T) {
 		t.Fatal("file")
 	}
 }
+
 func TestSafeEdits(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()

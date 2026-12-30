@@ -1,9 +1,10 @@
 package server
 
 import (
+	"net/http"
+
 	"github.com/lz-wang/m2h/internal/auth"
 	"github.com/lz-wang/m2h/internal/check"
-	"net/http"
 )
 
 // Analyze only complete authorized roots. A single document grant cannot see

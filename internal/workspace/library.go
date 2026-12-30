@@ -27,6 +27,7 @@ type Hit struct {
 	Heading *Anchor `json:"heading,omitempty"`
 	URL     string  `json:"url,omitempty"`
 }
+
 type Anchor struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
@@ -64,6 +65,7 @@ func Open(root string, options files.DiscoverOptions, ignore bool) (*Local, erro
 	}
 	return &Local{input.Path, options}, nil
 }
+
 func (l *Local) List(ctx context.Context) ([]string, error) {
 	d, err := files.Discover(ctx, l.Root, l.Options)
 	if err != nil {
@@ -75,7 +77,9 @@ func (l *Local) List(ctx context.Context) ([]string, error) {
 	}
 	return paths, nil
 }
+
 func (l *Local) Link(string, string) string { return "" }
+
 func (l *Local) Raw(ctx context.Context, p string) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -121,6 +125,7 @@ func (l *Local) Raw(ctx context.Context, p string) ([]byte, error) {
 	}
 	return root.ReadFile(filepath.FromSlash(rel))
 }
+
 func (l *Local) scan(ctx context.Context, visit func(string, []byte) error) error {
 	paths, err := l.List(ctx)
 	if err != nil {
@@ -137,6 +142,7 @@ func (l *Local) scan(ctx context.Context, visit func(string, []byte) error) erro
 	}
 	return nil
 }
+
 func (l *Local) Search(ctx context.Context, q string) ([]Hit, error) {
 	query := search.PrepareQuery(q)
 	var matches []search.Result
@@ -165,6 +171,7 @@ func (l *Local) Search(ctx context.Context, q string) ([]Hit, error) {
 	}
 	return hits, nil
 }
+
 func (l *Local) Recent(ctx context.Context, kind string) ([]RecentDocument, error) {
 	times := map[string]time.Time{}
 	items := []RecentDocument{}
@@ -207,6 +214,7 @@ func (l *Local) Recent(ctx context.Context, kind string) ([]RecentDocument, erro
 }
 
 func Hash(data []byte) string { return fmt.Sprintf("sha256:%x", sha256.Sum256(data)) }
+
 func ParseLines(value string) (int, int, error) {
 	left, right, _ := strings.Cut(value, ":")
 	start, e1 := strconv.Atoi(left)

@@ -119,6 +119,7 @@ func checkAction(ctx context.Context, command *urfavecli.Command) error {
 func globFlag() urfavecli.Flag {
 	return &urfavecli.StringFlag{Name: "glob", Usage: "match Markdown paths with a doublestar glob", Local: true}
 }
+
 func depthFlag() urfavecli.Flag {
 	return &urfavecli.IntFlag{
 		Name:    "depth",
@@ -134,6 +135,7 @@ func depthFlag() urfavecli.Flag {
 		},
 	}
 }
+
 func formatFlag() urfavecli.Flag {
 	return &urfavecli.StringFlag{
 		Name:             "format",
@@ -151,9 +153,11 @@ func formatFlag() urfavecli.Flag {
 		},
 	}
 }
+
 func ignoreFlag() urfavecli.Flag {
 	return &urfavecli.BoolWithInverseFlag{Name: "gitignore", Value: true, Usage: "respect .gitignore files within directory roots", Local: true}
 }
+
 func hiddenFlag() urfavecli.Flag {
 	return &urfavecli.BoolWithInverseFlag{Name: "hidden", Value: false, Usage: "include hidden files and directories", Local: true}
 }
