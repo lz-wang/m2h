@@ -37,8 +37,8 @@ m2h kb search "安装" --remote wiki --format json
 ```bash
 m2h kb annotations list --remote wiki --status open
 m2h kb annotations list guide.md --remote wiki
-m2h kb annotations resolve "$ID" --remote wiki --dry-run
+m2h kb annotations resolve "$ID" --remote wiki --updated-at "$UPDATED_AT" --dry-run
 m2h kb annotations reopen "$ID" --remote wiki --dry-run
 ```
 
-使用 0.35.0 或更高版本的客户端和服务端。新签发的 `read` 可读取授权文档的反馈和附件。旧版及临时令牌不扩权。先核对反馈的文档版本及引用文字。获得处理授权后用 `write` 令牌去掉 `--dry-run` 执行。标注失效不代表问题已经解决。
+使用 0.35.0 或更高版本的客户端和服务端。新签发的 `read` 可读取授权文档的反馈和附件。旧版及临时令牌不扩权。先核对反馈的文档版本及引用文字。用列表中的 `updatedAt` 设置 `--updated-at`。如果反馈版本变化，重新读取并评估后再处理。获得处理授权后用 `write` 令牌去掉 `--dry-run` 执行。标注失效不代表问题已经解决。

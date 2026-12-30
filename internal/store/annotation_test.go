@@ -256,3 +256,47 @@ func listedIDs(entries []annotation.Annotation) []string {
 	}
 	return ids
 }
+
+func TestFeedbackRevisions(t *testing.T) {
+	s, root := openAnnotated(t)
+	ctx := t.Context()
+	a := sampleAnnotation(root, "pending")
+	if err := s.CreateAnnotation(ctx, &a); err != nil {
+		t.Fatal(err)
+	}
+	if items, err := s.Feedback(ctx, "another"); err != nil || len(items) != 0 {
+		t.Fatal(items, err)
+	}
+	if ok, err := s.SetResolved(ctx, a.ID, true, a.UpdatedAt); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	items, err := s.Feedback(ctx, root)
+	if err != nil || len(items) != 1 || !items[0].Resolved || items[0].Comment != "pending" || items[0].UpdatedAt <= a.UpdatedAt {
+		t.Fatal(items, err)
+	}
+	rev := items[0].UpdatedAt
+	if err := s.UpdateAnnotation(ctx, a.ID, a.AuthorID, "new comment", nil); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.SetResolved(ctx, a.ID, false, rev); err != nil || ok {
+		t.Fatal("stale request accepted", ok, err)
+	}
+	latest, err := s.GetAnnotation(ctx, a.ID)
+	if err != nil || latest.UpdatedAt <= rev || !latest.Resolved {
+		t.Fatal(latest, err)
+	}
+	if err := s.UpdateAnnotationSelector(ctx, a.ID, a.AuthorID, a.Selector, a.DocumentHash); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.SetResolved(ctx, a.ID, false, latest.UpdatedAt); err != nil || ok {
+		t.Fatal("stale selector accepted", ok, err)
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := s.Feedback(cancelled, root); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if _, err := s.SetResolved(cancelled, a.ID, false, rev); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+}

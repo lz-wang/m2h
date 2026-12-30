@@ -115,7 +115,7 @@ func (store *Store) UpdateAnnotationSelector(ctx context.Context, id, authorID s
 			quote_exact = ?, quote_prefix = ?, quote_suffix = ?,
 			position_start = ?, position_end = ?,
 			heading_id = ?, tab_id = ?, block_hint = ?,
-			document_hash = ?, selector_version = ?, updated_at = ?
+			document_hash = ?, selector_version = ?, updated_at = MAX(updated_at+1, ?)
 		WHERE id = ? AND author_id = ?`,
 		selector.Quote.Exact, selector.Quote.Prefix, selector.Quote.Suffix,
 		selector.Position.Start, selector.Position.End,
@@ -137,7 +137,7 @@ func (store *Store) UpdateAnnotationSelector(ctx context.Context, id, authorID s
 // UpdateAnnotation updates the comment and optional color on the author's annotation.
 func (store *Store) UpdateAnnotation(ctx context.Context, id, authorID, comment string, color *annotation.Color) error {
 	result, err := store.db.ExecContext(ctx, `
-		UPDATE annotations SET comment = ?, color = COALESCE(?, color), updated_at = ?
+		UPDATE annotations SET comment = ?, color = COALESCE(?, color), updated_at = MAX(updated_at+1, ?)
 		WHERE id = ? AND author_id = ?`, comment, color, time.Now().UnixMilli(), id, authorID)
 	if err != nil {
 		return err
