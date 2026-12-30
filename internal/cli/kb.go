@@ -8,15 +8,18 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	u "github.com/urfave/cli/v3"
+
 	"github.com/lz-wang/m2h/internal/check"
 	"github.com/lz-wang/m2h/internal/files"
 	"github.com/lz-wang/m2h/internal/remote"
 	"github.com/lz-wang/m2h/internal/workspace"
-	u "github.com/urfave/cli/v3"
 )
 
-func str(name, usage string) u.Flag    { return &u.StringFlag{Name: name, Usage: usage, Local: true} }
+func str(name, usage string) u.Flag { return &u.StringFlag{Name: name, Usage: usage, Local: true} }
+
 func toggle(name, usage string) u.Flag { return &u.BoolFlag{Name: name, Usage: usage, Local: true} }
+
 func group(name, usage string, children ...*u.Command) *u.Command {
 	return &u.Command{Name: name, Usage: usage, Commands: children, OnUsageError: normalizeUsageError, Action: func(ctx context.Context, c *u.Command) error {
 		if c.Args().Len() > 0 {
@@ -25,9 +28,11 @@ func group(name, usage string, children ...*u.Command) *u.Command {
 		return u.ShowCommandHelp(ctx, c.Lineage()[1], c.Name)
 	}}
 }
+
 func leaf(name, usage, args string, action u.ActionFunc, flags ...u.Flag) *u.Command {
 	return &u.Command{Name: name, Usage: usage, ArgsUsage: args, Flags: append(flags, formatFlag()), Action: action, OnUsageError: normalizeUsageError}
 }
+
 func remoteCommand() *u.Command {
 	return group("remote", "manage named m2h servers",
 		leaf("list", "list configured servers", "", manageRemote),
@@ -35,6 +40,7 @@ func remoteCommand() *u.Command {
 		leaf("remove", "remove a profile", "NAME", manageRemote, dryRunFlag()),
 		leaf("status", "check connection, version and access", "NAME", manageRemote))
 }
+
 func manageRemote(ctx context.Context, c *u.Command) error {
 	name := c.Args().First()
 	count := map[string]int{"list": 0, "add": 2, "remove": 1, "status": 1}[c.Name]
@@ -85,23 +91,27 @@ func manageRemote(ctx context.Context, c *u.Command) error {
 	}
 	return output(c, map[string]any{"action": c.Name, "name": name, "dryRun": c.Bool("dry-run")})
 }
+
 func sourceFlags() []u.Flag {
 	return []u.Flag{&u.StringFlag{Name: "root", Value: ".", Usage: "local document directory", Local: true}, str("remote", "named server"), globFlag(), depthFlag(), hiddenFlag(), ignoreFlag()}
 }
+
 func kbCommand() *u.Command {
 	query := func(name, usage, args string, flags ...u.Flag) *u.Command {
 		return leaf(name, usage, args, queryKB, append(sourceFlags(), flags...)...)
 	}
 	return group("kb", "query documents and feedback", annotationsCommand(),
-		leaf("refs", "analyze local references", "[PATH]", refsAction, append(sourceFlags(), toggle("orphans", "documents without incoming links"), toggle("incoming", "incoming links"), toggle("outgoing", "outgoing links"), toggle("impact", "transitive dependencies on this target"))...),
+		leaf("refs", "analyze document references", "[PATH]", refsAction, append(sourceFlags(), toggle("orphans", "documents without incoming links"), toggle("incoming", "incoming links"), toggle("outgoing", "outgoing links"), toggle("impact", "transitive dependencies on this target"))...),
 		query("list", "list documents or recent changes", "", toggle("tree", "print a directory tree"), str("recent", "created or updated")),
 		query("search", "search Markdown text", "QUERY", &u.IntFlag{Name: "limit", Value: 50, Usage: "maximum results (1–50)", Local: true}),
 		query("read", "read Markdown with original line endings", "PATH", str("section", "heading ID"), str("lines", "inclusive START:END")),
 		query("inspect", "extract document structure and dependencies", "PATH", str("fields", "comma-separated result fields")))
 }
+
 func localOptions(c *u.Command) files.DiscoverOptions {
 	return files.DiscoverOptions{Depth: c.Int("depth"), SkipHidden: !c.Bool("hidden"), Pattern: c.String("glob")}
 }
+
 func openSource(c *u.Command) (workspace.Source, error) {
 	if c.IsSet("remote") {
 		if !remote.ValidName(c.String("remote")) {
@@ -116,12 +126,14 @@ func openSource(c *u.Command) (workspace.Source, error) {
 	}
 	return workspace.Open(c.String("root"), localOptions(c), c.Bool("gitignore"))
 }
+
 func validatePath(p string) error {
 	if clean, err := files.CleanRelativePath(p); err != nil || clean != p || !files.IsMarkdown(p) {
 		return fmt.Errorf("expected a root-relative Markdown path, got %q", p)
 	}
 	return nil
 }
+
 func validateQuery(c *u.Command) error {
 	p := c.Args().First()
 	if c.Name == "list" {
@@ -159,6 +171,7 @@ func validateQuery(c *u.Command) error {
 	}
 	return nil
 }
+
 func queryKB(ctx context.Context, c *u.Command) error {
 	if err := validateQuery(c); err != nil {
 		return err
@@ -211,7 +224,11 @@ func queryKB(ctx context.Context, c *u.Command) error {
 						}
 					}
 					if dir {
-						node = node[s].(map[string]any)
+						child, ok := node[s].(map[string]any)
+						if !ok {
+							return &remote.Failure{Code: "invalid_response", Message: "conflicting directory and document names"}
+						}
+						node = child
 					}
 				}
 			}

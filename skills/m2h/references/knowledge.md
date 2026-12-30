@@ -32,6 +32,17 @@ m2h kb search "安装" --remote wiki --format json
 
 旧服务端可能返回未知权限。不要据此推断有写入权限。使用文档路径、标题和锚点注明来源。
 
+## 引用与影响
+
+```bash
+m2h kb refs guide.md --root docs --incoming
+m2h kb refs guide.md --remote wiki --outgoing
+m2h kb refs guide.md --remote wiki --impact
+m2h kb refs --root docs --orphans
+```
+
+远程分析需要完整根目录的读取权限。孤立文档在当前范围内没有入站引用，其他范围仍可能有引用。
+
 ## 读者反馈
 
 ```bash
@@ -42,3 +53,18 @@ m2h kb annotations reopen "$ID" --remote wiki --dry-run
 ```
 
 使用 0.35.0 或更高版本的客户端和服务端。新签发的 `read` 可读取授权文档的反馈和附件。旧版及临时令牌不扩权。先核对反馈的文档版本及引用文字。用列表中的 `updatedAt` 设置 `--updated-at`。如果反馈版本变化，重新读取并评估后再处理。获得处理授权后用 `write` 令牌去掉 `--dry-run` 执行。标注失效不代表问题已经解决。
+
+## 增量发布
+
+客户端和服务端均需 0.35.0 或更高版本。用服务端签发的 `write` 令牌。先核对目标、权限和当前版本，再预览。
+
+```bash
+m2h remote status wiki --format json
+m2h kb refs guide.md --root docs --impact
+m2h check docs
+m2h publish guide.md --root docs --remote wiki --dry-run --format json
+```
+
+- 多根服务使用 `--root-id` 指定授权目录的 `rootId`。省略相对路径会发布全部选中文档。命令携带直接引用的本地附件，保留远端其他文件。跨文档链接需另行确认目标已经发布。
+- 用户授权后去掉 `--dry-run`。检查 `verified` 和阅读链接。批次中断时核对已完成项，再重试相同内容。
+- 退出码 5 表示版本冲突。先用 `kb read --remote wiki` 取回原文对比。仅在用户确认覆盖已审阅的单篇文档时，使用其远端 `hash` 作为 `--expect` 参数。不要自动采用新版本号重试。

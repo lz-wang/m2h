@@ -15,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -110,15 +111,17 @@ type documentResponse struct {
 
 // documentHandler serves the unified React WebUI and its JSON API for every
 // workspace shape. The workspace decides which Markdown files exist and
-// are addressable: one root behaves exactly like the historical single-input// serving, several roots address documents through virtual root-prefixed
+// are addressable: one root behaves exactly like the historical single-input
+// serving, several roots address documents through virtual root-prefixed
 // paths while each root keeps its own access boundary.
 type documentHandler struct {
-	logger    io.Writer
-	workspace workspace
-	ui        fs.FS
-	version   string
-	cdn       bool
-	basePath  string
+	publication sync.Mutex
+	logger      io.Writer
+	workspace   workspace
+	ui          fs.FS
+	version     string
+	cdn         bool
+	basePath    string
 
 	// auth is the authentication layer of an authenticated run; nil keeps
 	// the default stateless mode where every route stays public.
@@ -215,6 +218,7 @@ func (handler *documentHandler) routes(logger io.Writer) http.Handler {
 		mux.HandleFunc("/api/auth/login", handler.serveLogin)
 		mux.HandleFunc("/api/auth/logout", handler.serveLogout)
 		mux.HandleFunc("/api/auth/me", requireGET(handler.serveAuthMe))
+		mux.HandleFunc("/api/publish", handler.servePublish)
 		mux.HandleFunc("/api/feedback", handler.serveFeedback)
 		mux.HandleFunc("/api/feedback/", handler.serveFeedback)
 		mux.HandleFunc("/api/annotations", handler.serveAnnotations)

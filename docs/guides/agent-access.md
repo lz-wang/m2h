@@ -1,6 +1,6 @@
 ---
 title: Agent 知识库接入
-description: 使用长期 API Token 通过搜索与原始 Markdown 接口将 m2h 文档库接入 LLM Agent 的三步规范。
+description: 使用 CLI 和 HTTP API 查询、检查、发布 Markdown 并处理读者反馈。
 tags:
   - agent
   - api
@@ -14,11 +14,20 @@ update_date: 2026-12-30
 
 ## CLI 接入
 
-从 0.35.0 起可使用 [知识库命令](../../skills/m2h/references/knowledge.md)。本地默认使用当前目录。远程地址包含部署子路径。`remote add` 默认匿名访问。对启用认证的站点，用 `--token-env` 指定存有 Token 的环境变量名。配置位于系统用户配置目录的 `m2h/remotes.json`。可用 `M2H_CONFIG_DIR` 指定配置目录。将配置保存在文档根之外。使用 `m2h remote remove wiki` 移除配置，服务端凭据仍然有效。
+从 0.35.0 起可使用 [知识库命令](https://github.com/lz-wang/m2h/blob/main/skills/m2h/references/knowledge.md)。本地默认使用当前目录。远程地址包含部署子路径。`remote add` 默认匿名访问。对启用认证的站点，用 `--token-env` 指定存有 Token 的环境变量名。配置位于系统用户配置目录的 `m2h/remotes.json`。可用 `M2H_CONFIG_DIR` 指定配置目录。将配置保存在文档根之外。使用 `m2h remote remove wiki` 移除配置，服务端凭据仍然有效。
 
-`GET /api/capabilities` 返回版本、功能、权限和凭据范围。旧版服务端回退到 `/api/config`，无法确认的权限标记为 `unknown`。
+`GET /api/capabilities` 返回版本、语法、功能、权限和凭据范围。新版读写令牌可通过 `roots` 查看有权访问的目录及持久标识。旧版服务端回退到 `/api/config`，无法确认的权限标记为 `unknown`。
 
 选项放在具体操作后。`--format json` 将结果写入标准输出，调用失败时将错误对象写入标准错误。退出码 0 表示成功，1 表示检查发现问题或旧版文本模式失败，2 表示参数无效，3 表示执行失败，4 表示认证或权限错误，5 表示版本冲突。仅在确认有重试条件时重试。
+
+```bash
+m2h remote add wiki https://docs.example.com --token-env M2H_WIKI_TOKEN
+m2h kb list --remote wiki --recent updated
+m2h kb search "安装" --remote wiki --format json
+m2h kb inspect guide.md --remote wiki --fields headings,links,assets
+m2h kb read guide.md --remote wiki --section 安装
+m2h kb refs guide.md --remote wiki --impact
+```
 
 ## 1. 搜索相关文档
 
@@ -59,7 +68,7 @@ read_document(path)       → GET /raw/<path>
 list_documents()          → GET /api/files
 ```
 
-这只是 Agent 侧的接口抽象；m2h 后端保持以上 REST API 不变。
+`GET /api/refs` 提供授权根内的文档和引用边。单篇凭据无权获取整个目录的引用关系。
 
 ## 边界与限制
 
@@ -71,6 +80,24 @@ list_documents()          → GET /api/files
 - 临时 Token 仅支持单篇文档的 `document:read` 权限；旧的超范围临时 Token 不再可用。令牌列表只显示未过期且未撤销的 Token；过期超过 7 天的临时 Token 和撤销超过 7 天的 Token 会定期清理。
 - 反向代理部署下请使用对外地址；`Authorization` 头不要放进 URL 查询参数。
 
+## 增量发布
+
+需要 0.35.0 或更高版本的 CLI 和服务端。先配置[可信写入账号](deployment.md#可信写入账号)，在管理面板创建 `write` 令牌。远程目标必须是目录。单文件服务不能接收发布。
+
+```bash
+m2h remote status wiki --format json
+m2h check docs
+m2h publish guide.md --root docs --remote wiki --dry-run --format json
+m2h publish guide.md --root docs --remote wiki --format json
+```
+
+省略文档路径会选择整个本地文档根，也可指定相对目录。远端有多个可见根时，用 `--root-id` 指定 `roots[].rootId`。使用持久标识，避免调整启动顺序后写入错误的目录。命令按本地根的相对路径发布。
+
+1. CLI 检查选中的文档和直接引用的本地附件。文档间链接不会触发递归上传。需要一起上线的文档应在同一选择范围内。隐藏路径、符号链接和主动内容附件不能发布。
+2. CLI 通过 `POST /api/publish` 发送清单。字段包括 `rootId`、`apply` 和 `files`。每项包含 `path`、`hash`、可选的上次校验值 `base` 和附件来源 `source`。预览使用 `apply: false`。只上传变化文件的 Base64 数据，单个文件及一批变更的原始数据各不超过 64 MiB。清单最多包含 20000 项。
+3. 远端已有不同内容且没有匹配的基准时，命令返回冲突。先取回原文对比。经确认覆盖单篇文档时，指定该文档路径和 `--expect sha256:…`，填入审阅过的远端版本。附件冲突需先核对并合并文件，或更换附件路径。命令没有强制覆盖和远程删除选项。
+4. 应用时服务端先检查整批内容，再依次写入附件和文档。每个文件单独原子安装。中断时可能已有部分文件更新。核对后可重试相同内容，已相同的文件无需重传。
+5. CLI 再次核对哈希，将校验基准保存在用户配置目录，并返回 `verified: true` 和文档阅读链接。基准由本地目录、服务地址和远端根标识共同确定。预览不更新基准。
 
 ## 反馈
 

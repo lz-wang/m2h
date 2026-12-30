@@ -4,28 +4,32 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/lz-wang/m2h/internal/files"
 	"io"
 	"io/fs"
 	"net"
 	"strings"
 
 	urfavecli "github.com/urfave/cli/v3"
+
+	"github.com/lz-wang/m2h/internal/files"
+	"github.com/lz-wang/m2h/internal/markdown"
 )
 
 func dryRunFlag() urfavecli.Flag {
 	return &urfavecli.BoolFlag{Name: "dry-run", Usage: "preview changes without writing", Local: true}
 }
+
 func output(c *urfavecli.Command, value any) error {
 	encoder := json.NewEncoder(c.Root().Writer)
 	encoder.SetEscapeHTML(false)
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(value)
 }
+
 func capabilities(version string) map[string]any {
 	return map[string]any{
-		"version": version, "commands": []string{"check", "export", "kb list", "kb read", "kb inspect", "kb refs", "kb annotations", "kb search", "remote"},
-		"syntax": []string{"gfm", "frontmatter", "math", "mermaid", "timeline", "badge", "keys", "critic", "tabs", "footnotes", "definition-list", "superscript", "raw-html"},
+		"version": version, "commands": []string{"check", "export", "kb list", "kb read", "kb inspect", "kb refs", "kb annotations", "publish", "kb search", "remote"},
+		"syntax": markdown.Syntax(),
 	}
 }
 
@@ -68,7 +72,7 @@ func ReportError(w io.Writer, args []string, err error) int {
 	} else {
 		_, _ = fmt.Fprintln(w, err)
 		// Keep legacy text-mode status for existing invocations.
-		if !errors.As(err, &f) {
+		if !errors.As(err, &f) && !errors.Is(err, files.ErrConflict) {
 			return 1
 		}
 	}

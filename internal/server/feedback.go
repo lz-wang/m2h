@@ -2,13 +2,14 @@ package server
 
 import (
 	"encoding/json"
+	"net/http"
+	"os"
+	"strings"
+
 	"github.com/lz-wang/m2h/internal/annotation"
 	"github.com/lz-wang/m2h/internal/auth"
 	"github.com/lz-wang/m2h/internal/files"
 	"github.com/lz-wang/m2h/internal/markdown"
-	"net/http"
-	"os"
-	"strings"
 )
 
 // A document grant covers only assets directly referenced by that document.
@@ -36,13 +37,12 @@ func (h *documentHandler) authorizedAsset(r *http.Request, scope auth.TokenScope
 	if err != nil {
 		return false
 	}
-	return referencesAsset(data, scope.Resource.Path, name)
-}
-func referencesAsset(data []byte, source, name string) bool {
 	body, _, err := markdown.ParseFrontMatter(data)
-	if err != nil {
-		return false
-	}
+	return err == nil && referencedPaths(body, scope.Resource.Path)[name]
+}
+
+func referencedPaths(body []byte, source string) map[string]bool {
+	paths := map[string]bool{}
 	for _, ref := range markdown.Inspect(body).References {
 		local, ok := markdown.ParseLocalDestination(ref.Destination)
 		if !ok {
@@ -52,11 +52,11 @@ func referencesAsset(data []byte, source, name string) bool {
 		if !ok {
 			continue
 		}
-		if decoded, e := files.DecodeRelativePath(raw); e == nil && decoded == name {
-			return true
+		if decoded, e := files.DecodeRelativePath(raw); e == nil {
+			paths[decoded] = true
 		}
 	}
-	return false
+	return paths
 }
 
 type feedbackItem struct {
@@ -79,6 +79,7 @@ func (h *documentHandler) feedbackItem(scope auth.TokenScope, a annotation.Annot
 	}
 	return feedbackItem{annotationResponseFrom(a, ""), h.workspace.publicPath(root.id, a.DocumentPath), status}, true
 }
+
 func (h *documentHandler) serveFeedback(w http.ResponseWriter, r *http.Request) {
 	scope, ok := h.scopeOfRequestToken(r)
 	if !ok || !scope.Allows(auth.PermissionRead) {
