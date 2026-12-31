@@ -30,6 +30,12 @@ func DirectoryDocument(root, directory string, visible []string, skipHidden bool
 	if err != nil || !info.IsDir() {
 		return ""
 	}
+	return VisibleDirectoryDocument(directory, visible, skipHidden)
+}
+
+// VisibleDirectoryDocument selects an entry in an already validated directory,
+// including one that exists only in a pending batch.
+func VisibleDirectoryDocument(directory string, visible []string, skipHidden bool) string {
 	publishable := func(candidate string) bool {
 		if !IsMarkdown(candidate) || IsProtectedPath(candidate) {
 			return false

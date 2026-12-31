@@ -45,6 +45,7 @@ type targetStatus struct {
 // accepts is reachable in the browser and one it rejects is not. Each unique
 // path is inspected once per run.
 type targetResolver struct {
+	overlay     map[string][]byte
 	graph       *Graph
 	root        string
 	status      map[string]targetStatus
@@ -54,6 +55,15 @@ type targetResolver struct {
 
 func newTargetResolver(root string) *targetResolver {
 	return &targetResolver{root: root, status: make(map[string]targetStatus)}
+}
+
+func (resolver *targetResolver) plannedDirectory(dir string) bool {
+	for name, data := range resolver.overlay {
+		if data != nil && strings.HasPrefix(name, dir+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // resolve inspects one root-relative reference path (percent-encoded as the
@@ -71,6 +81,12 @@ func (resolver *targetResolver) inspect(reference string) targetStatus {
 	target, err := files.DecodeRelativePath(reference)
 	if err != nil {
 		return targetStatus{state: targetMissing, target: target, err: err}
+	}
+	if data, ok := resolver.overlay[target]; ok {
+		if data == nil {
+			return targetStatus{state: targetMissing, target: target}
+		}
+		return targetStatus{state: targetOK, target: target, resolved: target}
 	}
 	if err := files.RequireExactPath(resolver.root, target); err != nil {
 		if errors.Is(err, files.ErrExactPathSymlink) {
@@ -199,7 +215,7 @@ func checkReference(
 	status := resolver.resolve(resolved)
 	directoryLink := false
 	directoryTarget := ""
-	if reference.Route == markdown.ReferenceRouteLink && !scope.single && (status.state == targetNotRegular || resolved == ".") {
+	if reference.Route == markdown.ReferenceRouteLink && !scope.single && (status.state == targetNotRegular || resolved == "." || status.state == targetMissing && resolver.plannedDirectory(status.target)) {
 		if resolver.directories == nil {
 			resolver.directories = make(map[string]string)
 			for candidate := range index {
@@ -213,7 +229,11 @@ func checkReference(
 		directoryTarget = directory
 		document, cached := resolver.directories[directory]
 		if !cached {
-			document = files.DirectoryDocument(scope.root, directory, resolver.visible, scope.discovery.SkipHidden)
+			if status.state == targetMissing && directory != "." && resolver.plannedDirectory(directory) {
+				document = files.VisibleDirectoryDocument(directory, resolver.visible, scope.discovery.SkipHidden)
+			} else {
+				document = files.DirectoryDocument(scope.root, directory, resolver.visible, scope.discovery.SkipHidden)
+			}
 			resolver.directories[directory] = document
 		}
 		if document != "" {

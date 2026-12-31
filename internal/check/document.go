@@ -196,7 +196,7 @@ type indexedDocument struct {
 	anchors     map[string]struct{}
 }
 
-// indexDocument reads and inspects one document for the check index,
+// indexSource reads and inspects one document for the check index,
 // mirroring the serve command's document pipeline: frontmatter is split
 // first, then the body is inspected with the shared Markdown engine. A
 // frontmatter that fails to parse makes the document non-inspectable — the
@@ -204,8 +204,11 @@ type indexedDocument struct {
 // and yields the frontmatter.invalid diagnostic instead (unless the run
 // disabled that rule). A file that vanished between discovery and reading
 // returns (nil, nil).
-func indexDocument(current document, rules RuleSet) (*indexedDocument, error) {
-	source, err := os.ReadFile(current.absolute)
+func indexSource(current document, rules RuleSet, source []byte) (*indexedDocument, error) {
+	var err error
+	if source == nil {
+		source, err = os.ReadFile(current.absolute)
+	}
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil
