@@ -11,7 +11,7 @@ on:
         type: string
 
 concurrency:
-  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -33,13 +33,21 @@ jobs:
         with:
           ref: refs/tags/${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
+      - name: Check out validation scripts from this workflow
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: workflow
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - name: Validate tag and project
         id: release
         env:
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         shell: bash
         run: |
-          if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          if [[ ! "${TAG}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "Error: use a release tag in vX.Y.Z format. Received ${TAG}." >&2
             exit 2
           fi
@@ -48,7 +56,11 @@ jobs:
             exit 2
           fi
 
-          sha="$(git rev-parse HEAD)"
+          sha="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+          test "$(git rev-parse HEAD)" = "$sha"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            test "$(git rev-parse "${GITHUB_SHA}^{commit}")" = "$sha"
+          fi
           printf 'tag=%s\nversion=%s\nsha=%s\n' "${TAG}" "${TAG#v}" "${sha}" >> "$GITHUB_OUTPUT"
 
       - name: Verify main CI for the release commit
@@ -59,17 +71,17 @@ jobs:
         run: |
           runs="$(gh api --method GET "repos/${GITHUB_REPOSITORY}/actions/workflows/build.yml/runs" \
             -f branch=main -f event=push -f head_sha="${RELEASE_SHA}" -f status=success -F per_page=1)"
-          run_url="$(jq -r --arg sha "${RELEASE_SHA}" '
-            .workflow_runs[] |
+          run_id="$(jq -er --arg sha "${RELEASE_SHA}" '
+            .workflow_runs[0] |
             select(.head_sha == $sha and .head_branch == "main" and .event == "push" and
-              .status == "completed" and .conclusion == "success") | .html_url
-          ' <<< "${runs}")"
-          if [[ -z "${run_url}" ]]; then
+              .status == "completed" and .conclusion == "success") | .id
+          ' <<< "${runs}")" || {
             echo "Error: no successful main CI push run for ${RELEASE_SHA}." >&2
-            echo "Wait for that commit to pass main CI, then rerun this release." >&2
             exit 1
-          fi
-          echo "main CI passed for ${RELEASE_SHA}. ${run_url}"
+          }
+          gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?filter=latest&per_page=100" \
+            | python3 workflow/.github/scripts/verify_jobs.py "$RELEASE_SHA"
+          echo "Verified main push ${run_id} for ${RELEASE_SHA}."
 
       - name: Validate Homebrew publishing credential
         env:
@@ -190,27 +202,21 @@ jobs:
           cp "${source}" "${package_dir}/m2h${{ matrix.suffix }}"
           cp README.md LICENSE "${package_dir}/"
 
+          # Repeated builds of the same commit must not differ only by packaging time.
+          export TZ=UTC
+          stamp="$(git show -s --date=format-local:%Y%m%d%H%M.%S --format=%cd HEAD)"
+          touch -t "$stamp" "$package_dir"/*
           if [[ "${{ matrix.archive }}" == "zip" ]]; then
             archive="${GITHUB_WORKSPACE}/release/${name}.zip"
-            (cd "${package_dir}" && zip -qr "${archive}" .)
+            (cd "${package_dir}" && zip -Xq "${archive}" LICENSE README.md m2h.exe)
           else
             archive="${GITHUB_WORKSPACE}/release/${name}.tar.gz"
-            tar -C "${package_dir}" -czf "${archive}" .
+            tar -C "${package_dir}" -cf - LICENSE README.md m2h | gzip -n > "$archive"
           fi
 
           rm -rf "${package_dir}"
           archive_name="$(basename "${archive}")"
           (cd "${GITHUB_WORKSPACE}/release" && sha256sum "${archive_name}" > "${archive_name}.sha256")
-
-      - name: Upload archive and checksum to WebDAV
-        continue-on-error: true
-        env:
-          WEBDAV_SERVER: ${{ secrets.WEBDAV_SERVER }}
-          WEBDAV_USERNAME: ${{ secrets.WEBDAV_USERNAME }}
-          WEBDAV_PASSWORD: ${{ secrets.WEBDAV_PASSWORD }}
-          REMOTE_DIR: Shares/github/${{ github.repository }}/${{ needs.prepare.outputs.version }}
-          ARCHIVE: release/m2h_${{ needs.prepare.outputs.version }}_${{ matrix.goos }}_${{ matrix.goarch }}.${{ matrix.archive }}
-        run: python3 .github/scripts/webdav.py "$REMOTE_DIR" "$ARCHIVE" "$ARCHIVE.sha256"
 
       - name: Upload release artifact
         uses: actions/upload-artifact@v6
@@ -296,14 +302,26 @@ jobs:
     permissions:
       contents: write
     name: Publish GitHub Release
+    outputs:
+      webdav: ${{ steps.webdav.outcome }}
     needs: [prepare, build, smoke]
     runs-on: ubuntu-latest
     steps:
+      - name: Check out publishing scripts from this workflow
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - uses: actions/checkout@v6
         with:
           ref: refs/tags/${{ needs.prepare.outputs.tag }}
+          path: source
+          persist-credentials: false
 
       - name: Verify the tag still points to the tested commit
+        working-directory: source
         env:
           RELEASE_SHA: ${{ needs.prepare.outputs.sha }}
         shell: bash
@@ -317,8 +335,17 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           pattern: m2h-release-*
-          path: release-assets
-          merge-multiple: true
+          path: downloaded
+
+      - name: Collect assets without overwriting duplicates
+        shell: bash
+        run: |
+          mkdir release-assets
+          for folder in downloaded/m2h-release-*; do
+            mv --no-clobber "$folder"/* release-assets/
+            rmdir "$folder"
+          done
+          rmdir downloaded
 
       - name: Extract release notes from CHANGELOG
         shell: bash
@@ -329,28 +356,37 @@ jobs:
             found && /^## \[/ { exit }
             found { print }
             END { if (!found) exit 2 }
-          ' CHANGELOG.md > release-notes.md
+          ' source/CHANGELOG.md > release-notes.md
 
           if ! grep -q '[^[:space:]]' release-notes.md; then
             echo "Error: CHANGELOG.md has no release notes for ${version}"
             exit 2
           fi
 
-      - name: Create or update GitHub Release
+      - name: Verify, publish and download all release assets
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" release-assets/* --clobber
-            gh release edit "${TAG}" --title "${TAG}" --notes-file release-notes.md
-          else
-            gh release create "${TAG}" release-assets/* \
-              --verify-tag \
-              --title "${TAG}" \
-              --notes-file release-notes.md
-          fi
+          python3 .github/scripts/release_assets.py release-assets "$VERSION" \
+            --tag "$TAG" --notes-file release-notes.md
+
+      - name: Mirror the verified release to WebDAV
+        id: webdav
+        continue-on-error: true
+        env:
+          WEBDAV_SERVER: ${{ secrets.WEBDAV_SERVER }}
+          WEBDAV_USERNAME: ${{ secrets.WEBDAV_USERNAME }}
+          WEBDAV_PASSWORD: ${{ secrets.WEBDAV_PASSWORD }}
+          REMOTE_DIR: Shares/github/${{ github.repository }}/${{ needs.prepare.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        shell: bash
+        run: |
+          python3 .github/scripts/webdav.py "$REMOTE_DIR" \
+            release-assets/m2h_"$VERSION"_{darwin,linux}_{amd64,arm64}.tar.gz{,.sha256} \
+            release-assets/m2h_"$VERSION"_windows_{amd64,arm64}.zip{,.sha256}
 
   homebrew:
     name: Publish Homebrew Formula

@@ -268,7 +268,8 @@ jobs:
             archive="release/${name}.tar.gz"
             tar -C "${package_dir}" -czf "${archive}" .
           fi
-          sha256sum "${archive}" > "${archive}.sha256"
+          filename="${archive##*/}"
+          (cd release && sha256sum "$filename" > "$filename.sha256" && sha256sum -c "$filename.sha256")
 
       - name: Upload archive and checksum to WebDAV
         if: github.event_name != 'pull_request'
@@ -277,7 +278,7 @@ jobs:
           WEBDAV_SERVER: ${{ secrets.WEBDAV_SERVER }}
           WEBDAV_USERNAME: ${{ secrets.WEBDAV_USERNAME }}
           WEBDAV_PASSWORD: ${{ secrets.WEBDAV_PASSWORD }}
-          REMOTE_DIR: Shares/github/${{ github.repository }}/${{ needs.readiness.outputs.version }}
+          REMOTE_DIR: Shares/github/${{ github.repository }}/snapshots/${{ needs.readiness.outputs.version }}
           ARCHIVE: release/m2h_${{ needs.readiness.outputs.version }}_${{ matrix.goos }}_${{ matrix.goarch }}.${{ matrix.archive }}
         run: python3 .github/scripts/webdav.py "$REMOTE_DIR" "$ARCHIVE" "$ARCHIVE.sha256"
 
