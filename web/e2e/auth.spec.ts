@@ -2134,6 +2134,127 @@ test.describe("authenticated mode", () => {
   });
 });
 
+test("Agent sharing keeps annotations opt-in and scoped to the chosen document", async ({
+  page,
+}) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: baseURL,
+  });
+  await login(page, "alice", "password-1");
+  const path = "search-demo.md";
+  const { documentRef, documentHash } = await (
+    await page.request.get(`${baseURL}/api/document?path=${path}`)
+  ).json();
+  const exact = "unique-backend-token";
+  const note = "请说明搜索范围";
+  const created = await page.request.post(`${baseURL}/api/annotations`, {
+    headers: { Origin: baseURL },
+    data: {
+      documentRef,
+      documentHash,
+      selector: {
+        quote: { exact, prefix: "", suffix: "" },
+        position: { start: 0, end: exact.length },
+        version: 1,
+      },
+      comment: note,
+    },
+  });
+  expect(created.status()).toBe(201);
+  const id = (await created.json()).id;
+  const grants: string[] = [];
+  page.on("request", (request) => {
+    if (/\/api\/(tokens|shares)/.test(request.url()))
+      grants.push(request.url());
+  });
+  const menuItem = page.getByRole("menuitem", { name: "分享给 Agent" });
+  const dialog = page.getByRole("dialog", { name: "分享给 Agent" });
+  const prompt = dialog.getByLabel("Agent 指令");
+  const checkbox = dialog.getByRole("checkbox");
+  const copy = dialog.getByRole("button", { name: "复制指令" });
+  const size = () =>
+    dialog.evaluate((el: HTMLElement) => [el.offsetWidth, el.offsetHeight]);
+  try {
+    await page.goto(`${baseURL}/doc/${path}`);
+    await page.getByRole("button", { name: "分享文档" }).click();
+    await menuItem.click();
+    await expect(checkbox).toBeEnabled();
+    await expect(checkbox).not.toBeChecked();
+    const plain = await prompt.inputValue();
+    expect(plain).toContain(
+      `m2h remote add wiki '${baseURL}' --token-env M2H_WIKI_TOKEN`,
+    );
+    expect(plain).toContain("m2h kb read --remote wiki 'search-demo.md'");
+    expect(plain).not.toMatch(/Bearer|unique-backend-token|请说明搜索范围/);
+    await copy.click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      plain,
+    );
+
+    await page.goto(`${baseURL}/doc/images.md`);
+    const gate = Promise.withResolvers<void>();
+    let requests = 0;
+    await page.route(
+      "**/api/annotations?path=search-demo.md",
+      async (route) => {
+        requests++;
+        if (requests === 1) {
+          await route.fulfill({ status: 500 });
+        } else {
+          await gate.promise;
+          await route.continue();
+        }
+      },
+    );
+    await page
+      .locator(".document-tree-file")
+      .filter({ hasText: path })
+      .click({ button: "right" });
+    await menuItem.click();
+    await expect(prompt).toHaveValue(plain);
+    expect(requests).toBe(0);
+    const initial = await size();
+    await checkbox.click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    expect(await size()).toEqual(initial);
+    await checkbox.click();
+    await expect(copy).toBeDisabled();
+    expect(await size()).toEqual(initial);
+    gate.resolve();
+    await expect(prompt).toHaveValue(/请说明搜索范围/);
+    expect(await size()).toEqual(initial);
+    await copy.click();
+    const annotated = await page.evaluate(() => navigator.clipboard.readText());
+    expect(annotated).toContain(plain);
+    expect(annotated).toContain(exact);
+    expect(annotated).not.toContain("Bearer");
+    await expect(page).toHaveURL(`${baseURL}/doc/images.md`);
+    // If both clipboard paths fail, the preview itself must be ready for
+    // keyboard copying without another click or a nested dialog.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { value: undefined });
+      document.execCommand = () => false;
+    });
+    await page.getByRole("button", { name: "分享文档" }).click();
+    await menuItem.click();
+    await copy.click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(prompt).toBeFocused();
+    expect(
+      await prompt.evaluate(
+        (el: HTMLTextAreaElement) =>
+          el.selectionStart === 0 && el.selectionEnd === el.value.length,
+      ),
+    ).toBe(true);
+    await page.keyboard.press("Escape");
+    expect(grants).toEqual([]);
+  } finally {
+    await page.request.delete(`${baseURL}/api/annotations/${id}`, {
+      headers: { Origin: baseURL },
+    });
+  }
+});
+
 test("public document sharing opens in an anonymous browser and revokes the link", async ({
   page,
   browser,

@@ -1,5 +1,6 @@
 import { ContextMenu } from "@base-ui/react/context-menu";
 import {
+  Bot,
   ChevronRight,
   ExternalLink,
   FileText,
@@ -8,7 +9,7 @@ import {
   LibraryBig,
   Link,
 } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FileMetadata, FileSummary } from "@/api";
 import {
@@ -17,6 +18,7 @@ import {
   SidebarMenuItem,
   SidebarMenuSub,
 } from "@/components/ui/sidebar";
+import type { AgentShareTarget } from "@/lib/agent-share";
 import { copyText } from "@/lib/clipboard";
 import {
   absoluteURL,
@@ -52,6 +54,7 @@ interface DocumentTreeProps {
   // them. Collapsing uses the same directory
   // mechanics as inner directories.
   rootLabel?: string;
+  onShareAgent(this: void, target: AgentShareTarget): void;
   // Reports context-menu copy outcomes to the app-level status line, shared
   // with the toolbar share menu.
   onCopyStatus?(this: void, message: string, failedLink?: string): void;
@@ -70,6 +73,7 @@ export function DocumentTree({
   rootBase = "",
   rootLabel,
   onCopyStatus,
+  onShareAgent,
   searching = false,
   visible = true,
   onSelect,
@@ -263,6 +267,7 @@ export function DocumentTree({
           metadata={metadata}
           onRequestMetadata={onRequestMetadata}
           onCopyStatus={onCopyStatus}
+          onShareAgent={onShareAgent}
           expanded={expanded}
           selectedPath={selectedRelative}
           onSelect={selectFromTree}
@@ -286,6 +291,7 @@ export function DocumentTree({
       {hasRootRow ? (
         <RootItem
           label={rootLabel}
+          onShareAgent={onShareAgent}
           path={rootBase}
           expanded={searching || expanded.has(rootBase)}
           onToggle={toggle}
@@ -304,12 +310,14 @@ export function DocumentTree({
 // included — so the workspace reads as one tree of parallel roots.
 function RootItem({
   label,
+  onShareAgent,
   path,
   expanded,
   onToggle,
   children,
 }: {
   label: string;
+  onShareAgent: DocumentTreeProps["onShareAgent"];
   path: string;
   expanded: boolean;
   onToggle(this: void, path: string): void;
@@ -317,25 +325,29 @@ function RootItem({
 }) {
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton
-        aria-expanded={expanded}
-        aria-label={label}
-        data-tree-directory="true"
-        data-tree-path={path}
-        data-tree-depth={0}
-        style={{ "--tree-sticky-top": "0rem" } as CSSProperties}
-        className="document-tree-directory h-8 text-sm font-medium"
-        onClick={() => onToggle(path)}
-      >
-        <ChevronRight
-          aria-hidden="true"
-          className={
-            expanded ? "rotate-90 transition-transform" : "transition-transform"
-          }
-        />
-        <LibraryBig aria-hidden="true" />
-        <span className="truncate">{label}</span>
-      </SidebarMenuButton>
+      <TreeContextMenu directory identity={path} onShareAgent={onShareAgent}>
+        <SidebarMenuButton
+          aria-expanded={expanded}
+          aria-label={label}
+          data-tree-directory="true"
+          data-tree-path={path}
+          data-tree-depth={0}
+          style={{ "--tree-sticky-top": "0rem" } as CSSProperties}
+          className="document-tree-directory h-8 text-sm font-medium"
+          onClick={() => onToggle(path)}
+        >
+          <ChevronRight
+            aria-hidden="true"
+            className={
+              expanded
+                ? "rotate-90 transition-transform"
+                : "transition-transform"
+            }
+          />
+          <LibraryBig aria-hidden="true" />
+          <span className="truncate">{label}</span>
+        </SidebarMenuButton>
+      </TreeContextMenu>
       {expanded ? (
         <SidebarMenuSub className="document-tree-sub">
           {children}
@@ -354,7 +366,8 @@ interface TreeItemProps {
   base: string;
   metadata: ReadonlyMap<string, FileMetadata>;
   onRequestMetadata(this: void, path: string): void;
-  onCopyStatus?: (message: string) => void;
+  onShareAgent: DocumentTreeProps["onShareAgent"];
+  onCopyStatus?: DocumentTreeProps["onCopyStatus"];
   expanded: Set<string>;
   selectedPath: string | null;
   onSelect(this: void, path: string): void;
@@ -384,6 +397,7 @@ function FileItem({
   metadata,
   onRequestMetadata,
   onCopyStatus,
+  onShareAgent,
   selectedPath,
   onSelect,
 }: TreeItemProps & { node: FileNode }) {
@@ -437,10 +451,13 @@ function FileItem({
   );
   return (
     <SidebarMenuItem>
-      <ContextMenu.Root>
-        <ContextMenu.Trigger render={button} />
-        <FileContextMenu identity={identity} onCopyStatus={onCopyStatus} />
-      </ContextMenu.Root>
+      <TreeContextMenu
+        identity={identity}
+        onCopyStatus={onCopyStatus}
+        onShareAgent={onShareAgent}
+      >
+        {button}
+      </TreeContextMenu>
     </SidebarMenuItem>
   );
 }
@@ -451,6 +468,7 @@ function DirectoryItem({
   metadata,
   onRequestMetadata,
   onCopyStatus,
+  onShareAgent,
   expanded,
   selectedPath,
   onSelect,
@@ -461,29 +479,35 @@ function DirectoryItem({
   const open = searching || expanded.has(node.path);
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton
-        aria-expanded={open}
-        aria-label={base === "" ? node.name : `${base}/${node.name}`}
-        data-tree-directory="true"
-        data-tree-path={node.path}
-        data-tree-depth={depth}
-        style={{ "--tree-sticky-top": `${depth * 2}rem` } as CSSProperties}
-        className="document-tree-directory h-8 text-sm font-medium"
-        onClick={() => onToggle(node.path)}
+      <TreeContextMenu
+        directory
+        identity={base === "" ? node.path : `${base}/${node.path}`}
+        onShareAgent={onShareAgent}
       >
-        <ChevronRight
-          aria-hidden="true"
-          className={
-            open ? "rotate-90 transition-transform" : "transition-transform"
-          }
-        />
-        {open ? (
-          <FolderOpen aria-hidden="true" />
-        ) : (
-          <Folder aria-hidden="true" />
-        )}
-        <span className="truncate">{node.name}</span>
-      </SidebarMenuButton>
+        <SidebarMenuButton
+          aria-expanded={open}
+          aria-label={base === "" ? node.name : `${base}/${node.name}`}
+          data-tree-directory="true"
+          data-tree-path={node.path}
+          data-tree-depth={depth}
+          style={{ "--tree-sticky-top": `${depth * 2}rem` } as CSSProperties}
+          className="document-tree-directory h-8 text-sm font-medium"
+          onClick={() => onToggle(node.path)}
+        >
+          <ChevronRight
+            aria-hidden="true"
+            className={
+              open ? "rotate-90 transition-transform" : "transition-transform"
+            }
+          />
+          {open ? (
+            <FolderOpen aria-hidden="true" />
+          ) : (
+            <Folder aria-hidden="true" />
+          )}
+          <span className="truncate">{node.name}</span>
+        </SidebarMenuButton>
+      </TreeContextMenu>
       {open ? (
         <SidebarMenuSub className="document-tree-sub">
           {node.children.map((child) => (
@@ -494,6 +518,7 @@ function DirectoryItem({
               metadata={metadata}
               onRequestMetadata={onRequestMetadata}
               onCopyStatus={onCopyStatus}
+              onShareAgent={onShareAgent}
               expanded={expanded}
               selectedPath={selectedPath}
               onSelect={onSelect}
@@ -521,60 +546,102 @@ function copyWithStatus(
   });
 }
 
-// The file-row context menu: open the rendered page in a new tab (a real
-// anchor keeps the browser's native link semantics and accessibility) plus
-// the document's copyable addresses. Right-clicking never selects the
-// document — the menu is a shortcut to actions, not navigation — so the
-// reader's current document and scroll position stay untouched.
-function FileContextMenu({
+// Context actions use the clicked row's virtual key without changing the
+// selected document, the expansion state or the reader's scroll position.
+function TreeContextMenu({
+  identity,
+  directory = false,
+  onShareAgent,
+  onCopyStatus,
+  children,
+}: {
+  identity: string;
+  directory?: boolean;
+  onShareAgent: DocumentTreeProps["onShareAgent"];
+  onCopyStatus?: DocumentTreeProps["onCopyStatus"];
+  children: ReactElement;
+}) {
+  return (
+    <ContextMenu.Root>
+      <ContextMenu.Trigger render={children} />
+      <ContextMenu.Portal>
+        <ContextMenu.Positioner
+          className="theme-menu-positioner"
+          sideOffset={4}
+        >
+          <ContextMenu.Popup className="theme-menu-popup">
+            {!directory ? (
+              <ContextMenu.LinkItem
+                className="theme-menu-item"
+                href={documentURL(identity)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ExternalLink aria-hidden="true" />
+                <span>新页面打开</span>
+              </ContextMenu.LinkItem>
+            ) : null}
+            <ContextMenu.Item
+              className="theme-menu-item"
+              onClick={() =>
+                onShareAgent({
+                  kind: directory ? "directory" : "file",
+                  path: identity,
+                })
+              }
+            >
+              <Bot aria-hidden="true" />
+              <span>分享给 Agent</span>
+            </ContextMenu.Item>
+            {!directory ? (
+              <FileCopyActions
+                identity={identity}
+                onCopyStatus={onCopyStatus}
+              />
+            ) : null}
+          </ContextMenu.Popup>
+        </ContextMenu.Positioner>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  );
+}
+
+function FileCopyActions({
   identity,
   onCopyStatus,
 }: {
   identity: string;
-  onCopyStatus?: (message: string) => void;
+  onCopyStatus?: DocumentTreeProps["onCopyStatus"];
 }) {
   return (
-    <ContextMenu.Portal>
-      <ContextMenu.Positioner className="theme-menu-positioner" sideOffset={4}>
-        <ContextMenu.Popup className="theme-menu-popup">
-          <ContextMenu.LinkItem
-            className="theme-menu-item"
-            href={documentURL(identity)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <ExternalLink aria-hidden="true" />
-            <span>新页面打开</span>
-          </ContextMenu.LinkItem>
-          <ContextMenu.Separator className="context-menu-separator" />
-          <ContextMenu.Item
-            className="theme-menu-item"
-            onClick={() =>
-              copyWithStatus(
-                absoluteURL(documentURL(identity), window.location.origin),
-                "已复制文档链接",
-                onCopyStatus,
-              )
-            }
-          >
-            <Link aria-hidden="true" />
-            <span>复制文档网页链接</span>
-          </ContextMenu.Item>
-          <ContextMenu.Item
-            className="theme-menu-item"
-            onClick={() =>
-              copyWithStatus(
-                absoluteURL(markdownURL(identity), window.location.origin),
-                "已复制 Markdown 链接",
-                onCopyStatus,
-              )
-            }
-          >
-            <FileText aria-hidden="true" />
-            <span>复制 Markdown 链接</span>
-          </ContextMenu.Item>
-        </ContextMenu.Popup>
-      </ContextMenu.Positioner>
-    </ContextMenu.Portal>
+    <>
+      <ContextMenu.Separator className="context-menu-separator" />
+      <ContextMenu.Item
+        className="theme-menu-item"
+        onClick={() =>
+          copyWithStatus(
+            absoluteURL(documentURL(identity), window.location.origin),
+            "已复制文档链接",
+            onCopyStatus,
+          )
+        }
+      >
+        <Link aria-hidden="true" />
+        <span>复制文档网页链接</span>
+      </ContextMenu.Item>
+      <ContextMenu.Item
+        className="theme-menu-item"
+        onClick={() =>
+          copyWithStatus(
+            absoluteURL(markdownURL(identity), window.location.origin),
+            "已复制 Markdown 链接",
+            onCopyStatus,
+          )
+        }
+      >
+        <FileText aria-hidden="true" />
+        <span>复制 Markdown 链接</span>
+      </ContextMenu.Item>
+    </>
   );
 }

@@ -112,11 +112,6 @@ test("keeps every server-local path affordance out of the UI", async ({
 }) => {
   await openDocument(page);
 
-  // The toolbar share menu is gone entirely (the copy actions survive in the
-  // file context menu below), so the remaining affordances to police are the
-  // context menu and the directory tooltip.
-
-  // The file context menu keeps its open/copy actions only.
   await page
     .getByRole("button", { name: "images.md，images.md" })
     .click({ button: "right" });
@@ -128,12 +123,16 @@ test("keeps every server-local path affordance out of the UI", async ({
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  // Directory rows carry no context menu and no absolute-path tooltip. Hover
-  // first and let the tooltip delay elapse: asserting absence before a tooltip
-  // could even open would prove nothing.
+  // Folder instructions contain only logical names, even on a remote host.
   const directory = page.getByRole("button", { name: "tree", exact: true });
   await directory.click({ button: "right" });
-  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "分享给 Agent" }).click();
+  const prompt = await page.getByLabel("Agent 指令").inputValue();
+  expect(prompt).toContain("m2h kb list --remote wiki --format json");
+  expect(prompt).toContain('"tree/"');
+  expect(prompt).not.toMatch(/--root|--glob|--token-env/);
+  expect(prompt).not.toContain(path.resolve(import.meta.dirname));
+  await page.keyboard.press("Escape");
   await directory.hover();
   await page.waitForTimeout(800);
   await expect(page.locator(".tree-tooltip-path")).toHaveCount(0);

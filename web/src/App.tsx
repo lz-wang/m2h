@@ -1,5 +1,6 @@
 import { Menu } from "@base-ui/react/menu";
 import {
+  Bot,
   Columns3,
   Funnel,
   House,
@@ -69,6 +70,7 @@ import { SearchDialog } from "./components/search-dialog";
 import { AnnotationPreferencesProvider } from "./components/settings/annotation-preferences";
 import { ManagementDialog } from "./components/settings/management-dialog";
 import { DocumentEditor } from "./components/document-editor";
+import { AgentShareDialog } from "./components/share/agent-share-dialog";
 import { DocumentShareMenu } from "./components/share/document-share-menu";
 import {
   TableOfContentsPanel,
@@ -104,6 +106,7 @@ import {
 import { useAnnotations } from "./hooks/use-annotations";
 import { useCopyStatus } from "./hooks/use-copy-status";
 import { useIsMobile } from "./hooks/use-mobile";
+import type { AgentShareTarget } from "./lib/agent-share";
 import {
   exportAnnotationsJSON,
   exportAnnotationsMarkdown,
@@ -415,8 +418,13 @@ function Reader({
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const accountName = authIdentity?.displayName.trim();
   const sharesEnabled = sharesAvailable === true && authIdentity != null;
-  const shareDocument =
-    authIdentity != null && preview.phase === "ready" ? preview.document : null;
+  const shareDocument = preview.phase === "ready" ? preview.document : null;
+  const [agentTarget, setAgentTarget] = useState<AgentShareTarget | null>(null);
+  function shareCurrentWithAgent() {
+    if (shareDocument) {
+      setAgentTarget({ kind: "file", path: shareDocument.path });
+    }
+  }
 
   const [tocShare, setTocShare] = useState(50);
   const [annotationPopups, setAnnotationPopups] = useState<AnnotationPopup[]>(
@@ -1270,6 +1278,7 @@ function Reader({
                             }
                             rootBase={root.id}
                             rootLabel={root.name}
+                            onShareAgent={setAgentTarget}
                             onCopyStatus={announceCopyStatus}
                             searching={fileFilterQuery.trim() !== ""}
                             selectedPath={preview.selectedPath}
@@ -1280,6 +1289,7 @@ function Reader({
                       ) : (
                         <DocumentTree
                           files={filteredRoots[0]?.files ?? []}
+                          onShareAgent={setAgentTarget}
                           metadata={preview.metadata}
                           onRequestMetadata={(path) =>
                             void preview.loadFileMetadata(path)
@@ -1399,14 +1409,32 @@ function Reader({
                   onSaved={() => preview.refresh()}
                 />
               ) : null}
-              {shareDocument !== null ? (
+              {shareDocument !== null && authIdentity != null ? (
                 <DocumentShareMenu
                   key={shareDocument.path}
                   document={shareDocument}
                   sharesEnabled={sharesEnabled}
                   getMarkdown={(api ?? browserAPI).getMarkdown}
+                  onShareAgent={shareCurrentWithAgent}
                   onStatus={announceCopyStatus}
                 />
+              ) : shareDocument !== null ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="toolbar-control"
+                        aria-label="分享给 Agent"
+                        onClick={shareCurrentWithAgent}
+                      />
+                    }
+                  >
+                    <Bot aria-hidden="true" />
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">分享给 Agent</TooltipContent>
+                </Tooltip>
               ) : null}
               {authIdentity !== null &&
               authIdentity !== undefined &&
@@ -1949,6 +1977,26 @@ function Reader({
             <output className="copy-status" aria-live="polite">
               {copyStatus}
             </output>
+          ) : null}
+          {agentTarget !== null ? (
+            <AgentShareDialog
+              target={agentTarget}
+              authenticated={authIdentity != null}
+              getDocument={
+                annotationsEnabled ? (api ?? browserAPI).getDocument : undefined
+              }
+              resolved={
+                agentTarget.path === annotationIdentity?.path &&
+                !annotations.loading &&
+                !annotations.error
+                  ? annotations.items.filter(
+                      (item) => annotationStatuses[item.id] === "resolved",
+                    )
+                  : undefined
+              }
+              onClose={() => setAgentTarget(null)}
+              onStatus={announceCopyStatus}
+            />
           ) : null}
           {/* The workspace-level full-text search overlay. Always mounted so
            * the shortcut and toolbar trigger work from any reading state;

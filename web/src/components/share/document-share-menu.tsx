@@ -1,5 +1,6 @@
 import { Menu } from "@base-ui/react/menu";
 import {
+  Bot,
   Clipboard,
   Download,
   FolderTree,
@@ -27,7 +28,11 @@ type MenuProps = {
   onStatus(this: void, message: string): void;
 } & (
   | { shareId: string }
-  | { sharesEnabled: boolean; getMarkdown: PreviewAPI["getMarkdown"] }
+  | {
+      sharesEnabled: boolean;
+      getMarkdown: PreviewAPI["getMarkdown"];
+      onShareAgent(this: void): void;
+    }
 );
 
 export function DocumentShareMenu(props: MenuProps) {
@@ -125,6 +130,15 @@ export function DocumentShareMenu(props: MenuProps) {
                 >
                   <Link2 aria-hidden="true" />
                   公开分享文档
+                </Menu.Item>
+              ) : null}
+              {!publicReader ? (
+                <Menu.Item
+                  className="theme-menu-item"
+                  onClick={props.onShareAgent}
+                >
+                  <Bot aria-hidden="true" />
+                  分享给 Agent
                 </Menu.Item>
               ) : null}
               <Menu.Item

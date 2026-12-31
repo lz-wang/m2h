@@ -81,6 +81,7 @@ it("copies the raw Markdown through the clipboard", async () => {
       document={doc}
       sharesEnabled={false}
       getMarkdown={getMarkdown}
+      onShareAgent={vi.fn<() => void>()}
       onStatus={onStatus}
     />,
   );
@@ -100,6 +101,7 @@ it("falls back to a manual copy dialog when the clipboard refuses", async () => 
       document={doc}
       sharesEnabled={false}
       getMarkdown={getMarkdown}
+      onShareAgent={vi.fn<() => void>()}
       onStatus={onStatus}
     />,
   );
@@ -123,6 +125,7 @@ it("reports a failed copy request", async () => {
       document={doc}
       sharesEnabled={false}
       getMarkdown={getMarkdown}
+      onShareAgent={vi.fn<() => void>()}
       onStatus={onStatus}
     />,
   );
@@ -142,6 +145,7 @@ it("copies the document's root-relative path", async () => {
       document={doc}
       sharesEnabled={false}
       getMarkdown={getMarkdown}
+      onShareAgent={vi.fn<() => void>()}
       onStatus={onStatus}
     />,
   );
@@ -162,6 +166,7 @@ it("offers the entire path for manual copying after failure", async () => {
       document={doc}
       sharesEnabled={false}
       getMarkdown={getMarkdown}
+      onShareAgent={vi.fn<() => void>()}
       onStatus={onStatus}
     />,
   );
@@ -192,6 +197,7 @@ it("downloads the original file via a blob link", async () => {
       document={doc}
       sharesEnabled={false}
       getMarkdown={getMarkdown}
+      onShareAgent={vi.fn<() => void>()}
       onStatus={onStatus}
     />,
   );
@@ -217,6 +223,7 @@ it("reports a failed download request", async () => {
       document={doc}
       sharesEnabled={false}
       getMarkdown={getMarkdown}
+      onShareAgent={vi.fn<() => void>()}
       onStatus={onStatus}
     />,
   );
@@ -234,6 +241,7 @@ it("opens the print dialog from the menu", async () => {
       document={doc}
       sharesEnabled={false}
       getMarkdown={getMarkdown}
+      onShareAgent={vi.fn<() => void>()}
       onStatus={vi.fn<(message: string) => void>()}
     />,
   );
@@ -255,6 +263,7 @@ it("orders public sharing and print above the markdown exports", async () => {
       document={doc}
       sharesEnabled
       getMarkdown={getMarkdown}
+      onShareAgent={vi.fn<() => void>()}
       onStatus={vi.fn<(message: string) => void>()}
     />,
   );
@@ -262,6 +271,7 @@ it("orders public sharing and print above the markdown exports", async () => {
   const items = screen.getAllByRole("menuitem");
   expect(items.map((item) => item.textContent)).toEqual([
     "公开分享文档",
+    "分享给 Agent",
     "打印 / 另存为 PDF",
     "复制 Markdown 原文",
     "复制 Markdown 路径",
@@ -276,6 +286,7 @@ it("shows the share entry only when shares are enabled", async () => {
       document={doc}
       sharesEnabled
       getMarkdown={getMarkdown}
+      onShareAgent={vi.fn<() => void>()}
       onStatus={vi.fn<(message: string) => void>()}
     />,
   );
@@ -288,6 +299,7 @@ it("shows the share entry only when shares are enabled", async () => {
       document={doc}
       sharesEnabled={false}
       getMarkdown={getMarkdown}
+      onShareAgent={vi.fn<() => void>()}
       onStatus={vi.fn<(message: string) => void>()}
     />,
   );

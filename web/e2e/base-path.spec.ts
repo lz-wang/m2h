@@ -292,6 +292,12 @@ flowchart LR
         });
         await expect(link).toBeAttached();
         await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+        await page.getByRole("button", { name: "分享给 Agent" }).click();
+        const prompt = await page.getByLabel("Agent 指令").inputValue();
+        expect(prompt).toContain(`m2h remote add wiki '${origin}${base}'`);
+        expect(prompt).toContain("m2h kb read --remote wiki 'r0/guide.md'");
+        expect(prompt).not.toMatch(/#section|--token-env|--root|mode=dark/);
+        await page.keyboard.press("Escape");
         await link.click({ button: "right" });
         await page.getByRole("menuitem", { name: "复制文档网页链接" }).click();
         await expect

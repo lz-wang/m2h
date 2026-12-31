@@ -349,7 +349,8 @@ body,
 }
 
 /*
- * Hover states for tree rows. The directory row needs an explicit :hover rule
+ * Keep the right-click target highlighted while its context menu is open.
+ * The directory row needs an explicit :hover rule
  * (not SidebarMenuButton's Tailwind hover utility): the sticky-row rule below
  * keeps an unlayered `background: var(--sidebar)` on every directory row, and
  * an unlayered rule always outranks the layered utility. Declaring hover here
@@ -358,8 +359,8 @@ body,
  * :not() so hovering the open document never swaps its selected style for the
  * lighter hover one.
  */
-.document-tree-file:not([data-active="true"]):hover,
-.document-tree-directory:hover {
+.document-tree-file:not([data-active="true"]):is(:hover, [data-popup-open]),
+.document-tree-directory:is(:hover, [data-popup-open]) {
   background: var(--sidebar-accent);
 
   box-shadow:

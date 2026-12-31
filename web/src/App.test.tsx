@@ -1110,7 +1110,7 @@ describe("App directory preview", () => {
     ).toBe("README.md");
   });
 
-  it("opens a three-action context menu on file rows without changing the selection", async () => {
+  it("opens a context menu on file rows without changing the selection", async () => {
     const user = userEvent.setup();
     const copied: string[] = [];
     Object.defineProperty(document, "execCommand", {
@@ -1139,9 +1139,14 @@ describe("App directory preview", () => {
       expect(open.getAttribute("target")).toBe("_blank");
       expect(open.getAttribute("rel")).toContain("noopener");
       expect(open.getAttribute("rel")).toContain("noreferrer");
-      for (const name of ["复制文档网页链接", "复制 Markdown 链接"]) {
-        expect(screen.getByRole("menuitem", { name })).toBeTruthy();
-      }
+      expect(
+        screen.getAllByRole("menuitem").map((item) => item.textContent),
+      ).toEqual([
+        "新页面打开",
+        "分享给 Agent",
+        "复制文档网页链接",
+        "复制 Markdown 链接",
+      ]);
       // The server's local path is never part of the menu: it never crosses
       // the API in the first place.
       expect(
@@ -1169,17 +1174,56 @@ describe("App directory preview", () => {
     }
   });
 
-  it("opens no context menu on directory rows and keeps left-click toggling", async () => {
+  it("copies remote CLI instructions for the clicked file and the open file independently", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("isSecureContext", true);
+    const api = createAPI();
+    try {
+      render(<App api={api} />);
+      await screen.findByText("Body for README.md");
+      await user.click(screen.getByRole("button", { name: "guides" }));
+      fireEvent.contextMenu(
+        screen.getByRole("button", { name: /guides\/setup.md/ }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: "分享给 Agent" }),
+      );
+      await user.click(screen.getByRole("button", { name: "复制指令" }));
+      expect(await navigator.clipboard.readText()).toContain(
+        "m2h kb read --remote wiki 'guides/setup.md'",
+      );
+      expect(api.getDocument).toHaveBeenCalledTimes(1);
+      expect(api.getMarkdown).not.toHaveBeenCalled();
+      expect(window.location.pathname).toBe("/doc/README.md");
+      await user.click(screen.getByRole("button", { name: "分享给 Agent" }));
+      await user.click(screen.getByRole("button", { name: "复制指令" }));
+      expect(await navigator.clipboard.readText()).toContain(
+        "m2h kb read --remote wiki 'README.md'",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("shares a collapsed folder without navigating and keeps left-click toggling", async () => {
     const user = userEvent.setup();
     render(<App api={createAPI()} />);
     await screen.findByText("Body for README.md");
     const guidesRow = screen.getByRole("button", { name: "guides" });
     expect(guidesRow.getAttribute("aria-expanded")).toBe("false");
 
-    // Directory rows carry no context menu at all — the folder's local path
-    // is server-private information.
     fireEvent.contextMenu(guidesRow);
-    await waitFor(() => expect(screen.queryByRole("menuitem")).toBeNull());
+    await user.click(
+      await screen.findByRole("menuitem", { name: "分享给 Agent" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "分享给 Agent" });
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
+    const prompt = within(dialog).getByRole("textbox").textContent;
+    expect(prompt).toContain("m2h kb list --remote wiki --format json");
+    expect(prompt).toContain('"guides/"');
+    expect(prompt).not.toContain("--token-env");
+    await user.keyboard("{Escape}");
+    expect(guidesRow.getAttribute("aria-expanded")).toBe("false");
 
     // Left-click behavior is untouched: the directory toggles open and the
     // open document stays put.
@@ -1231,9 +1275,14 @@ describe("App directory preview", () => {
       render(<App api={api} />);
       await screen.findByText("Body for r0/README.md");
 
-      // The root row carries no context menu — only file rows do.
       fireEvent.contextMenu(screen.getByRole("button", { name: "beta" }));
-      await waitFor(() => expect(screen.queryByRole("menuitem")).toBeNull());
+      await user.click(
+        await screen.findByRole("menuitem", { name: "分享给 Agent" }),
+      );
+      const prompt = await screen.findByRole("textbox", { name: "Agent 指令" });
+      expect(prompt.textContent).toContain('"r1/"');
+      expect(prompt.textContent).toContain("m2h kb list --remote wiki");
+      await user.keyboard("{Escape}");
 
       // Same-named files carry their own root's addresses, never the other
       // root's.
