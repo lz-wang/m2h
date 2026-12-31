@@ -5,6 +5,7 @@ import {
   FileText,
   Folder,
   FolderOpen,
+  LibraryBig,
   Link,
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
@@ -339,11 +340,7 @@ function RootItem({
             expanded ? "rotate-90 transition-transform" : "transition-transform"
           }
         />
-        {expanded ? (
-          <FolderOpen aria-hidden="true" />
-        ) : (
-          <Folder aria-hidden="true" />
-        )}
+        <LibraryBig aria-hidden="true" />
         <span className="truncate">{label}</span>
       </SidebarMenuButton>
       {expanded ? (
