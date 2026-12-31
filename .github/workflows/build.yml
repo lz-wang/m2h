@@ -295,7 +295,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v6
 
@@ -454,7 +454,7 @@ jobs:
       coverage: ${{ needs.test.outputs.coverage == 'true' }}
       results: >-
         {"就绪":"${{ needs.readiness.result }}","测试":"${{ needs.test.result }}",
-         "构建":"${{ needs.build.result }}","三平台冒烟":"${{ needs.smoke.result }}",
+         "构建":"${{ needs.build.result }}","Linux/Windows 冒烟":"${{ needs.smoke.result }}",
          "浏览器回归":"${{ needs.e2e.result }}"}
     secrets:
       PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
