@@ -1,16 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// Stress regressions for the sidebar-tree collapse bug (stale paint fragments
-// along the sidebar's right edge after collapsing a directory). The fixture
-// below holds 120 long-named notes across three nesting levels — the sidebar
-// then has the same order of magnitude as a real vault, where the bug was
-// reproducible only occasionally.
-//
-// The core scenario is the one the old suite missed: a collapse that changes
-// content height while NEITHER a scroll event NOR a viewport resize happens.
-// Base UI's Viewport only recomputes its scrollbar/overflow metrics on those
-// two triggers; the missing third trigger — content resizing under a static
-// viewport — is exactly what ScrollArea.Content's ResizeObserver supplies.
+// Exercise both kinds of collapse: one that clamps a deep scroll position
+// and one that only changes content height under a stationary viewport.
 
 const rootDir = "tree-stress";
 const level1 = `${rootDir}/level-1`;
@@ -141,9 +132,7 @@ test("re-measures overflow after a collapse that scrolls and resizes nothing", a
   await page.locator(`[data-tree-path="${level2a}"]`).click();
   await expect(page.locator(`[data-tree-path="${level3}"]`)).toBeVisible();
 
-  // The overflow flag only flips once Content's ResizeObserver has delivered
-  // — the same measurement path this test exists to guard, so waiting here
-  // both stabilizes the precondition and pre-validates it.
+  // Wait for Base UI to measure the expanded content.
   await expect
     .poll(async () => (await readTreeMetrics(page)).hasOverflowY)
     .toBe(true);
@@ -187,8 +176,7 @@ test("re-measures overflow after a collapse that scrolls and resizes nothing", a
   const scrollEvents = await page.evaluate(() => window.__treeScrollEvents);
   expect(scrollEvents).toBe(0);
   expect(after.scrollTop).toBe(0);
-  // … so only Content's ResizeObserver can have refreshed the metrics: the
-  // overflow flag cleared and the edge variable collapsed back to 0px.
+  // The remaining scroll distance must reflect the shorter content.
   expect(after.overflowYEnd).toBe("0px");
 });
 
@@ -236,6 +224,84 @@ test("survives repeated nested collapse and expand cycles", async ({
   }
 });
 
+test("keeps the reader edge clean and sticky rows aligned across root collapses", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 640 });
+  // Present the real, scrollable a/b/c.md as a workspace document. Only
+  // the listing is synthetic so the test can control both overflow states.
+  const files = Array.from({ length: 120 }, (_, i) => ({
+    path: `b/a-${i}.md`,
+    name: `a-${i}.md`,
+  }));
+  files.push({ path: "b/c.md", name: "c.md" });
+  await page.route("**/api/files", (route) =>
+    route.fulfill({
+      json: {
+        kind: "workspace",
+        version: "test",
+        roots: [
+          { id: "a", name: "notes", files },
+          {
+            id: "tree",
+            name: "other",
+            files: [{ path: "note-01.md", name: "note-01.md" }],
+          },
+        ],
+      },
+    }),
+  );
+  await waitForTreePage(page, "a/b/c.md");
+  await expect(page.locator(".reader-document p").first()).toBeVisible();
+  const readerY = await page.evaluate(() => {
+    window.scrollTo(0, 220);
+    return window.scrollY;
+  });
+  expect(readerY).toBeGreaterThan(0);
+  const area = page.locator(".tree-scroll");
+  const viewport = area.locator('[data-slot="scroll-area-viewport"]');
+  const track = area.locator('[data-slot="scroll-area-scrollbar"]');
+  const root = area.locator('[data-tree-path="a"]');
+  const child = area.locator('[data-tree-path="b"]');
+  const active = area.locator('[aria-current="page"]');
+  await expect(track).toBeAttached();
+  const originalTrack = await track.elementHandle();
+  const bounds = await viewport.boundingBox();
+  if (!bounds) throw new Error("tree viewport missing");
+  // Sample the divider and the first 16px of the reader after each click.
+  // Playwright's screenshot matcher would retry until two frames matched.
+  const clip = {
+    x: bounds.x + bounds.width,
+    y: bounds.y,
+    width: 17,
+    height: bounds.height,
+  };
+  const before = await page.screenshot({ clip });
+  for (const target of [root, child, root]) {
+    await expect
+      .poll(() => viewport.evaluate((v) => v.scrollTop))
+      .toBeGreaterThan(0);
+    const rootBox = await root.boundingBox();
+    const childBox = await child.boundingBox();
+    if (!rootBox || !childBox) throw new Error("sticky rows missing");
+    expect(rootBox.y).toBe(bounds.y);
+    expect(childBox.y).toBe(rootBox.y + rootBox.height);
+    await target.click();
+    expect(await page.screenshot({ clip })).toEqual(before);
+    await expect(active).toHaveCount(0);
+    await expect(area).not.toHaveAttribute("data-has-overflow-y");
+    await expect(track).toHaveCSS("visibility", "hidden");
+    await expect(track).toHaveCSS("pointer-events", "none");
+    expect(await originalTrack.evaluate((el) => el.isConnected)).toBe(true);
+    expect(await page.evaluate(() => window.scrollY)).toBe(readerY);
+    await target.click();
+    expect(await page.screenshot({ clip })).toEqual(before);
+    await expect(active).toBeInViewport({ ratio: 1 });
+    await expect(track).toHaveCSS("visibility", "visible");
+    expect(await page.evaluate(() => window.scrollY)).toBe(readerY);
+  }
+});
+
 test("leaves no text pixels at the sidebar boundary after a collapse", async ({
   page,
 }) => {
@@ -252,10 +318,7 @@ test("leaves no text pixels at the sidebar boundary after a collapse", async ({
   await waitForTreePage(page, deepFile);
   await expect(page.locator(`[data-tree-path="${level3}"]`)).toBeVisible();
 
-  // Return to the top, then collapse the whole level-1 subtree in one commit
-  // — the operation that used to leave stale fragments along the sidebar's
-  // right edge. Any pixel in the strip that is not sidebar background,
-  // border or reader background (i.e. ghost text) fails the shot.
+  // Also check the top-of-tree case against the shared screenshot.
   await page.evaluate(() => {
     const tree = document.querySelector('[aria-label="Markdown 文件树"]');
     const viewport = tree?.closest<HTMLElement>(
@@ -274,7 +337,7 @@ test("leaves no text pixels at the sidebar boundary after a collapse", async ({
       }),
   );
 
-  // A 24px vertical strip centred on the sidebar's right boundary, below the
+  // A 24px vertical strip spanning the sidebar's right boundary, below the
   // reader toolbar: deliberately text-free in this state so the baseline stays
   // stable across platforms. The strip height is a fixed constant capped at
   // the viewport — spanning the whole (fixture-count-dependent) viewport would
@@ -304,8 +367,8 @@ test("leaves no text pixels at the sidebar boundary after a collapse", async ({
 
   await expect(page).toHaveScreenshot("sidebar-boundary-strip.png", {
     clip,
-    animations: "disabled",
+    animations: "allow",
     caret: "hide",
-    maxDiffPixelRatio: 0.02,
+    maxDiffPixels: 0,
   });
 });

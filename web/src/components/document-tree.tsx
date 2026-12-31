@@ -189,19 +189,15 @@ export function DocumentTree({
     hasRootRow,
   ]);
 
-  // Collapsing a directory unmounts its whole subtree in one commit while the
-  // viewport may be scrolled deep into it: scrollHeight/scrollWidth and the
-  // sticky rows all mutate at once. This ref hands that mutation to the
-  // normalization layout effect below, which re-clamps the viewport geometry
-  // before the browser paints instead of trusting it to settle on its own.
-  const collapsedPathRef = useRef<string | null>(null);
+  // Clamp the viewport after the subtree unmounts, before the next paint.
+  const collapsedRef = useRef(false);
 
   // expanded is the deliberate re-run trigger — the collapse has already removed the subtree by the time this commit runs, even though the body never reads it.
   useLayoutEffect(() => {
-    if (collapsedPathRef.current === null) {
+    if (!collapsedRef.current) {
       return;
     }
-    collapsedPathRef.current = null;
+    collapsedRef.current = false;
 
     const root = treeRef.current;
     const viewport = root?.closest<HTMLElement>(
@@ -228,14 +224,11 @@ export function DocumentTree({
     const collapsing = expanded.has(path);
 
     if (collapsing) {
-      collapsedPathRef.current = path;
+      collapsedRef.current = true;
 
-      // Collapsing an ancestor of the selected file unmounts the active row,
-      // so the reveal above bails without recording it. Clearing the recorded
-      // path also covers the subtler case where the reveal already ran: on
-      // re-expand, the active file is scrolled back into view instead of
-      // staying wherever the collapse happened to leave the viewport.
-      if (selectedRelative?.startsWith(`${path}/`)) {
+      // Re-expansion must reveal the active row again. The root ID is
+      // absent from selectedRelative, so check that row separately.
+      if (path === rootRowPath || selectedRelative?.startsWith(`${path}/`)) {
         revealedPathRef.current = null;
       }
     }

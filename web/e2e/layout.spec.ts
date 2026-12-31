@@ -360,6 +360,50 @@ test("keeps the floating navigation beside the reader canvas, clear of the TOC r
     .toBe(24);
 });
 
+test("resizes from both sides of the clipped file sidebar without a gap", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 720 });
+  await waitForBody(page, "/doc/scroll.md");
+  await page.evaluate(() => window.scrollTo(0, 420));
+  const sidebar = page.locator('[data-slot="sidebar-container"]');
+  const reader = page.locator(".reader-inset");
+  const handle = page.getByRole("button", { name: "调整侧边栏宽度" });
+  await expect(sidebar).toHaveCSS("overflow", "clip");
+  const dividerColor = () =>
+    handle.evaluate((el) => getComputedStyle(el, "::after").backgroundColor);
+  const idle = await dividerColor();
+  const drag = async (offset: number, delta: number, width: number) => {
+    const edge = await reader.evaluate((el) => el.getBoundingClientRect().left);
+    const box = await handle.boundingBox();
+    if (!box) throw new Error("missing resize button");
+    expect(box.x + box.width).toBe(edge);
+    const x = edge + offset;
+    await page.mouse.move(x, 360);
+    expect(await dividerColor()).not.toBe(idle);
+    await page.mouse.down();
+    await page.mouse.move(x + delta, 360, { steps: 4 });
+    // The gap, reader and fixed panel follow the pointer before release.
+    expect((await sidebar.boundingBox())?.width).toBe(width);
+    expect((await reader.boundingBox())?.x).toBe(width);
+    await page.mouse.up();
+  };
+  await drag(-8, 128, 384);
+  await drag(6, 160, 480);
+  await drag(-1, -300, 208);
+  await drag(0, 96, 304);
+  await page.reload();
+  await expect(sidebar).toHaveCSS("width", "304px");
+  const toggle = page.getByRole("button", { name: "切换文件导航" });
+  await toggle.click();
+  await expect.poll(async () => (await reader.boundingBox())?.x).toBe(0);
+  await expect(handle).toHaveCount(0);
+  await expect(page.locator(".reader-resize-edge")).toHaveCount(0);
+  await toggle.click();
+  await expect.poll(async () => (await reader.boundingBox())?.x).toBe(304);
+  await drag(4, -48, 256);
+});
+
 test("fades the sidebar scrollbar in while scrolling and out after it stops", async ({
   page,
 }) => {

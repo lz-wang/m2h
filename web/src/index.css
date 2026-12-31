@@ -190,10 +190,7 @@ body,
  *   file reveal, collapse normalization); browser scroll anchoring would be
  *   a second scroll-position controller fighting it. The reader window keeps
  *   the browser default.
- * The width pair keeps the root pinned to the sidebar's box so the paint
- * boundary above stays deterministic while the tree content resizes. The one
- * mobile-specific behavior is the Sheet's initial focus, see the Sidebar
- * mobile branch in ui/sidebar.tsx.
+ * Limit the tree to the sidebar width when file names are long.
  */
 .tree-scroll {
   flex: 1 1 0%;
@@ -210,22 +207,19 @@ body,
   overflow-anchor: none;
 }
 
-/*
- * Transient scrollbars (scroll-area.tsx scrollbarVisibility="scrolling"): the
- * scrollbar DOM stays mounted — only its opacity is toggled — because the
- * sidebar depends on Base UI's stable ScrollArea geometry (viewport
- * ResizeObserver, collapse normalization, active-file reveal, sticky
- * directories, manual scrollTop fixes); mounting/unmounting it would invite
- * those compositor issues back. The component flips data-m2h-scrolling on
- * the root for ~700ms around real scrolling; see scroll-area.tsx.
- */
+/* The file tree keeps its track mounted. Hide it immediately when a collapse
+ * removes overflow, even during the post-scroll fade delay. */
+.tree-scroll:not([data-has-overflow-y]) [data-slot="scroll-area-scrollbar"] {
+  visibility: hidden;
+}
+
 [data-scrollbar-visibility="scrolling"] [data-slot="scroll-area-scrollbar"] {
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms ease;
 }
 
-[data-scrollbar-visibility="scrolling"][data-m2h-scrolling="true"]
+[data-scrollbar-visibility="scrolling"][data-m2h-scrolling="true"][data-has-overflow-y]
   [data-slot="scroll-area-scrollbar"] {
   opacity: 1;
   pointer-events: auto;
@@ -389,32 +383,15 @@ body,
   font-weight: 600;
 }
 
-/*
- * The tree's sub-lists drop SidebarMenuSub's shadcn-wide translate-x-px. Every
- * nesting level would otherwise wrap its whole subtree in a 1px transform, and
- * the sticky directory rows live inside those translated subtrees — a
- * scroll container + nested transforms + sticky + z-index stack that Chromium
- * handles with per-frame paint/compositor invalidation and is a known trigger
- * for stale-raster artifacts after a subtree unmounts. The 1px nudge buys no
- * alignment here (indent already comes from ml/pl/border), so the transform
- * goes: unlayered rules here outrank the layered Tailwind utility.
- */
+/* Indentation comes from the list margins and padding. Cancel the shared
+ * menu's 1px translation so nested sticky rows do not accumulate offsets. */
 .document-tree-sub {
   translate: none;
   transform: none;
 }
 
-/*
- * VS Code Explorer-style sticky directory rows. The tree is nested DOM (each
- * directory <li> contains its whole subtree), so plain CSS sticky gets parent
- * containment for free: a row sticks while its subtree is on screen and is
- * naturally pushed out when scrolling past it — no scroll listener, no
- * ancestor bookkeeping. Each depth's offset is one row (h-8 = 2rem) below the
- * previous one, set inline by document-tree.tsx, so the stack piles up
- * correctly; the opaque sidebar background alone keeps scrolling children
- * from bleeding through the stuck rows — no shadow, so a stuck directory
- * looks exactly like a resting one (no floating-card effect).
- */
+/* Each sticky row stays within its parent list item. Its opaque background
+ * covers the children that scroll underneath. */
 .document-tree-directory {
   position: sticky;
   top: var(--tree-sticky-top, 0rem);
@@ -1930,15 +1907,41 @@ body,
   overflow-wrap: anywhere;
 }
 
-.sidebar-resize-handle {
+/* Split the original 1rem drag target at the outer edge of the 1px border.
+ * Neither side needs a transform or a layer extending over the other. */
+.sidebar-resize-handle,
+.reader-resize-edge {
+  position: absolute;
+  inset-block: 0;
   cursor: col-resize;
   touch-action: none;
+}
+
+.sidebar-resize-handle {
+  right: -1px;
+  width: calc(0.5rem + 1px);
+  z-index: 20;
+}
+
+.reader-resize-edge {
+  left: 0;
+  width: calc(0.5rem - 1px);
+  /* Stay below the sticky toolbar so this hit area can scroll with the page. */
+  z-index: 1;
+}
+
+.sidebar-resize-handle::after {
+  position: absolute;
+  inset: 0 0 0 auto;
+  content: "";
 }
 
 .sidebar-rail-line::after {
   width: 2px;
 }
 
+.app-shell:has(> .reader-inset > .reader-resize-edge:hover)
+  .sidebar-resize-handle::after,
 .sidebar-rail-line:hover::after,
 .sidebar-rail-line:focus-visible::after {
   background-color: var(--sidebar-border);
