@@ -29,9 +29,10 @@ type File struct {
 }
 
 type Batch struct {
-	RootID string `json:"rootId"`
-	Apply  bool   `json:"apply"`
-	Files  []File `json:"files"`
+	Validate bool   `json:"validate,omitempty"`
+	RootID   string `json:"rootId"`
+	Apply    bool   `json:"apply"`
+	Files    []File `json:"files"`
 }
 
 type Change struct {
@@ -43,10 +44,11 @@ type Change struct {
 }
 
 type Result struct {
-	RootID   string   `json:"rootId"`
-	Changes  []Change `json:"changes"`
-	DryRun   bool     `json:"dryRun"`
-	Verified bool     `json:"verified"`
+	Operation string   `json:"operation,omitempty"`
+	RootID    string   `json:"rootId"`
+	Changes   []Change `json:"changes"`
+	DryRun    bool     `json:"dryRun"`
+	Verified  bool     `json:"verified"`
 }
 
 type Options struct {
@@ -271,7 +273,7 @@ func Run(ctx context.Context, c *remote.Client, o Options) (Result, error) {
 		if change.Action == "conflict" {
 			return result, fmt.Errorf("%s: %w (remote %s)", f.Path, files.ErrConflict, change.Current)
 		}
-		if change.Action == "unchanged" || o.DryRun {
+		if change.Action == "unchanged" {
 			continue
 		}
 		data, _, e := Read(root, f.Path)
@@ -288,10 +290,14 @@ func Run(ctx context.Context, c *remote.Client, o Options) (Result, error) {
 		f.Data = data
 	}
 	if o.DryRun {
-		return result, nil
+		batch.Validate = true
+		_, err = send(batch)
+		return result, err
 	}
 	batch.Apply = true
-	if _, err = send(batch); err != nil {
+	applied, err := send(batch)
+	result.Operation = applied.Operation
+	if err != nil {
 		return result, err
 	}
 	for i := range items {

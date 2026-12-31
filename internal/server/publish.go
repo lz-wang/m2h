@@ -2,23 +2,20 @@ package server
 
 import (
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
-	"time"
 	"unicode/utf8"
 
 	"github.com/lz-wang/m2h/internal/auth"
 	"github.com/lz-wang/m2h/internal/files"
 	"github.com/lz-wang/m2h/internal/markdown"
 	"github.com/lz-wang/m2h/internal/publish"
+	"github.com/lz-wang/m2h/internal/store"
 	library "github.com/lz-wang/m2h/internal/workspace"
 )
 
-// Publish serializes preflight and installation within this service. Files are
-// replaced individually. Retry after an interruption to finish the same batch.
+// Publish keeps its manifest protocol and uses the same journal as direct writes.
 func (h *documentHandler) servePublish(w http.ResponseWriter, r *http.Request) {
 	scope, ok := h.scopeOfRequestToken(r)
 	if !ok || !scope.Allows(auth.PermissionWrite) {
@@ -41,8 +38,7 @@ func (h *documentHandler) servePublish(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, 403, "directory root required")
 		return
 	}
-	h.publication.Lock()
-	defer h.publication.Unlock()
+
 	base, err := os.OpenRoot(root.scope.root)
 	if err != nil {
 		writeJSONError(w, 500, "open publication root")
@@ -59,9 +55,9 @@ func (h *documentHandler) servePublish(w http.ResponseWriter, r *http.Request) {
 	}
 	var existingReferences map[string]bool
 	result := publish.Result{RootID: batch.RootID, DryRun: !batch.Apply}
-	modes := make([]os.FileMode, len(batch.Files))
+	op := store.Operation{Root: root.identity, Actor: principalFromRequest(r).ID}
 	var total int
-	for i, f := range batch.Files {
+	for _, f := range batch.Files {
 		if r.Context().Err() != nil {
 			return
 		}
@@ -84,7 +80,7 @@ func (h *documentHandler) servePublish(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, 400, "invalid publication target")
 			return
 		}
-		modes[i] = mode
+
 		var allowed bool
 		if asset {
 			allowed, err = root.scope.assetAdmittedByPolicy(f.Path)
@@ -122,7 +118,7 @@ func (h *documentHandler) servePublish(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		result.Changes = append(result.Changes, change)
-		if !batch.Apply {
+		if !batch.Apply && !batch.Validate {
 			continue
 		}
 		if change.Action == "conflict" {
@@ -135,6 +131,13 @@ func (h *documentHandler) servePublish(w http.ResponseWriter, r *http.Request) {
 				writeJSONError(w, 400, "invalid publication data")
 				return
 			}
+			if mode == 0 {
+				mode = 0644
+			}
+			if f.Data == nil {
+				f.Data = []byte{}
+			}
+			op.Changes = append(op.Changes, store.Change{Path: f.Path, Action: change.Action, Before: change.Current, Hash: f.Hash, Original: data, Content: f.Data, Mode: uint32(mode.Perm())})
 			data = f.Data
 		}
 		if !asset {
@@ -148,61 +151,32 @@ func (h *documentHandler) servePublish(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if batch.Apply {
+	if batch.Apply || batch.Validate {
 		for _, f := range batch.Files {
 			if f.Source != "" && !references[f.Source][f.Path] {
 				writeJSONError(w, 400, "unreferenced attachment")
 				return
 			}
 		}
-		changed := false
-		defer func() {
-			if changed {
-				h.recent.mu.Lock()
-				h.recent.expiresAt = time.Time{}
-				h.recent.files = nil
-				h.recent.mu.Unlock()
-				h.search.invalidate()
+		if len(op.Changes) > 0 {
+			report, _, err := inspectTree(r.Context(), root, op.Changes, "", nil, nil)
+			if err != nil {
+				writeJSONError(w, 500, "check publication")
+				return
 			}
-		}()
-		// Install assets first so updated documents can refer to them immediately.
-		for _, asset := range []bool{true, false} {
-			for i, f := range batch.Files {
-				change := result.Changes[i]
-				if (f.Source != "") != asset || change.Action == "unchanged" {
-					continue
+			if reason := checkReason(report, false); reason != "" {
+				if scope.Resource.Type == auth.ResourceDocument {
+					reason = "publication would break a document"
 				}
-				if r.Context().Err() != nil {
-					return
-				}
-				path := filepath.FromSlash(f.Path)
-				if err := base.MkdirAll(filepath.Dir(path), 0755); err != nil {
-					writeJSONError(w, 500, "create publication directory")
-					return
-				}
-				mode := modes[i]
-				if change.Current == "" {
-					mode = 0644
-				}
-				err := files.Replace(base, path, f.Data, mode, change.Current != "", func(b []byte) bool { return library.Hash(b) == change.Current })
-				if errors.Is(err, files.ErrConflict) {
-					writeJSONError(w, 409, "document_changed")
-					return
-				}
-				if err != nil {
-					writeJSONError(w, 500, "install publication file")
-					return
-				}
-				changed = true
+				writeJSONError(w, 400, reason)
+				return
 			}
-		}
-		// Ensure every target remains visible through the same serving policy.
-		for _, f := range batch.Files {
-			if f.Source == "" {
-				if _, _, _, err := h.resolveVisibleDocument(h.workspace.publicPath(root.id, f.Path)); err != nil {
-					writeJSONError(w, 500, "verify publication visibility")
+			if batch.Apply {
+				if err := h.install(r.Context(), base, &op, "", ""); err != nil {
+					reportInstallError(w, err)
 					return
 				}
+				result.Operation = op.ID
 			}
 		}
 	}

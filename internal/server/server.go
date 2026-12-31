@@ -181,6 +181,9 @@ func run(ctx context.Context, options Options, deps dependencies) error {
 		if err != nil {
 			return fmt.Errorf("auth mode %q: %w", normalized.AuthMode, err)
 		}
+		if err := recoverChanges(runContext, workspace, dataStore); err != nil {
+			return fmt.Errorf("recover document changes: %w", err)
+		}
 		stack.writers = normalized.Writers
 		if err := stack.pruneShareOwners(runContext); err != nil {
 			return err
