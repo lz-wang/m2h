@@ -53,6 +53,7 @@ import { SelectionToolbar } from "./components/annotations/selection-toolbar";
 import { DocumentTree } from "./components/document-tree";
 import { FrontMatterSummary } from "./components/frontmatter";
 import { HomePage } from "./components/home-page";
+import { ManualCopyDialog } from "./components/manual-copy-dialog";
 import { PreviewContent } from "./components/preview-content";
 import { ReaderFooter } from "./components/reader-footer";
 import { ReaderNavigation } from "./components/reader-navigation";
@@ -301,7 +302,13 @@ function Reader({
     [filteredRoots],
   );
   const multiRoot = preview.roots.length > 1;
-  const { copyStatus, announceCopyStatus } = useCopyStatus();
+  const { copyStatus, announceCopyStatus: showCopyStatus } = useCopyStatus();
+  // Keep the link available after the tree's context menu has closed.
+  const [manualLink, setManualLink] = useState<string | null>(null);
+  function announceCopyStatus(message: string, failedLink?: string) {
+    if (failedLink !== undefined) setManualLink(failedLink);
+    else showCopyStatus(message);
+  }
   // Global search shortcut. The workspace-level search is available before
   // any document is selected — single file, directory and multi-root
   // workspaces alike. Since the top-bar search button was removed,
@@ -382,8 +389,20 @@ function Reader({
     annotationIdentity?.documentHash,
   ]);
   const currentAnnotationIdentity = useRef(annotationIdentity);
+  const [manualReview, setManualReview] = useState<string | null>(null);
+  const pendingReview = useRef<((confirmed: boolean) => void) | null>(null);
+  function finishManualReview(confirmed: boolean) {
+    pendingReview.current?.(confirmed);
+    pendingReview.current = null;
+    setManualReview(null);
+  }
   useLayoutEffect(() => {
     currentAnnotationIdentity.current = annotationIdentity;
+    return () => {
+      currentAnnotationIdentity.current = null;
+      pendingReview.current?.(false);
+      pendingReview.current = null;
+    };
   }, [annotationIdentity]);
   const annotations = useAnnotations(annotationsEnabled, annotationIdentity);
   const annotationsOpen =
@@ -448,6 +467,7 @@ function Reader({
     useState(annotationIdentity);
   if (seenAnnotationIdentity !== annotationIdentity) {
     setSeenAnnotationIdentity(annotationIdentity);
+    setManualReview(null);
     setAnnotationPopups([]);
   }
   useLayoutEffect(() => {
@@ -793,8 +813,20 @@ function Reader({
           format === "markdown"
             ? exportAnnotationsMarkdown(doc, entries, credentials)
             : exportAnnotationsJSON(doc, entries, credentials);
-        if (!(await copyText(packet)))
-          throw new Error("clipboard write failed");
+        if (!(await copyText(packet))) {
+          // A cancelled or superseded manual copy must revoke the temporary
+          // token just like any other unsuccessful export.
+          if (
+            currentAnnotationIdentity.current !== annotationIdentity ||
+            pendingReview.current
+          )
+            throw new Error("review is no longer current");
+          const confirmed = await new Promise<boolean>((resolve) => {
+            pendingReview.current = resolve;
+            setManualReview(packet);
+          });
+          if (!confirmed) throw new Error("review copy cancelled");
+        }
         return true;
       } catch {
         if (tokenID) {
@@ -1897,6 +1929,21 @@ function Reader({
            * up, the buttons shift left of it (see .reader-navigation CSS). */}
           {preview.phase !== "home" || !isMobileViewport ? (
             <ReaderNavigation tocVisible={tocVisible || annotationsOpen} />
+          ) : null}
+          {manualLink !== null ? (
+            <ManualCopyDialog
+              label="文档链接"
+              value={manualLink}
+              onClose={() => setManualLink(null)}
+            />
+          ) : null}
+          {manualReview !== null ? (
+            <ManualCopyDialog
+              label="标注"
+              value={manualReview}
+              onClose={() => finishManualReview(false)}
+              onConfirmReview={() => finishManualReview(true)}
+            />
           ) : null}
           {copyStatus !== null ? (
             <output className="copy-status" aria-live="polite">

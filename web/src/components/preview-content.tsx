@@ -34,6 +34,7 @@ import type { ResolvedMode } from "../model";
 import type { usePreview } from "../use-preview";
 import { DocumentLightbox } from "./document-lightbox";
 import { FrontMatterPanel } from "./frontmatter";
+import { ManualCopyDialog } from "./manual-copy-dialog";
 import { Button } from "./ui/button";
 
 interface PreviewContentProps {
@@ -66,6 +67,7 @@ export function PreviewContent({
   onBodyReady,
 }: PreviewContentProps) {
   const contentRef = useRef<HTMLElement>(null);
+  const [manualCode, setManualCode] = useState<string | null>(null);
   // Body generation: bumped on every body swap and teardown, never by a
   // theme switch. It is the freshness token handed to the renderers below —
   // a slow render that outlives its document must not apply after the body
@@ -128,6 +130,7 @@ export function PreviewContent({
     // document.
     setLightboxOpen(false);
     setLightbox(null);
+    setManualCode(null);
     const generation = ++bodyGenerationRef.current;
     const mode = resolvedModeRef.current;
     // The body is parsed inside a <template> and mounted as a fragment, so
@@ -146,6 +149,9 @@ export function PreviewContent({
       signal: bodyController.signal,
       mode,
       isCurrent: () => bodyGenerationRef.current === generation,
+      onManualCopy: (value) => {
+        if (!bodyController.signal.aborted) setManualCode(value);
+      },
       onVisualError,
     }).catch((error: unknown) => {
       if (bodyGenerationRef.current !== generation) return;
@@ -381,6 +387,13 @@ export function PreviewContent({
           onErrorCapture={onErrorCapture}
         />
       )}
+      {manualCode !== null ? (
+        <ManualCopyDialog
+          label="代码"
+          value={manualCode}
+          onClose={() => setManualCode(null)}
+        />
+      ) : null}
       {lightbox !== null ? (
         <DocumentLightbox
           items={lightbox.items}
