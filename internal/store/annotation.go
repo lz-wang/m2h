@@ -196,7 +196,7 @@ func (s *Store) Feedback(ctx context.Context, rootID string) ([]annotation.Annot
 	rows, err := s.db.QueryContext(ctx, `SELECT id,root_id,document_path,author_id,author_name,
  quote_exact,quote_prefix,quote_suffix,position_start,position_end,heading_id,tab_id,block_hint,
  document_hash,selector_version,comment,created_at,updated_at,color,resolved FROM annotations
- WHERE root_id=? ORDER BY document_path,created_at,rowid`, rootID)
+ WHERE root_id=? AND document_path NOT LIKE ':trash/%' ORDER BY document_path,created_at,rowid`, rootID)
 	if err != nil {
 		return nil, err
 	}

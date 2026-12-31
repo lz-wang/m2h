@@ -132,6 +132,19 @@ var migrations = []migration{
 		},
 	},
 	{version: 8, statements: []string{`ALTER TABLE annotations ADD COLUMN resolved INTEGER NOT NULL DEFAULT 0`}},
+	{version: 9, statements: []string{
+		`CREATE TABLE kb_operations (
+ id TEXT PRIMARY KEY, root_id TEXT NOT NULL REFERENCES document_roots(id),
+ actor TEXT NOT NULL, created INTEGER NOT NULL, state TEXT NOT NULL,
+ request_id TEXT, fingerprint TEXT NOT NULL, UNIQUE(root_id,actor,request_id))`,
+		`CREATE TABLE kb_changes (
+ revision TEXT PRIMARY KEY, operation TEXT NOT NULL REFERENCES kb_operations(id),
+ action TEXT NOT NULL, path TEXT NOT NULL, destination TEXT NOT NULL,
+ old_hash TEXT NOT NULL, new_hash TEXT NOT NULL, mode INTEGER NOT NULL,
+ original BLOB, content BLOB, restored_from TEXT NOT NULL, trash INTEGER NOT NULL DEFAULT 0)`,
+		`CREATE INDEX kb_by_operation ON kb_changes(operation)`,
+		`CREATE INDEX kb_by_root ON kb_operations(root_id,created)`,
+	}},
 }
 
 // latestVersion is the highest schema version this build understands.

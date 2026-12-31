@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -115,13 +116,14 @@ type documentResponse struct {
 // serving, several roots address documents through virtual root-prefixed
 // paths while each root keeps its own access boundary.
 type documentHandler struct {
-	publication sync.Mutex
-	logger      io.Writer
-	workspace   workspace
-	ui          fs.FS
-	version     string
-	cdn         bool
-	basePath    string
+	publication   sync.RWMutex
+	needsRecovery atomic.Bool
+	logger        io.Writer
+	workspace     workspace
+	ui            fs.FS
+	version       string
+	cdn           bool
+	basePath      string
 
 	// auth is the authentication layer of an authenticated run; nil keeps
 	// the default stateless mode where every route stays public.
@@ -254,6 +256,19 @@ func (handler *documentHandler) routes(logger io.Writer) http.Handler {
 	if handler.auth != nil {
 		protected := handler.auth.sessions.LoadAndSave(handler.authenticate(mux))
 		chain = http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+			// Cover authorization, reads and grant creation with the same lock as
+			// lifecycle changes so a path grant cannot escape revocation.
+			if request.URL.Path == "/api/publish" || request.URL.Path == "/api/kb" {
+				handler.publication.Lock()
+				defer handler.publication.Unlock()
+			} else {
+				handler.publication.RLock()
+				defer handler.publication.RUnlock()
+			}
+			if handler.needsRecovery.Load() {
+				writeJSONError(response, 503, "knowledge base requires recovery")
+				return
+			}
 			switch path := request.URL.EscapedPath(); {
 			case strings.HasPrefix(path, sharePagePrefix):
 				handler.serveSharedPage(response, request)
