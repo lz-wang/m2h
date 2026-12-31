@@ -14,10 +14,7 @@ export async function waitForBody(page: Page, path: string) {
   );
 }
 
-// One geometry snapshot of the sidebar's single scroll container — the
-// [data-slot="scroll-area-viewport"] box, whether it is the desktop Base UI
-// ScrollArea viewport or the mobile native scroller — so isolation and
-// normalization assertions all read the same source of truth.
+// Both the desktop sidebar and mobile sheet scroll the Base UI viewport.
 export async function readSidebarGeometry(page: Page) {
   return page.evaluate(() => {
     const tree = document.querySelector('[aria-label="Markdown 文件树"]');

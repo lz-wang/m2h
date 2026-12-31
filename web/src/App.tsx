@@ -92,7 +92,6 @@ import {
   SidebarHeader,
   SidebarInset,
   SidebarProvider,
-  SidebarRail,
   SidebarTrigger,
 } from "./components/ui/sidebar";
 import {
@@ -259,12 +258,11 @@ function Reader({
   // The mobile Sheet owns its own open state (openMobile) that toggleSidebar
   // flips below 768px; lifting it here lets the tree read one merged fact.
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
-  // The tree's visibility is whichever sidebar host is actually on screen:
-  // the mobile Sheet above 768px's persistent column. Deriving it from the
-  // desktop flag alone left the active-file reveal dead on mobile whenever
-  // the reader had collapsed and persisted the desktop sidebar.
+  // The mobile sheet opens independently of the saved desktop layout.
   const isMobileViewport = useIsMobile();
   const sidebarTreeVisible = isMobileViewport ? sidebarMobileOpen : sidebarOpen;
+  const canResizeSidebar =
+    navigationAvailable && !isMobileViewport && sidebarOpen;
   const [sidebarResizing, setSidebarResizing] = useState(false);
   // The sidebar input filters the file tree by file name and path only — it
   // is file location, served from the listing's topology data alone.
@@ -1108,6 +1106,34 @@ function Reader({
     }
   };
 
+  const startSidebarResize = (event: ReactPointerEvent<HTMLElement>) => {
+    const wrapper = event.currentTarget.closest<HTMLElement>(
+      '[data-slot="sidebar-wrapper"]',
+    );
+    if (!wrapper) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    let nextWidth = sidebarWidth;
+    const move = (pointer: PointerEvent) => {
+      nextWidth = Math.min(
+        480,
+        Math.max(208, sidebarWidth + pointer.clientX - startX),
+      );
+      wrapper.style.setProperty("--sidebar-width", `${nextWidth}px`);
+    };
+    const finish = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      setSidebarWidth(nextWidth);
+      setSidebarResizing(false);
+    };
+    setSidebarResizing(true);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+  };
+
   const handleAssetError = (event: SyntheticEvent<HTMLElement>) => {
     if (event.target instanceof HTMLImageElement) {
       const image = event.target;
@@ -1138,7 +1164,11 @@ function Reader({
         onOpenMobileChange={setSidebarMobileOpen}
       >
         {navigationAvailable ? (
-          <Sidebar collapsible="offcanvas" resizing={sidebarResizing}>
+          <Sidebar
+            collapsible="offcanvas"
+            resizing={sidebarResizing}
+            className="overflow-clip [overflow-clip-margin:1px]"
+          >
             <SidebarHeader className="pb-0">
               <div className="sidebar-search">
                 <Funnel aria-hidden="true" />
@@ -1181,20 +1211,12 @@ function Reader({
                 </span>
               </div>
             </SidebarHeader>
-            {/* SidebarContent keeps overflow-clip on desktop so it never
-             * becomes a second scroll owner: unlike overflow-hidden it
-             * hard-clips without establishing a scroll container at all, so
-             * the ScrollArea viewport below stays the sidebar's only scroll
-             * geometry — sticky rows, the active-file reveal and wheel input
-             * all act on it, and paint is cut at one deterministic boundary.
-             * Mobile drops the clip inside the fixed Sheet, where the
-             * viewport is already the tree's only scroll container. The one
-             * mobile-specific behavior left is the Sheet's initial focus,
-             * see the Sidebar mobile branch in ui/sidebar.tsx. */}
+            {/* Keep the viewport as the only scroller for sticky rows. */}
             <SidebarContent className="min-w-0 overflow-visible md:overflow-clip">
               <ScrollArea
                 className="tree-scroll"
                 scrollbarVisibility="scrolling"
+                keepScrollbarMounted
                 contentProps={{
                   // The tree is vertical-only: shrink Base UI Content's default
                   // minWidth: fit-content back to the viewport width so a long
@@ -1255,12 +1277,17 @@ function Reader({
                 </SidebarGroup>
               </ScrollArea>
             </SidebarContent>
-            <SidebarResizeHandle
-              width={sidebarWidth}
-              onResize={setSidebarWidth}
-              onResizeStart={() => setSidebarResizing(true)}
-              onResizeEnd={() => setSidebarResizing(false)}
-            />
+            {canResizeSidebar ? (
+              <button
+                type="button"
+                data-slot="sidebar-rail"
+                className="sidebar-resize-handle sidebar-rail-line"
+                aria-label="调整侧边栏宽度"
+                title="拖动调整侧边栏宽度"
+                tabIndex={-1}
+                onPointerDown={startSidebarResize}
+              />
+            ) : null}
           </Sidebar>
         ) : null}
 
@@ -1270,6 +1297,16 @@ function Reader({
             { "--reader-toc-width": `${rightSidebarWidth}px` } as CSSProperties
           }
         >
+          {/* The reader owns its half of the drag target. The fixed sidebar
+           * and its button both end at the divider. */}
+          {canResizeSidebar ? (
+            <span
+              aria-hidden="true"
+              className="reader-resize-edge"
+              title="拖动调整侧边栏宽度"
+              onPointerDown={startSidebarResize}
+            />
+          ) : null}
           <header className="reader-toolbar" ref={readerToolbarRef}>
             {navigationAvailable ? (
               <Tooltip>
@@ -1924,58 +1961,6 @@ function DocumentTitle({
       <div className="document-title-text">{title ?? "未选择文档"}</div>
       <FrontMatterSummary frontmatter={frontmatter} />
     </section>
-  );
-}
-
-function SidebarResizeHandle({
-  width,
-  onResize,
-  onResizeStart,
-  onResizeEnd,
-}: {
-  width: number;
-  onResize(this: void, width: number): void;
-  onResizeStart(this: void): void;
-  onResizeEnd(this: void): void;
-}) {
-  const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = width;
-    const wrapper = event.currentTarget.closest(
-      '[data-slot="sidebar-wrapper"]',
-    );
-    let nextWidth = startWidth;
-    const handlePointerMove = (moveEvent: PointerEvent) => {
-      nextWidth = Math.min(
-        480,
-        Math.max(208, startWidth + moveEvent.clientX - startX),
-      );
-      if (wrapper instanceof HTMLElement) {
-        wrapper.style.setProperty("--sidebar-width", `${nextWidth}px`);
-      }
-    };
-    const handlePointerEnd = () => {
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", handlePointerEnd);
-      window.removeEventListener("pointercancel", handlePointerEnd);
-      onResize(nextWidth);
-      onResizeEnd();
-    };
-    onResizeStart();
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerup", handlePointerEnd);
-    window.addEventListener("pointercancel", handlePointerEnd);
-  };
-
-  return (
-    <SidebarRail
-      className="sidebar-resize-handle"
-      aria-label="调整侧边栏宽度"
-      title="拖动调整侧边栏宽度"
-      onPointerDown={handlePointerDown}
-      onClick={(event) => event.preventDefault()}
-    />
   );
 }
 

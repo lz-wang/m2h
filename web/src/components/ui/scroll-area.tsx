@@ -3,21 +3,13 @@ import { useEffect, useRef } from "react";
 
 import { cn } from "@/lib/utils";
 
-// Content is part of Base UI's expected ScrollArea anatomy: it observes its
-// own box with a ResizeObserver and re-runs computeThumbPosition() when the
-// content resizes without the viewport box changing (e.g. a tree collapsing
-// inside it). Skipping it leaves those content-driven resizes unmeasured.
-// contentProps lets callers override its default `minWidth: fit-content` —
-// which a vertical-only scroll area must do to keep the x axis from growing.
 interface ScrollAreaProps extends ScrollAreaPrimitive.Root.Props {
+  // Content observes size changes even when the viewport stays the same size.
   contentProps?: ScrollAreaPrimitive.Content.Props;
-  // "scrolling" hides the scrollbar until the viewport actually scrolls (and
-  // for a short grace period after it stops): the sidebar and the TOC rail
-  // otherwise reserve a permanent visual gutter next to their content. The
-  // scrollbar DOM always stays mounted — only its opacity changes — so Base
-  // UI's thumb geometry, the ResizeObserver and the sidebar's scroll
-  // normalization never see a mount/unmount cycle.
+  // Visibility while the viewport overflows. Base UI normally removes the
+  // track when content fits. The file tree keeps it mounted across toggles.
   scrollbarVisibility?: "always" | "scrolling";
+  keepScrollbarMounted?: boolean;
 }
 
 // How long the scrollbar stays up after the last scroll event.
@@ -28,18 +20,15 @@ function ScrollArea({
   children,
   contentProps,
   scrollbarVisibility = "always",
+  keepScrollbarMounted,
   ...props
 }: ScrollAreaProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef(0);
   const transient = scrollbarVisibility === "scrolling";
 
-  // Scroll is high-frequency: the flag is written straight to the root's
-  // dataset so no React state — and no re-render — ever happens per event.
-  // A new event resets the timer; 700ms of quiet removes the flag and the
-  // CSS fades the scrollbar back out. The attribute is m2h-prefixed because
-  // Base UI reserves data-scrolling on the Root for its own state and would
-  // clobber a bare name on every internal re-render.
+  // Base UI owns data-scrolling. Track the fade delay separately without
+  // updating React state on every scroll event.
   const handleScroll = transient
     ? () => {
         const root = rootRef.current;
@@ -85,7 +74,7 @@ function ScrollArea({
           {children}
         </ScrollAreaPrimitive.Content>
       </ScrollAreaPrimitive.Viewport>
-      <ScrollBar />
+      <ScrollBar keepMounted={keepScrollbarMounted} />
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>
   );
