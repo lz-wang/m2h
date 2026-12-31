@@ -29,6 +29,7 @@ type Change struct {
 	Before   string `json:"before,omitempty"`
 	Hash     string `json:"hash,omitempty"`
 	From     string `json:"restoredFrom,omitempty"`
+	Purged   bool   `json:"purged,omitempty"`
 	Trash    bool   `json:"trash,omitempty"`
 	Bytes    int64  `json:"bytes,omitempty"`
 	Mode     uint32 `json:"-"`
@@ -151,7 +152,7 @@ type LogQuery struct {
 func (s *Store) Log(ctx context.Context, q LogQuery) ([]Operation, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT o.id,o.root_id,o.actor,o.created,o.state,
  c.revision,c.action,c.path,c.destination,c.old_hash,c.new_hash,c.restored_from,c.trash,
- coalesce(length(c.original),0)+coalesce(length(c.content),0)
+ c.original IS NULL AND c.content IS NULL,coalesce(length(c.original),0)+coalesce(length(c.content),0)
  FROM kb_operations o JOIN kb_changes c ON c.operation=o.id
  WHERE o.root_id=? AND (?='' OR o.id=?) AND (?='' OR o.state=?)
  AND (?=0 OR c.trash=1) ORDER BY o.rowid DESC,c.rowid`, q.Root, q.ID, q.ID, q.State, q.State, q.Trash)
@@ -163,7 +164,7 @@ func (s *Store) Log(ctx context.Context, q LogQuery) ([]Operation, error) {
 	for rows.Next() {
 		var o Operation
 		var c Change
-		if err = rows.Scan(&o.ID, &o.Root, &o.Actor, &o.Created, &o.State, &c.Revision, &c.Action, &c.Path, &c.To, &c.Before, &c.Hash, &c.From, &c.Trash, &c.Bytes); err != nil {
+		if err = rows.Scan(&o.ID, &o.Root, &o.Actor, &o.Created, &o.State, &c.Revision, &c.Action, &c.Path, &c.To, &c.Before, &c.Hash, &c.From, &c.Trash, &c.Purged, &c.Bytes); err != nil {
 			return nil, err
 		}
 		done := false
@@ -171,7 +172,7 @@ func (s *Store) Log(ctx context.Context, q LogQuery) ([]Operation, error) {
 			if c.Path != q.Path && c.To != q.Path {
 				continue
 			}
-			if o.State == "committed" {
+			if o.State == "committed" && c.Action != "purge" {
 				if c.To == q.Path {
 					q.Path = c.Path
 				}
@@ -217,6 +218,37 @@ func (s *Store) LoadChange(ctx context.Context, root, revision, state string) (C
 	c.Revision = strings.TrimSuffix(revision, "~")
 	err := s.db.QueryRowContext(ctx, `SELECT action,path,destination,old_hash,new_hash,mode,original,content,restored_from,trash
  FROM kb_changes c JOIN kb_operations o ON o.id=c.operation
- WHERE revision=? AND root_id=? AND state=?`, c.Revision, root, state).Scan(&c.Action, &c.Path, &c.To, &c.Before, &c.Hash, &c.Mode, &c.Original, &c.Content, &c.From, &c.Trash)
+ WHERE revision=? AND root_id=? AND state=? AND (original IS NOT NULL OR content IS NOT NULL)`, c.Revision, root, state).Scan(&c.Action, &c.Path, &c.To, &c.Before, &c.Hash, &c.Mode, &c.Original, &c.Content, &c.From, &c.Trash)
 	return c, err
+}
+
+// Purge discards snapshot bytes, retains audit metadata, and never touches
+// the current filesystem. All selected revisions belong to one root.
+func (s *Store) Purge(ctx context.Context, root, actor string, changes []Change) (string, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	id := rand.Text()
+	_, err = tx.ExecContext(ctx, `INSERT INTO kb_operations(id,root_id,actor,created,state,fingerprint) VALUES(?,?,?,?,'committed','')`, id, root, actor, time.Now().UnixMilli())
+	if err != nil {
+		return "", err
+	}
+	for _, c := range changes {
+		res, e := tx.ExecContext(ctx, `UPDATE kb_changes SET original=NULL,content=NULL,trash=0 WHERE revision=? AND trash=? AND (original IS NOT NULL OR content IS NOT NULL) AND operation IN (SELECT id FROM kb_operations WHERE root_id=? AND state='committed')`, c.Revision, c.Trash, root)
+		if e != nil {
+			return "", e
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			return "", errors.New("purge selection changed")
+		}
+		if _, e = tx.ExecContext(ctx, "DELETE FROM annotations WHERE root_id=? AND document_path=?", root, ":trash/"+c.Revision); e != nil {
+			return "", e
+		}
+		if _, e = tx.ExecContext(ctx, `INSERT INTO kb_changes(revision,operation,action,path,destination,old_hash,new_hash,mode,restored_from) VALUES(?,?,'purge',?,'','','',0,?)`, rand.Text(), id, c.Path, c.Revision); e != nil {
+			return "", e
+		}
+	}
+	return id, tx.Commit()
 }

@@ -102,7 +102,7 @@ func kbCommand() *u.Command {
 	}
 	return addManagement(group("kb", "query and maintain documents and feedback", annotationsCommand(),
 		leaf("refs", "analyze document references", "[PATH]", refsAction, append(sourceFlags(), toggle("orphans", "documents without incoming links"), toggle("incoming", "incoming links"), toggle("outgoing", "outgoing links"), toggle("impact", "transitive dependencies on this target"))...),
-		query("list", "list documents or recent changes", "", toggle("tree", "print a directory tree"), str("recent", "created or updated"), toggle("trash", "list deleted documents"), str("root-id", "persistent remote root ID")),
+		query("list", "list documents or recent changes", "", toggle("tree", "print a directory tree"), str("recent", "created or updated"), toggle("assets", "list attachments"), toggle("unused", "only unreferenced attachments"), toggle("trash", "list deleted documents"), str("root-id", "persistent remote root ID")),
 		query("search", "search Markdown text", "QUERY", &u.IntFlag{Name: "limit", Value: 50, Usage: "maximum results (1–50)", Local: true}),
 		query("read", "read Markdown with original line endings", "PATH", str("section", "heading ID"), str("lines", "inclusive START:END"), str("revision", "read historical content"), str("root-id", "persistent remote root ID")),
 		query("inspect", "extract document structure and dependencies", "PATH", str("fields", "comma-separated result fields"), toggle("related", "include history and annotation counts"), str("root-id", "persistent remote root ID"))))
@@ -176,14 +176,14 @@ func queryKB(ctx context.Context, c *u.Command) error {
 	if err := validateQuery(c); err != nil {
 		return err
 	}
-	if c.Name == "list" && c.Bool("trash") || c.Name == "read" && c.IsSet("revision") || c.Name == "inspect" && c.Bool("related") {
+	if c.Name == "list" && (c.Bool("trash") || c.Bool("assets") || c.Bool("unused")) || c.Name == "read" && c.IsSet("revision") || c.Name == "inspect" && c.Bool("related") {
 		if c.IsSet("fields") {
 			return errors.New("--related includes all fields")
 		}
 		return manageKB(ctx, c)
 	}
 	if c.IsSet("root-id") {
-		return errors.New("--root-id requires --trash, --revision or --related")
+		return errors.New("--root-id requires --assets, --trash, --revision or --related")
 	}
 	src, err := openSource(c)
 	if err != nil {

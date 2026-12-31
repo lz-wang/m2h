@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -37,7 +38,8 @@ const (
 
 // TokenScope is the authorization envelope of one token.
 type TokenScope struct {
-	Permission string `json:"permission"`
+	Actions    []string `json:"actions,omitempty"`
+	Permission string   `json:"permission"`
 	Resource   struct {
 		Type   string `json:"type"`
 		RootID string `json:"rootId,omitempty"`
@@ -73,6 +75,14 @@ func (scope TokenScope) Validate() error {
 	if scope.Permission != PermissionRead && scope.Permission != PermissionWrite && scope.Permission != PermissionManage {
 		return fmt.Errorf("%w: choose read, write or manage", ErrInvalidScope)
 	}
+	if scope.Actions != nil && len(scope.Actions) == 0 {
+		return fmt.Errorf("%w: actions must not be empty", ErrInvalidScope)
+	}
+	for i, action := range scope.Actions {
+		if !scope.Can(action) || slices.Contains(scope.Actions[:i], action) {
+			return fmt.Errorf("%w: invalid action %q", ErrInvalidScope, action)
+		}
+	}
 	switch scope.Resource.Type {
 	case ResourceAllPublished:
 		if scope.Resource.RootID != "" || scope.Resource.Path != "" {
@@ -107,6 +117,25 @@ func (scope TokenScope) Allows(permission string) bool {
 	default:
 		return false
 	}
+}
+
+// Can narrows a permission to an explicit set of mutations. Purging must
+// always be selected explicitly, even for a management credential.
+func (scope TokenScope) Can(action string) bool {
+	if len(scope.Actions) > 0 && !slices.Contains(scope.Actions, action) {
+		return false
+	}
+	switch action {
+	case "create", "update", "feedback":
+		return scope.Allows(PermissionWrite)
+	case "upload":
+		return scope.Allows(PermissionWrite) && scope.Resource.Type != ResourceDocument
+	case "delete", "move", "restore":
+		return scope.Allows(PermissionManage)
+	case "purge":
+		return scope.Allows(PermissionManage) && len(scope.Actions) > 0
+	}
+	return false
 }
 
 // CoversDocument reports whether the scope reaches one root-relative

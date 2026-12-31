@@ -64,3 +64,42 @@ m2h kb restore --remote wiki --trash "$TRASH_ID" --dry-run
 ```
 
 使用 `changes[].revision` 读取变更后的内容。追加 `~` 读取变更前的原文，移动前后要分别使用对应路径。删除记录默认读取删除前的内容。回收站恢复使用删除记录的 `revision`，路径被占用时可指定 `--to other.md`。
+
+## 局部编辑与比较
+
+每次编辑只选一种模式。`--append` 原样追加。`--replace` 要求原文只出现一次。`--section` 使用标题 ID，新内容包含标题。`--set` 只设置顶层的简单字符串字段。复杂 YAML 使用全文更新。
+
+```bash
+m2h kb edit guide.md --remote wiki --expect "$HASH" --append --stdin --dry-run < tail.md
+m2h kb edit guide.md --remote wiki --expect "$HASH" --replace "原文" --file fragment.md --dry-run
+m2h kb edit guide.md --remote wiki --expect "$HASH" --section 安装 --file section.md --dry-run
+m2h kb edit guide.md --remote wiki --expect "$HASH" --set "title=入门" --dry-run
+m2h kb diff guide.md --remote wiki --from "$REVISION"
+```
+
+默认与当前文件比较。用 `--to` 选择同一路径的另一版本。冲突时先比较差异，再决定如何合并。
+
+## 目录和附件
+
+```bash
+m2h kb move draft guides --remote wiki --recursive --dry-run
+m2h kb delete draft --remote wiki --recursive --dry-run
+m2h kb list --remote wiki --assets --unused
+m2h kb assets upload images/map.png --remote wiki --file map.png --create --dry-run
+m2h kb assets download images/map.png --remote wiki --output copy.png
+m2h kb delete images/map.png --remote wiki --asset --expect "$HASH" --dry-run
+```
+
+目录操作必须先预演，逐项核对变更并传回 `--plan`。发现被排除的文件时停止操作。恢复时按回收站条目处理。附件更新使用 `--expect` 替换 `--create`。下载只能写入新文件。`--unused` 仅表示未发现库内引用，清理前还要确认外部用途。
+
+## 清理快照
+
+先用 `remote status` 核对 `actions`。普通管理权限不含 `purge`。只有用户明确授权永久清理，且已核对范围和备份后，才可执行正式清理。
+
+```bash
+m2h kb purge --remote wiki --revision "$REVISION" --dry-run
+m2h kb purge --remote wiki --trash-only --older-than 720h --dry-run
+m2h kb purge --remote wiki --keep-bytes 104857600 --dry-run
+```
+
+默认只选择历史，`--trash-only` 只选择回收站。按版本、年龄或保留字节数三选一。按容量保留最新快照。确认返回的 `changes` 和 `bytes` 后，去掉 `--dry-run` 并指定 `--plan`。清理后所选快照不可恢复，操作记录和当前文件保留。

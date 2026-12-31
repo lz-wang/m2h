@@ -97,7 +97,10 @@ func serverFlags() []urfavecli.Flag {
 		},
 		modeFlag(),
 		widthFlag(),
-		authFlag(), &urfavecli.StringSliceFlag{Name: "allow-manage", Usage: "allow a trusted account to manage documents (includes write)", Local: true}, &urfavecli.StringSliceFlag{Name: "allow-write", Usage: "allow a trusted account to issue write tokens (repeatable)", Local: true},
+		authFlag(),
+		&urfavecli.StringSliceFlag{Name: "allow-purge", Usage: "allow a manager to issue explicit purge grants", Local: true},
+		&urfavecli.StringSliceFlag{Name: "allow-manage", Usage: "allow a trusted account to manage documents (includes write)", Local: true},
+		&urfavecli.StringSliceFlag{Name: "allow-write", Usage: "allow a trusted account to issue write tokens (repeatable)", Local: true},
 		dataDirFlag(),
 		globFlag(),
 		depthFlag(),
@@ -148,7 +151,7 @@ func serveAction(ctx context.Context, command *urfavecli.Command, ui fs.FS, buil
 	if err != nil {
 		return err
 	}
-	err = runServer(ctx, server.Options{Managers: command.StringSlice("allow-manage"), Writers: command.StringSlice("allow-write"),
+	err = runServer(ctx, server.Options{Purgers: command.StringSlice("allow-purge"), Managers: command.StringSlice("allow-manage"), Writers: command.StringSlice("allow-write"),
 		Inputs:     inputs,
 		BasePath:   command.String("base-path"),
 		Host:       command.String("host"),

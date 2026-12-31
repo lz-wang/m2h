@@ -12,6 +12,8 @@
 
 - `kb write/apply` 支持直接写入和批量预检。`check --remote` 检查远端，`kb rules` 获取维护规范。
 - `--allow-manage` 授权账号管理文档。`kb move/delete` 支持移动、改写引用及软删除。`kb log/restore`、`kb list --trash` 和 `kb read --revision` 支持历史查询及恢复。
+- `kb edit/diff` 支持局部编辑和版本比较。`kb move/delete --recursive` 支持目录操作。`kb list --assets` 和 `kb assets upload/download` 支持附件管理。
+- 长期令牌可限制允许的操作。`--allow-purge` 配合显式授权的令牌允许使用 `kb purge` 清理历史或回收站中的快照。
 
 ### 变更
 

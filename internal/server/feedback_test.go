@@ -75,9 +75,16 @@ func TestFeedbackWorkflow(t *testing.T) {
 	callAgent(t, f, write, "PATCH", url, map[string]string{"status": "wrong"}, 400)
 	callAgent(t, f, write, "PATCH", url, map[string]string{"status": "resolved"}, 409)
 	req := map[string]any{"status": "resolved", "updatedAt": a.UpdatedAt}
-	for range 2 {
-		callAgent(t, f, write, "PATCH", url, req, 200)
+	restricted := func(action string) string {
+		status, tok := (&tokenFixture{f.authedTestServer}).createTokenViaSession(t, f.alice, map[string]any{"kind": "persistent", "name": "limited", "scope": map[string]any{"permission": "write", "resource": all, "actions": []string{action}}})
+		if status != 201 {
+			t.Fatal(status)
+		}
+		return tok.Secret
 	}
+	callAgent(t, f, restricted("update"), "PATCH", url, req, 403)
+	callAgent(t, f, restricted("feedback"), "PATCH", url, req, 200)
+	callAgent(t, f, write, "PATCH", url, req, 200)
 	data = callAgent(t, f, read, "GET", url, nil, 200)
 	if json.Unmarshal(data, &a) != nil || a.Status != "resolved" || a.Comment != "Please review" {
 		t.Fatal(string(data))

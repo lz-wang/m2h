@@ -24,7 +24,7 @@ metadata:
 
 - 安装或更新 Skill 和 CLI、核对版本或遇到参数不兼容时，读[安装与更新](references/installation.md)。
 - 核对本版变化和升级操作时，读[能力变化](references/changes.md)。
-- 直接写入远程文档、获取维护规则、移动、删除、查询历史或恢复内容时，先读[远程维护](references/maintenance.md)。
+- 直接写入远程文档、获取维护规则、局部编辑、移动、删除、管理附件、查询历史、恢复或清理快照时，先读[远程维护](references/maintenance.md)。
 - 查询知识库、分析文档结构和引用影响、配置远程连接、发布文档或处理读者反馈时，读[知识库操作](references/knowledge.md)。
 - 新写、整理素材或改进文章时，读[编写与评审](references/writing.md)。
 - 选择徽章、上标、定义列表、表格、提示块、标签页、快捷键或修订语法时，读[特性选择](references/features.md)。
