@@ -3,12 +3,12 @@ title: 远程维护知识库
 description: 核对权限和原文版本，预演关联修改，验证结果并按需恢复。
 tags: [m2h, 知识库]
 create_date: 2026-12-31
-update_date: 2026-12-31
+update_date: 2027-01-01
 ---
 
 # 远程维护知识库
 
-先读[知识库操作](knowledge.md)配置连接。以下功能需要支持相应命令的 CLI 和服务端。0.35.1 及更早版本不支持。用 `m2h --version --format json` 和 `m2h remote status wiki --format json` 分别核对。
+先读[知识库操作](knowledge.md)配置连接。以下功能要求 CLI 和服务端均为 0.36.0 或更高版本。用 `m2h --version --format json` 和 `m2h remote status wiki --format json` 分别核对。
 
 ## 确认范围
 
