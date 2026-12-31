@@ -157,7 +157,7 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
 
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v7
         with:
           name: web-dist
       - name: Restore the WebUI from this run
@@ -204,15 +204,13 @@ jobs:
 
       - name: Upload archive and checksum to WebDAV
         continue-on-error: true
-        uses: bxb100/action-upload-webdav@v1
-        with:
-          webdav_address: ${{ secrets.WEBDAV_SERVER }}
-          webdav_username: ${{ secrets.WEBDAV_USERNAME }}
-          webdav_password: ${{ secrets.WEBDAV_PASSWORD }}
-          webdav_upload_path: "/Shares/github/${{ github.repository }}/${{ needs.prepare.outputs.version }}"
-          files: |
-            release/m2h_${{ needs.prepare.outputs.version }}_${{ matrix.goos }}_${{ matrix.goarch }}.${{ matrix.archive }}
-            release/m2h_${{ needs.prepare.outputs.version }}_${{ matrix.goos }}_${{ matrix.goarch }}.${{ matrix.archive }}.sha256
+        env:
+          WEBDAV_SERVER: ${{ secrets.WEBDAV_SERVER }}
+          WEBDAV_USERNAME: ${{ secrets.WEBDAV_USERNAME }}
+          WEBDAV_PASSWORD: ${{ secrets.WEBDAV_PASSWORD }}
+          REMOTE_DIR: Shares/github/${{ github.repository }}/${{ needs.prepare.outputs.version }}
+          ARCHIVE: release/m2h_${{ needs.prepare.outputs.version }}_${{ matrix.goos }}_${{ matrix.goarch }}.${{ matrix.archive }}
+        run: python3 .github/scripts/webdav.py "$REMOTE_DIR" "$ARCHIVE" "$ARCHIVE.sha256"
 
       - name: Upload release artifact
         uses: actions/upload-artifact@v6
@@ -262,7 +260,7 @@ jobs:
           echo "archive=m2h_${VERSION}_${GOOS}_${goarch}.${ARCHIVE_EXTENSION}" >> "$GITHUB_OUTPUT"
 
       - name: Download the release archive
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: ${{ steps.package.outputs.artifact }}
           path: smoke-package
@@ -316,7 +314,7 @@ jobs:
           fi
 
       - name: Download release artifacts
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           pattern: m2h-release-*
           path: release-assets
