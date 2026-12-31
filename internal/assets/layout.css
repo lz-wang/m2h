@@ -95,6 +95,57 @@ html[data-width="full"] .markdown-body {
   display: none;
 }
 
+.markdown-body .footnote-ref:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 3px;
+}
+
+.m2h-footnote-tooltip {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  box-sizing: border-box;
+  max-width: min(320px, 100vw - 16px);
+  width: max-content;
+  padding: 9px 13px;
+  border-radius: 7px;
+  background: light-dark(#191919, #fafafa);
+  color: light-dark(#fff, #191919);
+  font: 14px/22px system-ui, sans-serif;
+  box-shadow: 0 4px 14px #1112;
+}
+
+.m2h-footnote-tooltip > div {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.m2h-footnote-tooltip::after {
+  content: "";
+  position: absolute;
+  left: var(--arrow-x);
+  bottom: -5px;
+  width: 11px;
+  height: 11px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 2px;
+}
+
+.m2h-footnote-tooltip.below::after {
+  top: -5px;
+  bottom: auto;
+}
+
+@media print {
+  .m2h-footnote-tooltip {
+    display: none;
+  }
+}
+
 /*
  * Code fences are enhanced at runtime in both the standalone rich-content
  * script and the WebUI: every fenced <pre> is wrapped in an .m2h-code-frame,
