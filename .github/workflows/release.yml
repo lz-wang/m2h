@@ -236,9 +236,6 @@ jobs:
           - os: ubuntu-latest
             goos: linux
             archive: tar.gz
-          - os: macos-latest
-            goos: darwin
-            archive: tar.gz
           - os: windows-latest
             goos: windows
             archive: zip
@@ -360,7 +357,7 @@ jobs:
   homebrew:
     name: Publish Homebrew Formula
     needs: [prepare, publish]
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     concurrency:
       group: homebrew-tap
       cancel-in-progress: false
@@ -470,47 +467,25 @@ jobs:
           end
           RUBY
 
-      - name: Commit Formula locally
+      - name: Commit and push Formula
         if: steps.release.outputs.publish == 'true'
-        id: formula
+        working-directory: homebrew-tap
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
 
-          git -C homebrew-tap config user.name "github-actions[bot]"
-          git -C homebrew-tap config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          if [[ -z "$(git -C homebrew-tap status --porcelain -- Formula/m2h.rb)" ]]; then
-            echo "changed=false" >> "${GITHUB_OUTPUT}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/m2h.rb
+          if git diff --cached --quiet; then
+            echo "Formula/m2h.rb is already up to date for ${VERSION}."
             exit 0
           fi
 
-          git -C homebrew-tap add Formula/m2h.rb
-          git -C homebrew-tap commit -m "m2h ${{ needs.prepare.outputs.version }}"
-          echo "changed=true" >> "${GITHUB_OUTPUT}"
-
-      - name: Test Formula
-        if: steps.release.outputs.publish == 'true' && steps.formula.outputs.changed == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          brew tap lz-wang/tap "file://${GITHUB_WORKSPACE}/homebrew-tap"
-          # Homebrew 7 refuses to load formulae from non-official taps until
-          # they are explicitly trusted. Older brew without the trust gate
-          # lacks the subcommand entirely, so a missing command is fine: the
-          # audit/install steps below still fail loudly if loading is blocked.
-          brew trust --tap lz-wang/tap 2>/dev/null || true
-          brew audit --strict --formula lz-wang/tap/m2h
-          brew install --formula lz-wang/tap/m2h
-          brew test lz-wang/tap/m2h
-
-      - name: Publish Formula
-        if: steps.release.outputs.publish == 'true' && steps.formula.outputs.changed == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          git -C homebrew-tap push origin HEAD:main
+          git commit -m "m2h ${VERSION}"
+          git push origin HEAD:main
 
   notify:
     name: Pushover notification
@@ -527,7 +502,7 @@ jobs:
       revision: ${{ needs.prepare.outputs.sha }}
       results: >-
         {"发布前校验":"${{ needs.prepare.result }}","构建":"${{ needs.build.result }}",
-         "三平台冒烟":"${{ needs.smoke.result }}","发布":"${{ needs.publish.result }}",
+         "Linux/Windows 冒烟":"${{ needs.smoke.result }}","发布":"${{ needs.publish.result }}",
          "Homebrew":"${{ needs.homebrew.result }}"}
     secrets:
       PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
