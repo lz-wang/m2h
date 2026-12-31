@@ -317,7 +317,11 @@ func manageKB(ctx context.Context, c *u.Command) error {
 		}
 	}
 	if q.Action == "inspect" {
-		result["url"] = client.Link(q.Path, "")
+		p, _ := result["publicPath"].(string)
+		if p == "" {
+			p = q.Path
+		}
+		result["url"] = client.Link(p, "")
 	}
 	if q.Action == "apply" && (!q.DryRun && result["verified"] != true || result["dryRun"] != q.DryRun && result["replayed"] != true) {
 		return errors.New("unverified operation response")

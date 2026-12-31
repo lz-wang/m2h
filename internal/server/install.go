@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/lz-wang/m2h/internal/files"
@@ -13,6 +15,34 @@ import (
 	"github.com/lz-wang/m2h/internal/store"
 	library "github.com/lz-wang/m2h/internal/workspace"
 )
+
+// A path grant may have expired or been revoked during upload, including
+// when the original document moved and its path was reused.
+func (h *documentHandler) beginMaintenance(w http.ResponseWriter, r *http.Request, write bool) func() {
+	var lock sync.Locker = &h.publication
+	if !write {
+		lock = h.publication.RLocker()
+	}
+	lock.Lock()
+	if h.needsRecovery.Load() {
+		lock.Unlock()
+		writeJSONError(w, 503, "knowledge base requires recovery")
+		return nil
+	}
+	if record, ok := r.Context().Value(tokenRecordContextKey{}).(store.TokenRecord); ok {
+		current, err := h.auth.dataStore.FindTokenByHash(r.Context(), record.SecretHash)
+		if err != nil || current.ID != record.ID {
+			lock.Unlock()
+			if err != nil && !errors.Is(err, store.ErrTokenNotFound) {
+				writeJSONError(w, 500, "validate credential")
+			} else {
+				writeUnauthorized(w, r.URL.Path)
+			}
+			return nil
+		}
+	}
+	return lock.Unlock
+}
 
 func fileHash(data []byte) string {
 	if data == nil {

@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -187,8 +186,7 @@ func (h *documentHandler) purgeKB(w http.ResponseWriter, r *http.Request, root w
 			selected = append(selected, c)
 		}
 	}
-	encoded, _ := json.Marshal(selected)
-	plan := fileHash(encoded)
+	plan := changePlan(root.identity, q.Action, false, selected)
 	if q.Plan != "" && q.Plan != plan {
 		writeJSONError(w, 409, "purge selection changed")
 		return

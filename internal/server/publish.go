@@ -33,6 +33,11 @@ func (h *documentHandler) servePublish(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, 400, "invalid publication manifest")
 		return
 	}
+	unlock := h.beginMaintenance(w, r, batch.Apply)
+	if unlock == nil {
+		return
+	}
+	defer unlock()
 	root, found := h.workspace.rootByIdentity(batch.RootID)
 	if !found || root.scope.isSingleFile() || scope.Resource.Type != auth.ResourceAllPublished && scope.Resource.RootID != root.identity {
 		writeJSONError(w, 403, "directory root required")
@@ -56,7 +61,7 @@ func (h *documentHandler) servePublish(w http.ResponseWriter, r *http.Request) {
 	var existingReferences map[string]bool
 	result := publish.Result{RootID: batch.RootID, DryRun: !batch.Apply}
 	op := store.Operation{Root: root.identity, Actor: principalFromRequest(r).ID}
-	var total int
+	var total, originals int
 	for _, f := range batch.Files {
 		if r.Context().Err() != nil {
 			return
@@ -133,7 +138,8 @@ func (h *documentHandler) servePublish(w http.ResponseWriter, r *http.Request) {
 		}
 		if change.Action != "unchanged" {
 			total += len(f.Data)
-			if total > publish.Limit || library.Hash(f.Data) != f.Hash {
+			originals += len(data)
+			if total+originals > 2*publish.Limit || total > publish.Limit || library.Hash(f.Data) != f.Hash {
 				writeJSONError(w, 400, "invalid publication data")
 				return
 			}

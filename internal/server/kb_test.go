@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lz-wang/m2h/internal/check"
 	"github.com/lz-wang/m2h/internal/files"
 	"github.com/lz-wang/m2h/internal/kb"
 	"github.com/lz-wang/m2h/internal/store"
@@ -17,6 +19,8 @@ import (
 )
 
 type kbResponse struct {
+	Incoming   []check.Edge      `json:"incoming"`
+	PublicPath string            `json:"publicPath"`
 	HTML       string            `json:"html"`
 	Title      string            `json:"title"`
 	Operation  store.Operation   `json:"operation"`
@@ -70,6 +74,12 @@ func TestKBManagement(t *testing.T) {
 	run(kb.Request{Action: "inspect", Path: "guide.md"}, 200)
 	run(kb.Request{Action: "inspect"}, 400)
 	run(kb.Request{Action: "inspect", Path: "missing.md"}, 404)
+	writeTestFile(t, filepath.Join(f.docsDir, "invalid.md"), "---\ntitle: [\n---\n")
+	run(kb.Request{Action: "inspect", Path: "invalid.md"}, 400)
+	writeTestFile(t, filepath.Join(f.docsDir, "invalid.md"), "\xff")
+	run(kb.Request{Action: "current", Path: "invalid.md"}, 400)
+	writeTestFile(t, filepath.Join(f.docsDir, "invalid.md"), "# valid")
+	run(kb.Request{Action: "rules", Path: "missing"}, 404)
 	kbCall(t, f, doc, kb.Request{Action: "log"}, 403)
 	kbCall(t, f, rw, kb.Request{Action: "trash"}, 403)
 	a := "# A\n\n[B](b.md)\n"
@@ -87,6 +97,9 @@ func TestKBManagement(t *testing.T) {
 	q.Plan = library.Hash(nil)
 	run(q, 409)
 	q.Plan = preview.Plan
+	q.Strict = true
+	run(q, 409)
+	q.Strict = false
 	created := kbCall(t, f, rw, q, 200)
 	if !created.Verified || !kbCall(t, f, rw, q, 200).Replayed {
 		t.Fatal(created)
@@ -94,7 +107,9 @@ func TestKBManagement(t *testing.T) {
 	rev := created.Operation.Changes[0].Revision
 	q.Changes[0].Content = textPointer("changed")
 	run(q, 409)
-	run(kb.Request{Action: "inspect", Path: "a.md"}, 200)
+	if v := run(kb.Request{Action: "inspect", Path: "a.md"}, 200); v.PublicPath != "a.md" || len(v.Incoming) != 1 || v.Incoming[0].From != "b.md" {
+		t.Fatal(v)
+	}
 	if v := run(kb.Request{Action: "revision", Path: "a.md", Revision: rev}, 200); v.Content != a {
 		t.Fatal(v)
 	}
@@ -226,4 +241,57 @@ func TestKBDraft(t *testing.T) {
 	kbCall(t, f, mgr, q, 422)
 	q.Content = nil
 	kbCall(t, f, mgr, q, 400)
+}
+
+func TestKBRechecksGrantAfterUpload(t *testing.T) {
+	f, manager := kbFixture(t)
+	token := issue(t, f, "write", map[string]any{"type": "document", "rootId": f.document.Ref.RootID, "path": "guide.md"}, 201)
+	data, e := os.ReadFile(filepath.Join(f.docsDir, "guide.md"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	reader, pipe := io.Pipe()
+	defer pipe.Close()
+	req := httptest.NewRequest("POST", "/api/kb", reader)
+	req.Header.Set("Authorization", "Bearer "+token)
+	done := make(chan int, 1)
+	go func() {
+		defer reader.Close()
+		w := httptest.NewRecorder()
+		f.server.Config.Handler.ServeHTTP(w, req)
+		done <- w.Code
+	}()
+	body, _ := json.Marshal(kb.Request{Action: "apply", Changes: []kb.Input{{Action: "update", Path: "guide.md", Content: textPointer("stale"), Expect: f.document.Hash}}})
+	if _, err := pipe.Write(body[:1]); err != nil {
+		t.Fatal(err)
+	}
+	// Start a real move while the upload is still incomplete.
+	move, _ := json.Marshal(kb.Request{Action: "apply", Changes: []kb.Input{{Action: "move", Path: "guide.md", To: "moved.md", Expect: f.document.Hash}}})
+	completed := make(chan int, 1)
+	go func() {
+		r := httptest.NewRequest("POST", "/api/kb", strings.NewReader(string(move)))
+		r.Header.Set("Authorization", "Bearer "+manager)
+		w := httptest.NewRecorder()
+		f.server.Config.Handler.ServeHTTP(w, r)
+		completed <- w.Code
+	}()
+	select {
+	case status := <-completed:
+		if status != 200 {
+			t.Fatal(status)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("slow upload blocked other requests")
+	}
+	kbCall(t, f, manager, kb.Request{Action: "apply", Changes: []kb.Input{{Action: "create", Path: "guide.md", Content: textPointer(string(data))}}}, 200)
+	if _, err := pipe.Write(body[1:]); err != nil {
+		t.Fatal(err)
+	}
+	pipe.Close()
+	if status := <-done; status != 401 {
+		t.Fatal("reused stale path grant", status)
+	}
+	if got, err := os.ReadFile(filepath.Join(f.docsDir, "guide.md")); err != nil || fileHash(got) != f.document.Hash {
+		t.Fatal("changed replacement document", err)
+	}
 }

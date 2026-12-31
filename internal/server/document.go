@@ -259,12 +259,10 @@ func (handler *documentHandler) routes(logger io.Writer) http.Handler {
 	if handler.auth != nil {
 		protected := handler.auth.sessions.LoadAndSave(handler.authenticate(mux))
 		chain = http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-			// Cover authorization, reads and grant creation with the same lock as
-			// lifecycle changes so a path grant cannot escape revocation.
-			if request.URL.Path == "/api/publish" || request.URL.Path == "/api/kb" {
-				handler.publication.Lock()
-				defer handler.publication.Unlock()
-			} else {
+			// Maintenance handlers wait for the request body before locking and
+			// recheck the grant inside that lock. Other readers and grant creation
+			// must see a single committed version throughout authorization.
+			if request.URL.Path != "/api/publish" && request.URL.Path != "/api/kb" {
 				handler.publication.RLock()
 				defer handler.publication.RUnlock()
 			}

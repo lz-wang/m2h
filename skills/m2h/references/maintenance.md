@@ -28,7 +28,9 @@ m2h kb write new.md --remote wiki --stdin --create --dry-run < new.md
 m2h check --remote wiki --strict --format json
 ```
 
-从已审阅的完整原文取得 `hash`。创建只用 `--create`。更新必须提供 `--expect`。先核对 `operation.changes` 中每个路径和 Hash。获得授权后去掉 `--dry-run`，带上 `--plan "$PLAN"` 绑定预演结果。使用唯一的 `--id` 可以在网络中断后重发同一请求。只有完全相同的正式请求才能复用此 ID。
+`kb inspect --related` 同时返回直接引用、受影响的文档、标注数及可用的版本号。多根部署用 `publicPath` 访问阅读页。
+
+从已审阅的完整原文取得 `hash`。创建只用 `--create`。更新必须提供 `--expect`。先核对 `operation.changes` 中每个路径和 Hash。获得授权后去掉 `--dry-run`，带上 `--plan "$PLAN"` 绑定预演结果。执行时保持原文档根和 `--strict` 设置。使用唯一的 `--id` 可以在网络中断后重发同一请求。只有完全相同的正式请求才能复用此 ID。
 
 核对 `verified`、`operation.id` 和写入后的原文。若返回 `replayed`，另读当前内容，确认没有后续变更。退出码 5 表示冲突。重新读取并比较，禁止直接换用最新 Hash 覆盖。
 
