@@ -48,13 +48,14 @@ const (
 // the authenticator behind the mode, the scs session manager backed by
 // SQLite, the login limiter, and the trusted public origin.
 type authStack struct {
-	writers       []string
-	mode          auth.Mode
-	authenticator auth.Authenticator
-	sessions      *scs.SessionManager
-	sessionStore  *auth.SQLiteSessionStore
-	limiter       *auth.LoginLimiter
-	loginGate     *loginGate
+	writers, managers []string
+	dataDir           string
+	mode              auth.Mode
+	authenticator     auth.Authenticator
+	sessions          *scs.SessionManager
+	sessionStore      *auth.SQLiteSessionStore
+	limiter           *auth.LoginLimiter
+	loginGate         *loginGate
 	// authorizer re-validates previously issued credentials — sessions
 	// and API tokens — against the current configuration on every
 	// request, so removing an account retires its outstanding
@@ -209,6 +210,7 @@ type loginRequest struct {
 
 // principalResponse is the JSON body of /api/auth/me and login success.
 type principalResponse struct {
+	CanManage   bool   `json:"canManage,omitempty"`
 	CanWrite    bool   `json:"canWrite,omitempty"`
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
@@ -266,7 +268,7 @@ func (handler *documentHandler) serveLogin(response http.ResponseWriter, request
 	stack.sessions.Put(request.Context(), sessionDisplayName, identity.DisplayName)
 	stack.sessions.Put(request.Context(), sessionProvider, identity.Provider)
 
-	writeJSON(response, http.StatusOK, principalResponse{CanWrite: slices.Contains(handler.auth.writers, identity.Username),
+	writeJSON(response, http.StatusOK, principalResponse{CanManage: slices.Contains(handler.auth.managers, identity.Username), CanWrite: slices.Contains(handler.auth.writers, identity.Username),
 		Username:    identity.Username,
 		DisplayName: identity.DisplayName,
 		Provider:    identity.Provider,
@@ -306,7 +308,7 @@ func (handler *documentHandler) serveAuthMe(response http.ResponseWriter, reques
 		writeJSONError(response, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	writeJSON(response, http.StatusOK, principalResponse{CanWrite: slices.Contains(handler.auth.writers, identity.Username),
+	writeJSON(response, http.StatusOK, principalResponse{CanManage: slices.Contains(handler.auth.managers, identity.Username), CanWrite: slices.Contains(handler.auth.writers, identity.Username),
 		Username:    identity.Username,
 		DisplayName: identity.DisplayName,
 		Provider:    identity.Provider,
@@ -427,10 +429,16 @@ func (h *documentHandler) serveCapabilities(w http.ResponseWriter, r *http.Reque
 				directory = directory || !root.scope.isSingleFile()
 			}
 			result["roots"] = roots
+			if directory && scope.Resource.Type != auth.ResourceDocument {
+				features = append(features, "check", "log", "rules")
+				if scope.Allows(auth.PermissionManage) {
+					features = append(features, "move", "delete", "restore", "trash")
+				}
+			}
 			if scope.Allows(auth.PermissionWrite) {
 				features = append(features, "resolve")
 				if directory {
-					features = append(features, "publish")
+					features = append(features, "publish", "write", "apply")
 				}
 			}
 		}

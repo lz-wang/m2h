@@ -236,6 +236,7 @@ export type AuthMode = "none" | "local" | "ldap";
 
 export interface AuthIdentity {
   canWrite?: boolean;
+  canManage?: boolean;
   username: string;
   displayName: string;
   provider: string;
@@ -275,6 +276,7 @@ function parseIdentity(payload: unknown): AuthIdentity {
   }
   return {
     username: payload.username,
+    ...(payload.canManage === true ? { canManage: true } : {}),
     ...(payload.canWrite === true ? { canWrite: true } : {}),
     displayName: payload.displayName,
     provider: payload.provider,
@@ -551,7 +553,7 @@ export async function reanchorAnnotation(
 
 // API token wire types.
 export interface TokenScopeData {
-  permission: "read" | "write";
+  permission: "read" | "write" | "manage";
   resource: {
     type: "all_published" | "root" | "document";
     rootId?: string;
@@ -582,7 +584,9 @@ function parseTokenItem(value: unknown): TokenItem {
     typeof value.expiresAt !== "number" ||
     typeof value.lastUsedAt !== "number" ||
     !isRecord(value.scope) ||
-    (value.scope.permission !== "read" && value.scope.permission !== "write") ||
+    (value.scope.permission !== "read" &&
+      value.scope.permission !== "write" &&
+      value.scope.permission !== "manage") ||
     !isRecord(value.scope.resource)
   ) {
     throw new Error("令牌响应格式无效");

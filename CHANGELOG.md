@@ -8,6 +8,11 @@
 
 ## [Unreleased]
 
+### 新增
+
+- `kb write/apply` 支持直接写入和批量预检。`check --remote` 检查远端，`kb rules` 获取维护规范。
+- `--allow-manage` 授权账号管理文档。`kb move/delete` 支持移动、改写引用及软删除。`kb log/restore`、`kb list --trash` 和 `kb read --revision` 支持历史查询及恢复。
+
 ### 变更
 
 - `publish --dry-run` 将变更内容发到服务端预检。正式发布先记录原文，再安装并校验整批内容。认证数据库升级到 v9，升级前备份数据库和文档。

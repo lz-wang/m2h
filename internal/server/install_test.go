@@ -75,3 +75,28 @@ func TestInterruptedBatchRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestInstallRollsBackAfterPartialWrite(t *testing.T) {
+	f := newAnnotationFixture(t)
+	root, err := os.OpenRoot(f.docsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	h := &documentHandler{auth: f.stack}
+	h.search = newSearchIndex(h, nil)
+	data := []byte("new")
+	op := store.Operation{Root: f.document.Ref.RootID, Actor: "test", Changes: []store.Change{
+		{Action: "create", Path: "created.md", Mode: 0600, Hash: fileHash(data), Content: data},
+		{Action: "create", Path: "bad.md", Mode: 0600, Hash: fileHash(data), Content: []byte("mismatch")},
+	}}
+	if err = h.install(t.Context(), root, &op, "", ""); err == nil || op.State != "rolled_back" || h.needsRecovery.Load() {
+		t.Fatal(err, op)
+	}
+	if _, err = root.Stat("created.md"); !os.IsNotExist(err) {
+		t.Fatal("partial batch on disk", err)
+	}
+	if err = replaceChecked(root, "../outside.md", "", "", nil, 0); err == nil {
+		t.Fatal("outside root")
+	}
+}
