@@ -54,7 +54,7 @@ interface DocumentTreeProps {
   rootLabel?: string;
   // Reports context-menu copy outcomes to the app-level status line, shared
   // with the toolbar share menu.
-  onCopyStatus?(this: void, message: string): void;
+  onCopyStatus?(this: void, message: string, failedLink?: string): void;
   searching?: boolean;
   // False while the sidebar is collapsed offcanvas: geometry measured there is
   // meaningless, so the reveal waits until the tree becomes visible again.
@@ -513,10 +513,11 @@ function DirectoryItem({
 function copyWithStatus(
   value: string,
   success: string,
-  onCopyStatus?: (message: string) => void,
+  onCopyStatus?: DocumentTreeProps["onCopyStatus"],
 ): void {
   void copyText(value).then((copied) => {
-    onCopyStatus?.(copied ? success : "复制失败");
+    if (copied) onCopyStatus?.(success);
+    else onCopyStatus?.("复制失败", value);
   });
 }
 

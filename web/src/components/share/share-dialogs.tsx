@@ -41,6 +41,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { ManualCopyDialog } from "../manual-copy-dialog";
 
 export interface ShareTarget {
   documentRef: DocumentRef;
@@ -171,7 +172,7 @@ function ShareActions({
 function ShareCopyButton({ url }: { url: string }) {
   const [copyState, setCopyState] = useState<"success" | "error" | null>(null);
   useEffect(() => {
-    if (copyState === null) return;
+    if (copyState !== "success") return;
     const timer = window.setTimeout(() => setCopyState(null), 2_000);
     return () => window.clearTimeout(timer);
   }, [copyState]);
@@ -182,37 +183,40 @@ function ShareCopyButton({ url }: { url: string }) {
         ? CircleAlert
         : Copy;
   return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      className="shrink-0"
-      aria-label={
-        copyState === "success"
-          ? "分享链接已复制"
-          : copyState === "error"
-            ? "复制分享链接失败，请重试"
-            : "复制分享链接"
-      }
-      title={copyState === "error" ? "复制失败，请重试" : "复制分享链接"}
-      data-copy-state={copyState ?? undefined}
-      onClick={() => {
-        setCopyState(null);
-        void copyText(url).then((copied) =>
-          setCopyState(copied ? "success" : "error"),
-        );
-      }}
-    >
-      <CopyIcon
-        aria-hidden="true"
-        className={
-          copyState === "success"
-            ? "text-[color:var(--m2h-copy-success)]"
-            : copyState === "error"
-              ? "text-[color:var(--m2h-copy-danger)]"
-              : undefined
-        }
-      />
-    </Button>
+    <>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="shrink-0"
+        aria-label={copyState === "success" ? "分享链接已复制" : "复制分享链接"}
+        title="复制分享链接"
+        data-copy-state={copyState ?? undefined}
+        onClick={() => {
+          setCopyState(null);
+          void copyText(url).then((copied) =>
+            setCopyState(copied ? "success" : "error"),
+          );
+        }}
+      >
+        <CopyIcon
+          aria-hidden="true"
+          className={
+            copyState === "success"
+              ? "text-[color:var(--m2h-copy-success)]"
+              : copyState === "error"
+                ? "text-[color:var(--m2h-copy-danger)]"
+                : undefined
+          }
+        />
+      </Button>
+      {copyState === "error" ? (
+        <ManualCopyDialog
+          label="分享链接"
+          value={url}
+          onClose={() => setCopyState(null)}
+        />
+      ) : null}
+    </>
   );
 }
 

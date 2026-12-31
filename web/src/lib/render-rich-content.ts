@@ -110,6 +110,7 @@ export interface RichContentOptions {
   signal?: AbortSignal;
   isCurrent?: () => boolean;
   onVisualError?: (message: string) => void;
+  onManualCopy?: (value: string) => void;
 }
 
 export async function renderRichContent(
@@ -119,7 +120,7 @@ export async function renderRichContent(
   const { printing, isCurrent, onVisualError } = options;
   if (!printing) {
     addHeadingPermalinks(root);
-    addCodeCopyButtons(root);
+    addCodeCopyButtons(root, options.onManualCopy);
     addCodeLineNumbers(root);
     addCollapsibleCodeBlocks(root);
     addImageEnhancements(root);
@@ -333,7 +334,10 @@ function ensureCodeFrame(pre: HTMLPreElement): HTMLDivElement {
   return frame;
 }
 
-function addCodeCopyButtons(root: HTMLElement): void {
+function addCodeCopyButtons(
+  root: HTMLElement,
+  onManualCopy?: (value: string) => void,
+): void {
   for (const pre of root.querySelectorAll<HTMLPreElement>("pre")) {
     const code = directCodeChild(pre);
     // Rich-visual blocks are skipped: their pass replaces the <pre> with a
@@ -355,8 +359,10 @@ function addCodeCopyButtons(root: HTMLElement): void {
     button.setAttribute("aria-label", "复制代码");
     button.title = "复制代码";
     button.addEventListener("click", () => {
-      void copyText(code.textContent ?? "").then((copied) => {
+      const value = code.textContent ?? "";
+      void copyText(value).then((copied) => {
         setCopyStatus(button, copied);
+        if (!copied) onManualCopy?.(value);
       });
     });
     frame.append(button);

@@ -293,6 +293,27 @@ test("right-clicking same-named files copies each root's own addresses", async (
   await expect(page.locator(".markdown-body h1")).toHaveText("Root A Readme");
 });
 
+test("failed context-menu copy offers the exact cross-root link", async ({
+  page,
+}) => {
+  await openWorkspace(page, "/doc/r0/README.md");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+    document.execCommand = () => false;
+  });
+  await page.getByRole("button", { name: "root-b" }).click();
+  await page
+    .getByRole("button", { name: "README.md，r1/README.md" })
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "复制 Markdown 链接" }).click();
+  const field = page.getByRole("textbox", { name: "文档链接" });
+  await expect(field).toHaveValue(`${baseURL}/raw/r1/README.md`);
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(field).toBeHidden();
+  await expect(page).toHaveURL(`${baseURL}/doc/r0/README.md`);
+});
+
 test("context-menu open-in-new-tab really opens a popup with the document", async ({
   page,
   context,

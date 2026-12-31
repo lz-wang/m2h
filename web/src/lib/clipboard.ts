@@ -1,34 +1,80 @@
-// Shared clipboard write helper.
-//
-// m2h previews are typically served over plain HTTP (http://127.0.0.1:8793 or
-// http://192.168.x.x:port on a LAN), which is not a secure context: the async
-// Clipboard API is unavailable there, and document.execCommand("copy") invoked
-// inside a user gesture remains the browser-compatible fallback. Every copy
-// surface — code-block buttons, the share menu, sidebar context menus — goes
-// through this one helper so none of them regresses to a
-// clipboard.writeText-only implementation.
+// The async API is normally available on HTTPS and loopback origins. LAN
+// previews over plain HTTP need the synchronous fallback in the user gesture.
 export async function copyText(value: string): Promise<boolean> {
-  // navigator.clipboard is deliberately only attempted in a secure context.
   if (window.isSecureContext) {
     try {
-      await navigator.clipboard.writeText(value);
-      return true;
+      if (typeof navigator.clipboard?.writeText === "function") {
+        await navigator.clipboard.writeText(value);
+        return true;
+      }
     } catch {
-      // Fall through when clipboard permission is unavailable or denied.
+      // Permissions can change or the browser can reject a particular write.
     }
   }
 
+  const active = document.activeElement;
+  const input =
+    active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement
+      ? active
+      : null;
+  const start = input?.selectionStart;
+  const end = input?.selectionEnd;
+  const direction = input?.selectionDirection;
+  const selection = window.getSelection();
+  const ranges = selection
+    ? Array.from({ length: selection.rangeCount }, (_, index) =>
+        selection.getRangeAt(index).cloneRange(),
+      )
+    : [];
+  const backward =
+    ranges.length === 1 &&
+    selection?.anchorNode === ranges[0].endContainer &&
+    selection.anchorOffset === ranges[0].endOffset;
+
+  // Keep the temporary control inside a modal's focus trap.
+  const host =
+    active?.closest('dialog[open], [role="dialog"], [role="alertdialog"]') ??
+    document.body;
   const textarea = document.createElement("textarea");
   textarea.value = value;
+  textarea.readOnly = true;
+  textarea.tabIndex = -1;
   textarea.setAttribute("aria-hidden", "true");
   textarea.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
-  document.body.append(textarea);
-  textarea.select();
   try {
-    return document.execCommand("copy");
+    host.append(textarea);
+    textarea.focus({ preventScroll: true });
+    textarea.select();
+    if (
+      document.activeElement !== textarea ||
+      textarea.selectionStart !== 0 ||
+      textarea.selectionEnd !== textarea.value.length
+    )
+      return false;
+    return document.execCommand("copy") === true;
   } catch {
     return false;
   } finally {
     textarea.remove();
+    if (active instanceof HTMLElement && active.isConnected) {
+      active.focus({ preventScroll: true });
+    }
+    if (selection) {
+      selection.removeAllRanges();
+      if (backward && typeof selection.setBaseAndExtent === "function") {
+        const range = ranges[0];
+        selection.setBaseAndExtent(
+          range.endContainer,
+          range.endOffset,
+          range.startContainer,
+          range.startOffset,
+        );
+      } else {
+        for (const range of ranges) selection.addRange(range);
+      }
+    }
+    if (input?.isConnected && start != null && end != null) {
+      input.setSelectionRange(start, end, direction ?? undefined);
+    }
   }
 }

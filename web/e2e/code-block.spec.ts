@@ -226,6 +226,33 @@ test("numbers code lines in a gutter that stays pinned while scrolling", async (
   ).toBe("0px");
 });
 
+test("manual copy exposes every line of a collapsed code block after both writes fail", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async () => {
+          throw new DOMException("denied", "NotAllowedError");
+        },
+      },
+    });
+    document.execCommand = () => false;
+  });
+  await page.goto("/doc/long-code.md");
+  const block = page.locator('.m2h-code-block[data-line-count="120"]');
+  const original = await block.locator("pre > code").textContent();
+  await block.getByRole("button", { name: "复制代码" }).click();
+  const dialog = page.getByRole("dialog", { name: "复制代码" });
+  await expect(dialog).toContainText("自动复制失败");
+  const field = dialog.getByRole("textbox", { name: "代码" });
+  expect(await field.inputValue()).toBe(original);
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(block).toHaveAttribute("data-collapsed", "true");
+});
+
 test("pins the copy control to the frame while code scrolls sideways", async ({
   page,
 }) => {
