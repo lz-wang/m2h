@@ -73,12 +73,18 @@ list_documents()          → GET /api/files
 ## 边界与限制
 
 - 第一版不提供 MCP Server、Embedding、向量数据库或独立 RAG 服务。
-- 令牌由服务端签发。`POST /api/tokens` 的 `scope.permission` 只接受 `read` 或 `write`。升级前创建的令牌需重新签发。所有令牌均不能管理凭据或登录。
+- 令牌由服务端签发。`POST /api/tokens` 的 `scope.permission` 接受 `read`、`write` 或 `manage`。升级前创建的令牌需重新签发。所有令牌均不能管理凭据或登录。
 - 长期 `read` 令牌允许读取范围内的文档、标注和附件。单篇授权只包含该文档直接引用的附件。`write` 还允许更新反馈状态和发布内容。仅信任的账号可使用该权限。
 - 临时 Token 最长有效 24 小时。长期 Token 可设置有效期或选择永久有效。撤销立即生效；明文只在创建时展示一次。
 - `POST /api/tokens` 的长期 Token 可使用 `permanent: true` 创建永久凭证，不能同时提供 `expiresInDays`；响应中 `expiresAt: 0` 表示永久有效。默认有效期仍为 180 天。
 - 临时 Token 仅支持单篇文档的 `read` 权限。令牌列表只显示未过期且未撤销的 Token；过期超过 7 天的临时 Token 和撤销超过 7 天的 Token 会定期清理。
 - 反向代理部署下请使用对外地址；`Authorization` 头不要放进 URL 查询参数。
+
+## 远程维护
+
+使用开发版 CLI 与服务端。详见[远程维护命令](../../skills/m2h/references/maintenance.md)。`POST /api/kb` 接受 JSON。传入 `action` 和可选的持久 `rootId`。读操作支持 `rules`、`check`、`inspect`、`log`、`revision` 和 `trash`。路径参数为 `path`。单篇令牌只能在指定路径执行授权的写入。临时令牌不能访问此接口。
+
+写入使用 `action: "apply"` 和 `changes` 数组。可选 `dryRun`、`strict`、`id`、`plan`。服务端按最终目录状态检查受影响文档。错误阻止写入，`strict` 同时阻止警告。预演返回变更摘要和 `plan`。正式执行检查版本，返回 `operation` 和 `verified`。同一根、同一账号的请求 ID 必须唯一。预演不创建版本。多文件操作不对外部文件系统读取提供事务隔离。
 
 ## 增量发布
 

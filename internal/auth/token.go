@@ -22,8 +22,9 @@ const (
 
 // Write includes all read access within the same resource.
 const (
-	PermissionRead  = "read"
-	PermissionWrite = "write"
+	PermissionRead   = "read"
+	PermissionWrite  = "write"
+	PermissionManage = "manage"
 )
 
 // Resource types scope a token's reach: every published document, one
@@ -69,8 +70,8 @@ func ParseTokenScope(payload []byte) (TokenScope, error) {
 }
 
 func (scope TokenScope) Validate() error {
-	if scope.Permission != PermissionRead && scope.Permission != PermissionWrite {
-		return fmt.Errorf("%w: choose read or write", ErrInvalidScope)
+	if scope.Permission != PermissionRead && scope.Permission != PermissionWrite && scope.Permission != PermissionManage {
+		return fmt.Errorf("%w: choose read, write or manage", ErrInvalidScope)
 	}
 	switch scope.Resource.Type {
 	case ResourceAllPublished:
@@ -82,6 +83,9 @@ func (scope TokenScope) Validate() error {
 			return fmt.Errorf("%w: root scope requires rootId", ErrInvalidScope)
 		}
 	case ResourceDocument:
+		if scope.Permission == PermissionManage {
+			return fmt.Errorf("%w: management requires a directory root", ErrInvalidScope)
+		}
 		if scope.Resource.RootID == "" || scope.Resource.Path == "" {
 			return fmt.Errorf("%w: document scope requires rootId and path", ErrInvalidScope)
 		}
@@ -95,9 +99,11 @@ func (scope TokenScope) Validate() error {
 func (scope TokenScope) Allows(permission string) bool {
 	switch permission {
 	case PermissionRead:
-		return scope.Permission == PermissionRead || scope.Permission == PermissionWrite
+		return scope.Permission == PermissionRead || scope.Allows(PermissionWrite)
 	case PermissionWrite:
-		return scope.Permission == PermissionWrite
+		return scope.Permission == PermissionWrite || scope.Permission == PermissionManage
+	case PermissionManage:
+		return scope.Permission == PermissionManage
 	default:
 		return false
 	}

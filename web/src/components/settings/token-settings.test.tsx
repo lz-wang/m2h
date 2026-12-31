@@ -39,7 +39,7 @@ beforeEach(() => {
   fetchMock.mockReset();
 });
 
-async function openDialog(canWrite = false) {
+async function openDialog(canWrite = false, canManage = false) {
   function Harness() {
     const [open, setOpen] = useState(false);
     return (
@@ -49,6 +49,7 @@ async function openDialog(canWrite = false) {
         </button>
         <ManagementDialog
           canWrite={canWrite}
+          canManage={canManage}
           reader={{
             mode: "auto",
             width: "standard",
@@ -70,6 +71,22 @@ async function openDialog(canWrite = false) {
 }
 
 describe("TokenSettings", () => {
+  it("recognizes management credentials", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        tokens: [
+          tokenPayload({
+            scope: {
+              permission: "manage",
+              resource: { type: "all_published" },
+            },
+          }),
+        ],
+      }),
+    );
+    await openDialog(true, true);
+    expect(await screen.findByText("管理")).toBeTruthy();
+  });
   it("lists tokens with scope and last-used metadata", async () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse({ tokens: [tokenPayload({ lastUsedAt: 1760000000000 })] }),

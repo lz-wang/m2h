@@ -14,7 +14,7 @@ func checkCommand() *urfavecli.Command {
 	return &urfavecli.Command{
 		Name:         "check",
 		Usage:        "check Markdown documents for problems",
-		ArgsUsage:    "<file|directory>",
+		ArgsUsage:    "[file|directory]",
 		Flags:        checkFlags(),
 		Action:       checkAction,
 		OnUsageError: normalizeUsageError,
@@ -28,7 +28,7 @@ func checkCommand() *urfavecli.Command {
 // defaults, widened by --enable and narrowed by --disable (which wins).
 func checkFlags() []urfavecli.Flag {
 	return []urfavecli.Flag{
-		globFlag(), depthFlag(), formatFlag(),
+		globFlag(), depthFlag(), formatFlag(), str("remote", "check a remote directory"), str("root-id", "persistent remote root ID"),
 		&urfavecli.BoolFlag{Name: "strict", Usage: "treat warnings as failures", Local: true},
 		&urfavecli.StringSliceFlag{
 			Name:  "enable",
@@ -61,6 +61,12 @@ func IsCheckFailure(err error) bool {
 func checkAction(ctx context.Context, command *urfavecli.Command) error {
 	if command.Args().Len() == 0 && command.NumFlags() == 0 {
 		return urfavecli.ShowCommandHelp(ctx, command.Root(), command.Name)
+	}
+	if command.IsSet("remote") {
+		return remoteCheck(ctx, command)
+	}
+	if command.IsSet("root-id") {
+		return errors.New("--root-id requires --remote")
 	}
 	if command.IsSet("explain") || command.Bool("list-rules") {
 		if command.Args().Len() != 0 || command.IsSet("explain") && (command.Bool("list-rules") || command.String("explain") == "") {

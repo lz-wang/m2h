@@ -148,6 +148,10 @@ func (handler *documentHandler) serveCreateToken(response http.ResponseWriter, r
 		writeJSONError(response, http.StatusBadRequest, "temporary and version-bound tokens require one read-only document")
 		return
 	}
+	if scope.Allows(auth.PermissionManage) && !slices.Contains(handler.auth.managers, identity.Username) {
+		writeJSONError(response, 403, "management disabled")
+		return
+	}
 	if scope.Allows(auth.PermissionWrite) && !slices.Contains(handler.auth.writers, identity.Username) {
 		writeJSONError(response, 403, "write access is disabled for this account")
 		return
@@ -295,6 +299,10 @@ func (handler *documentHandler) authorizeBearer(response http.ResponseWriter, re
 	}
 
 	path := request.URL.Path
+	if scope.Allows(auth.PermissionManage) && !slices.Contains(handler.auth.managers, record.OwnerName) {
+		writeJSONError(response, 403, "management disabled")
+		return
+	}
 	if scope.Allows(auth.PermissionWrite) && !slices.Contains(handler.auth.writers, record.OwnerName) {
 		writeJSONError(response, 403, "write access is disabled for this account")
 		return
@@ -362,6 +370,8 @@ func (handler *documentHandler) enforceTokenScope(
 		}
 	}
 	switch {
+	case path == "/api/kb":
+		return nil
 	case path == "/api/publish":
 		if scope.Allows(auth.PermissionWrite) {
 			return nil

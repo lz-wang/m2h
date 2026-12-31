@@ -1400,6 +1400,7 @@ function Reader({
               {authIdentity != null ? (
                 <ManagementDialog
                   canWrite={authIdentity.canWrite === true}
+                  canManage={authIdentity.canManage === true}
                   open={managementOpen}
                   onOpenChange={setManagementOpen}
                   reader={preview}

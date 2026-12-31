@@ -49,8 +49,11 @@ interface RootOption {
 // is the honest flow.
 export function TokenSettings({
   canWrite = false,
-}: { canWrite?: boolean } = {}) {
-  const [permission, setPermission] = useState<"read" | "write">("read");
+  canManage = false,
+}: { canWrite?: boolean; canManage?: boolean } = {}) {
+  const [permission, setPermission] = useState<"read" | "write" | "manage">(
+    "read",
+  );
   const [tokens, setTokens] = useState<TokenItem[]>([]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -364,7 +367,11 @@ export function TokenSettings({
                   <td className="px-3 py-3">
                     <span>{describeScope(token)}</span>
                     <span className="ml-2 text-xs text-muted-foreground">
-                      {token.scope.permission === "write" ? "读写" : "只读"}
+                      {token.scope.permission === "manage"
+                        ? "管理"
+                        : token.scope.permission === "write"
+                          ? "读写"
+                          : "只读"}
                     </span>
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap">
@@ -478,11 +485,18 @@ export function TokenSettings({
                     value={permission}
                     onChange={(event) =>
                       setPermission(
-                        event.target.value === "write" ? "write" : "read",
+                        event.target.value === "manage"
+                          ? "manage"
+                          : event.target.value === "write"
+                            ? "write"
+                            : "read",
                       )
                     }
                   >
                     <option value="read">只读 · 文档、附件与标注</option>
+                    {canManage && scopeType !== "document" ? (
+                      <option value="manage">管理 · 可移动、删除和恢复</option>
+                    ) : null}
                     {canWrite ? (
                       <option value="write">读写 · 可发布文档并处理标注</option>
                     ) : null}
@@ -514,7 +528,12 @@ export function TokenSettings({
                   >
                     <option value="全部已发布文档">全部已发布文档</option>
                     <option value="指定文档根目录">指定文档根目录</option>
-                    <option value="指定单篇文档">指定单篇文档</option>
+                    <option
+                      disabled={permission === "manage"}
+                      value="指定单篇文档"
+                    >
+                      指定单篇文档
+                    </option>
                   </select>
                   {scopeType !== "all_published" ? (
                     rootsError !== null ? (

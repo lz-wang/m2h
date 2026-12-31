@@ -143,6 +143,10 @@ m2h publish guides/deployment.md --root docs --remote wiki --dry-run
 m2h kb annotations list --remote wiki --status open
 ```
 
+### 远程维护
+
+启用内置认证并显式授权后，可以直接维护远程目录。用 `m2h kb rules --remote wiki` 读取维护规范，用 `m2h check --remote wiki --strict` 检查远程文档。创建、更新和批量变更分别使用 `kb write --create`、`kb write --expect` 和 `kb apply`。先用 `--dry-run` 预检。详见[远程维护](skills/m2h/references/maintenance.md)和[权限设置](docs/guides/deployment.md#可信写入账号)。
+
 ### 检查 Markdown
 
 检查文件或目录：

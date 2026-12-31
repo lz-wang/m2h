@@ -72,10 +72,10 @@ type Options struct {
 	// zero value) keeps the server stateless: no database, no login, no
 	// annotations, no tokens. Any other mode requires AuthConfig, opens the
 	// SQLite database under DataDir, and protects every document route.
-	Writers    []string
-	AuthMode   auth.Mode
-	AuthConfig *auth.Config
-	DataDir    string
+	Writers, Managers []string
+	AuthMode          auth.Mode
+	AuthConfig        *auth.Config
+	DataDir           string
 	// PublicURL is the externally reachable origin behind a reverse proxy
 	// (M2H_PUBLIC_URL). It decides the session cookie's Secure attribute;
 	// m2h never trusts client-sent forwarded headers for it.
@@ -184,7 +184,9 @@ func run(ctx context.Context, options Options, deps dependencies) error {
 		if err := recoverChanges(runContext, workspace, dataStore); err != nil {
 			return fmt.Errorf("recover document changes: %w", err)
 		}
-		stack.writers = normalized.Writers
+		stack.writers = append(normalized.Writers, normalized.Managers...)
+		stack.managers = normalized.Managers
+		stack.dataDir = normalized.DataDir
 		if err := stack.pruneShareOwners(runContext); err != nil {
 			return err
 		}
@@ -310,10 +312,10 @@ func normalizeOptions(options Options) (Options, error) {
 		return Options{}, fmt.Errorf("invalid auth mode %q: expected none, local, or ldap", options.AuthMode)
 	}
 	options.AuthMode = mode
-	if len(options.Writers) > 0 && mode == auth.ModeNone {
+	if len(options.Writers)+len(options.Managers) > 0 && mode == auth.ModeNone {
 		return Options{}, fmt.Errorf("--allow-write requires --auth local or ldap")
 	}
-	for _, name := range options.Writers {
+	for _, name := range append(options.Writers, options.Managers...) {
 		if strings.TrimSpace(name) == "" {
 			return Options{}, fmt.Errorf("--allow-write requires a username")
 		}
