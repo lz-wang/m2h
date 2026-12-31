@@ -116,6 +116,13 @@ func runtimeFragments(body string) (template.HTML, template.HTML) {
 	needs := inspectRuntimeNeeds(body)
 	var head strings.Builder
 	var scripts strings.Builder
+	if strings.Contains(body, `class="footnote-ref"`) {
+		fmt.Fprintf(&scripts, `  <script type="module">
+%s
+enhanceFootnotes(document.querySelector("article.markdown-body"));
+</script>
+`, assets.FootnoteScript())
+	}
 	if needs.math {
 		fmt.Fprintf(&head, "  <link rel=\"stylesheet\" href=\"%s\">\n", urls.KatexCSS)
 		fmt.Fprintf(&scripts, "  <script src=\"%s\"></script>\n", urls.KatexJS)

@@ -17,6 +17,7 @@ import {
   useState,
 } from "react";
 
+import { enhanceFootnotes } from "../../../internal/assets/footnote.js";
 import type { FrontMatter } from "../api";
 import {
   collectLightboxState,
@@ -139,9 +140,10 @@ export function PreviewContent({
     enhanceDocumentLinks(root);
     renderedModeRef.current = mode;
     paintedModeRef.current = mode;
-    const diagrams = new AbortController();
+    const bodyController = new AbortController();
+    enhanceFootnotes(root, bodyController.signal);
     initialRenderRef.current = renderRichContent(root, {
-      signal: diagrams.signal,
+      signal: bodyController.signal,
       mode,
       isCurrent: () => bodyGenerationRef.current === generation,
       onVisualError,
@@ -166,7 +168,7 @@ export function PreviewContent({
       // oxlint-disable-next-line react-hooks/exhaustive-deps -- bodyGenerationRef is a body-generation counter, not a React-managed node ref: the cleanup must increment the LIVE counter so callbacks still holding an older generation fail their isCurrent check. Copying to a local would defeat the invalidation this exists for.
       bodyGenerationRef.current++;
       initialRenderRef.current = null;
-      diagrams.abort();
+      bodyController.abort();
       lazyImages.disconnect();
     };
   }, [html, phase, onVisualError]);

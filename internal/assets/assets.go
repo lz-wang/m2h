@@ -27,6 +27,9 @@ var (
 	//go:embed layout.css
 	layoutCSS string
 
+	//go:embed footnote.js
+	footnoteJS string
+
 	//go:embed table-sort.js
 	tableSortJS string
 
@@ -65,6 +68,11 @@ func WebStylesheet() string {
 	light := scopeMarkdownCSS(githubMarkdownLight, "html:not(.dark)")
 	dark := scopeMarkdownCSS(githubMarkdownDark, "html.dark")
 	return strings.Join([]string{light, dark, syntaxCSS, layoutCSS}, "\n")
+}
+
+// FootnoteScript returns the shared footnote preview module.
+func FootnoteScript() string {
+	return footnoteJS
 }
 
 // TableSortScript returns the shared module for exported HTML.
