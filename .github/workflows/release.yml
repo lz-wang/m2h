@@ -304,6 +304,10 @@ jobs:
     name: Publish GitHub Release
     outputs:
       webdav: ${{ steps.webdav.outcome }}
+      darwin_amd64: ${{ steps.verified.outputs.darwin_amd64 }}
+      darwin_arm64: ${{ steps.verified.outputs.darwin_arm64 }}
+      linux_amd64: ${{ steps.verified.outputs.linux_amd64 }}
+      linux_arm64: ${{ steps.verified.outputs.linux_arm64 }}
     needs: [prepare, build, smoke]
     runs-on: ubuntu-latest
     steps:
@@ -364,6 +368,7 @@ jobs:
           fi
 
       - name: Verify, publish and download all release assets
+        id: verified
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
@@ -372,6 +377,10 @@ jobs:
         run: |
           python3 .github/scripts/release_assets.py release-assets "$VERSION" \
             --tag "$TAG" --notes-file release-notes.md
+          for target in darwin_amd64 darwin_arm64 linux_amd64 linux_arm64; do
+            read -r sha _ < "release-assets/m2h_${VERSION}_${target}.tar.gz.sha256"
+            echo "$target=$sha" >> "$GITHUB_OUTPUT"
+          done
 
       - name: Mirror the verified release to WebDAV
         id: webdav
@@ -390,6 +399,8 @@ jobs:
 
   homebrew:
     name: Publish Homebrew Formula
+    outputs:
+      stale: ${{ steps.release.outputs.publish == 'false' || steps.commit.outputs.stale == 'true' }}
     needs: [prepare, publish]
     runs-on: ubuntu-latest
     concurrency:
@@ -406,6 +417,7 @@ jobs:
           set -euo pipefail
 
           latest="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.tag_name')"
+          [[ "$latest" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
           if [[ "${latest}" != "${TAG}" ]]; then
             echo "Skip stale release: ${TAG}; latest is ${latest}."
             echo "publish=false" >> "${GITHUB_OUTPUT}"
@@ -423,42 +435,19 @@ jobs:
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           path: homebrew-tap
 
-      - name: Read release checksums
-        if: steps.release.outputs.publish == 'true'
-        id: sha
-        env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          base="https://github.com/lz-wang/m2h/releases/download/${TAG}"
-          for target in darwin_amd64 darwin_arm64 linux_amd64 linux_arm64; do
-            file="m2h_${VERSION}_${target}.tar.gz.sha256"
-            sha="$(curl -fsSL "${base}/${file}" | awk 'NR == 1 { print $1 }')"
-
-            if [[ ! "${sha}" =~ ^[0-9a-f]{64}$ ]]; then
-              echo "Error: invalid SHA-256 for ${file}."
-              exit 2
-            fi
-
-            echo "${target}=${sha}" >> "${GITHUB_OUTPUT}"
-          done
-
       - name: Generate Formula
         if: steps.release.outputs.publish == 'true'
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
-          DARWIN_AMD64_SHA: ${{ steps.sha.outputs.darwin_amd64 }}
-          DARWIN_ARM64_SHA: ${{ steps.sha.outputs.darwin_arm64 }}
-          LINUX_AMD64_SHA: ${{ steps.sha.outputs.linux_amd64 }}
-          LINUX_ARM64_SHA: ${{ steps.sha.outputs.linux_arm64 }}
+          DARWIN_AMD64_SHA: ${{ needs.publish.outputs.darwin_amd64 }}
+          DARWIN_ARM64_SHA: ${{ needs.publish.outputs.darwin_arm64 }}
+          LINUX_AMD64_SHA: ${{ needs.publish.outputs.linux_amd64 }}
+          LINUX_ARM64_SHA: ${{ needs.publish.outputs.linux_arm64 }}
         shell: bash
         run: |
           set -euo pipefail
 
-          cat > homebrew-tap/Formula/m2h.rb <<RUBY
+          cat > m2h.rb <<RUBY
           class M2h < Formula
             desc "Convert and preview Markdown"
             homepage "https://github.com/lz-wang/m2h"
@@ -501,15 +490,45 @@ jobs:
           end
           RUBY
 
+      - name: Verify the four Homebrew downloads
+        if: steps.release.outputs.publish == 'true'
+        shell: bash
+        run: |
+          count=0
+          while read -r url sha; do
+            [[ "$sha" =~ ^[a-f0-9]{64}$ ]]
+            curl --proto '=https' --proto-redir '=https' -fsSL "$url" -o package.tar.gz
+            printf '%s  package.tar.gz\n' "$sha" | sha256sum --check -
+            count=$((count + 1))
+          done < <(awk -F'"' '/^ *url / {url=$2} /^ *sha256 / {print url, $2}' m2h.rb)
+          [[ "$count" == 4 ]]
+
       - name: Commit and push Formula
+        id: commit
         if: steps.release.outputs.publish == 'true'
         working-directory: homebrew-tap
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
 
+          formula=Formula/m2h.rb
+          versions="$(sed -nE 's@^ *url ".*/releases/download/v([0-9]+\.[0-9]+\.[0-9]+)/.*@\1@p' "$formula")"
+          [[ "$(grep -c . <<< "$versions")" == 4 ]]
+          current="$(sort -u <<< "$versions")"
+          [[ "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+          latest="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.tag_name')"
+          [[ "$latest" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+          newest="$(printf '%s\n' "$current" "$VERSION" | sort -V | tail -n 1)"
+          if [[ "$latest" != "v$VERSION" || "$newest" != "$VERSION" ]]; then
+            echo "Skip stale version $VERSION (latest $latest, Formula $current)."
+            echo 'stale=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          cp ../m2h.rb "$formula"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/m2h.rb
@@ -520,6 +539,8 @@ jobs:
 
           git commit -m "m2h ${VERSION}"
           git push origin HEAD:main
+          git fetch --no-tags origin main
+          git show "FETCH_HEAD:$formula" | cmp - "$formula"
 
   notify:
     name: Pushover notification
@@ -531,13 +552,15 @@ jobs:
     uses: ./.github/workflows/notify.yml
     with:
       phase: release
+      optional_skips: ${{ needs.homebrew.outputs.stale == 'true' && 'Homebrew' || '' }}
+      webdav: ${{ needs.publish.outputs.webdav || 'skipped' }}
       version: ${{ needs.prepare.outputs.version }}
       release_tag: ${{ needs.prepare.outputs.tag || inputs.tag || github.ref_name }}
       revision: ${{ needs.prepare.outputs.sha }}
       results: >-
         {"发布前校验":"${{ needs.prepare.result }}","构建":"${{ needs.build.result }}",
          "Linux/Windows 冒烟":"${{ needs.smoke.result }}","发布":"${{ needs.publish.result }}",
-         "Homebrew":"${{ needs.homebrew.result }}"}
+         "Homebrew":"${{ needs.homebrew.result == 'success' && needs.homebrew.outputs.stale == 'true' && 'skipped' || needs.homebrew.result }}"}
     secrets:
       PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
       PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
