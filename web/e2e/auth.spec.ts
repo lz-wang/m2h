@@ -751,6 +751,76 @@ test.describe("authenticated mode", () => {
     await expect(page.getByText(/还没有标注/)).toBeVisible();
   });
 
+  test("manual annotation copy retains a token only after confirmation", async ({
+    page,
+    request,
+  }) => {
+    await login(page, "bob", "password-2");
+    const identity = await (
+      await page.request.get(`${baseURL}/api/document?path=README.md`)
+    ).json();
+    const exact = "此文档用于验证正文渲染和侧栏悬停提示。";
+    const response = await page.request.post(`${baseURL}/api/annotations`, {
+      headers: { Origin: baseURL },
+      data: {
+        documentRef: identity.documentRef,
+        documentHash: identity.documentHash,
+        selector: {
+          quote: { exact, prefix: "", suffix: "" },
+          position: { start: 0, end: exact.length },
+          version: 1,
+        },
+        comment: "手动复制评审意见",
+      },
+    });
+    expect(response.status()).toBe(201);
+    const { id } = (await response.json()) as { id: string };
+    try {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "clipboard", { value: undefined });
+        document.execCommand = () => false;
+      });
+      await page.goto(`${baseURL}/doc/README.md?annotations=true`);
+      const copy = page
+        .getByRole("button", { name: "复制此标注（JSON）" })
+        .first();
+      const dialog = page.getByRole("dialog", { name: "复制标注" });
+      const exportReview = async () => {
+        await copy.click();
+        await expect(dialog).toContainText("自动复制失败");
+        const text = await dialog
+          .getByRole("textbox", { name: "标注" })
+          .inputValue();
+        const review = JSON.parse(text) as {
+          annotations: { comment: string; id: string }[];
+          document: { authentication: { authorization: string } };
+        };
+        expect(review.annotations).toContainEqual(
+          expect.objectContaining({ id, comment: "手动复制评审意见" }),
+        );
+        const headers = {
+          Authorization: review.document.authentication.authorization,
+        };
+        return async () =>
+          (await request.get(`${baseURL}/raw/README.md`, { headers })).status();
+      };
+      const cancelled = await exportReview();
+      expect(await cancelled()).toBe(200);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect.poll(cancelled).not.toBe(200);
+      const confirmed = await exportReview();
+      await dialog.getByRole("button", { name: "已手动复制" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(copy.locator(".lucide-check")).toBeVisible();
+      expect(await confirmed()).toBe(200);
+    } finally {
+      await page.request.delete(`${baseURL}/api/annotations/${id}`, {
+        headers: { Origin: baseURL },
+      });
+    }
+  });
+
   test("settings groups theme and document width in submenus", async ({
     page,
   }) => {
@@ -918,6 +988,30 @@ test.describe("authenticated mode", () => {
     await createDialog.getByLabel("有效期").selectOption("permanent");
     await createDialog.getByRole("button", { name: "创建" }).click();
     await expect(createDialog.getByText(/令牌已创建/)).toBeVisible();
+    const copyToken = createDialog.getByRole("button", { name: "复制令牌" });
+    const resultBounds = await createDialog.boundingBox();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { value: undefined });
+      document.execCommand = (command) => {
+        const field = document.activeElement;
+        if (command === "copy" && field instanceof HTMLTextAreaElement) {
+          const root = field.closest('[role="dialog"]');
+          if (root && root.querySelector("code")?.textContent === field.value) {
+            root.setAttribute("data-test-copy", "complete");
+          }
+        }
+        return false;
+      };
+    });
+    await copyToken.click();
+    await expect(createDialog).toHaveAttribute("data-test-copy", "complete");
+    await expect(createDialog).toContainText("自动复制失败");
+    await expect(copyToken).toBeFocused();
+    await expect(createDialog.locator("textarea")).toHaveCount(0);
+    expect(await createDialog.boundingBox()).toMatchObject({
+      width: resultBounds?.width,
+      height: resultBounds?.height,
+    });
     const closing = await createDialog.evaluate((element) => {
       const button = element.querySelector<HTMLButtonElement>(
         '[data-slot="dialog-close"]',

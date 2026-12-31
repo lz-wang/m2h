@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DocumentResponse, PreviewAPI } from "../../api";
@@ -153,7 +153,7 @@ it("copies the document's root-relative path", async () => {
   expect(onStatus).toHaveBeenCalledWith("已复制 Markdown 路径");
 });
 
-it("reports a failed path copy", async () => {
+it("offers the entire path for manual copying after failure", async () => {
   vi.spyOn(clipboard, "copyText").mockResolvedValue(false);
   const onStatus = vi.fn<(message: string) => void>();
   const user = userEvent.setup();
@@ -169,7 +169,14 @@ it("reports a failed path copy", async () => {
   await user.click(
     screen.getByRole("menuitem", { name: "复制 Markdown 路径" }),
   );
-  expect(onStatus).toHaveBeenCalledWith("无法复制 Markdown 路径，请重试");
+  const field = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+    name: "Markdown 路径",
+  });
+  expect(field.value).toBe(doc.path);
+  expect(screen.getByText(/自动复制失败.*手动复制/)).toBeTruthy();
+  expect(onStatus).not.toHaveBeenCalled();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
 it("downloads the original file via a blob link", async () => {

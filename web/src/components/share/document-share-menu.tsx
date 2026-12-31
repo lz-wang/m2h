@@ -17,12 +17,7 @@ import {
 } from "../../api";
 import { copyText } from "../../lib/clipboard";
 import { Button } from "../ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "../ui/dialog";
+import { ManualCopyDialog } from "../manual-copy-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { PrintDialog } from "./print-dialog";
 import { ShareDialog } from "./share-dialogs";
@@ -39,7 +34,10 @@ export function DocumentShareMenu(props: MenuProps) {
   const { document, onStatus } = props;
   const publicReader = "shareId" in props;
   const [dialog, setDialog] = useState<"share" | "print" | null>(null);
-  const [manualCopy, setManualCopy] = useState<string | null>(null);
+  const [manualCopy, setManualCopy] = useState<{
+    label: string;
+    value: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
@@ -61,7 +59,7 @@ export function DocumentShareMenu(props: MenuProps) {
         const copied = await copyText(raw);
         signal.throwIfAborted();
         if (copied) onStatus("已复制 Markdown 原文");
-        else setManualCopy(raw);
+        else setManualCopy({ label: "Markdown 原文", value: raw });
       } else {
         const blob = publicReader
           ? await (await getSharedMarkdown(props.shareId, signal)).blob()
@@ -148,13 +146,14 @@ export function DocumentShareMenu(props: MenuProps) {
                 <Menu.Item
                   className="theme-menu-item"
                   onClick={() =>
-                    void copyText(document.path).then((copied) =>
-                      onStatus(
-                        copied
-                          ? "已复制 Markdown 路径"
-                          : "无法复制 Markdown 路径，请重试",
-                      ),
-                    )
+                    void copyText(document.path).then((copied) => {
+                      if (copied) onStatus("已复制 Markdown 路径");
+                      else
+                        setManualCopy({
+                          label: "Markdown 路径",
+                          value: document.path,
+                        });
+                    })
                   }
                 >
                   <FolderTree aria-hidden="true" />
@@ -183,26 +182,7 @@ export function DocumentShareMenu(props: MenuProps) {
         <PrintDialog document={document} onClose={() => setDialog(null)} />
       ) : null}
       {manualCopy !== null ? (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open) setManualCopy(null);
-          }}
-        >
-          <DialogContent className="gap-3 p-5 sm:p-6">
-            <DialogTitle>复制 Markdown 原文</DialogTitle>
-            <DialogDescription>
-              浏览器未能写入剪贴板。请选中文本后手动复制。
-            </DialogDescription>
-            <textarea
-              aria-label="Markdown 原文"
-              className="border-border bg-background min-h-40 w-full rounded-md border p-3 font-mono text-sm"
-              readOnly
-              value={manualCopy}
-              onFocus={(event) => event.currentTarget.select()}
-            />
-          </DialogContent>
-        </Dialog>
+        <ManualCopyDialog {...manualCopy} onClose={() => setManualCopy(null)} />
       ) : null}
     </>
   );

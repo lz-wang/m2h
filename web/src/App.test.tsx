@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, searchShortcutModifier } from "./App";
 import { APIError, type FileListResponse, type PreviewAPI } from "./api";
+import * as clipboard from "./lib/clipboard";
 import { readScrollPosition, saveScrollPosition } from "./lib/scroll-position";
 
 import { scrollIntoViewMock } from "./test/setup";
@@ -1061,6 +1062,31 @@ describe("App directory preview", () => {
     ).toMatchObject({
       sidebarWidth: 356,
     });
+  });
+
+  it.each([
+    ["复制文档网页链接", "/doc/guides/setup.md"],
+    ["复制 Markdown 链接", "/raw/guides/setup.md"],
+  ])("offers the complete link when %s fails", async (label, path) => {
+    const user = userEvent.setup();
+    const copy = vi.spyOn(clipboard, "copyText").mockResolvedValue(false);
+    try {
+      render(<App api={createAPI()} />);
+      await screen.findByText("Body for README.md");
+      await user.click(screen.getByRole("button", { name: "guides" }));
+      fireEvent.contextMenu(
+        screen.getByRole("button", { name: "setup.md，guides/setup.md" }),
+      );
+      await user.click(await screen.findByRole("menuitem", { name: label }));
+      const field = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+        name: "文档链接",
+      });
+      expect(field.value).toBe(window.location.origin + path);
+      expect(screen.getByText(/自动复制失败.*手动复制/)).toBeTruthy();
+      expect(screen.queryByText(/^已复制/)).toBeNull();
+    } finally {
+      copy.mockRestore();
+    }
   });
 
   it("keeps file rows visibly rendering their icon and file name", async () => {

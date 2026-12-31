@@ -42,6 +42,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("keeps the complete share URL available when automatic copying fails", async () => {
+  request.mockResolvedValueOnce(json([shared]));
+  vi.spyOn(clipboard, "copyText").mockResolvedValue(false);
+  const user = userEvent.setup();
+  render(<ShareDialog target={target} onClose={vi.fn<() => void>()} />);
+  await user.click(await screen.findByRole("button", { name: "复制分享链接" }));
+  const field = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+    name: "分享链接",
+  });
+  expect(field.value).toBe(`${location.origin}/share/${id}`);
+  expect(screen.getByText(/自动复制失败.*手动复制/)).toBeTruthy();
+  expect(screen.queryByLabelText("分享链接已复制")).toBeNull();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByLabelText("分享链接")).toBeNull());
+  expect(screen.getByRole("dialog", { name: "已分享文档" })).toBeTruthy();
+});
+
 it("creates and copies the current document's link", async () => {
   request
     .mockResolvedValueOnce(json([]))

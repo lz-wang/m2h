@@ -94,7 +94,12 @@ export function TokenSettings({
   }>({ key: "lastUsedAt", ascending: false });
   const [creating, setCreating] = useState(false);
   const [freshSecret, setFreshSecret] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"success" | "error" | null>(null);
+  useEffect(() => {
+    if (copyState !== "success") return;
+    const timer = window.setTimeout(() => setCopyState(null), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copyState]);
   const [revoking, setRevoking] = useState<string | null>(null);
   // The scope picker. Roots load lazily — the default scope needs nothing.
   const [scopeType, setScopeType] = useState<
@@ -238,7 +243,7 @@ export function TokenSettings({
       });
       setTokens((current) => [created, ...current]);
       setFreshSecret(created.secret ?? null);
-      setCopied(false);
+      setCopyState(null);
       setName("");
       setPermission("read");
       setActions(null);
@@ -426,7 +431,7 @@ export function TokenSettings({
         open={createOpen}
         onOpenChange={(next) => {
           setCreateOpen(next);
-          if (!next) setCopied(false);
+          if (!next) setCopyState(null);
         }}
         onOpenChangeComplete={(next) => {
           if (!next) setFreshSecret(null);
@@ -445,7 +450,7 @@ export function TokenSettings({
                 令牌已创建，明文仅显示这一次：
               </p>
               <div className="flex items-center gap-2">
-                <code className="min-w-0 flex-1 overflow-x-auto rounded bg-background px-2 py-1 text-xs whitespace-nowrap">
+                <code className="min-w-0 flex-1 overflow-x-auto rounded bg-background px-2 py-1 text-xs whitespace-nowrap select-all">
                   {freshSecret}
                 </code>
                 <Button
@@ -453,19 +458,24 @@ export function TokenSettings({
                   size="icon-xs"
                   aria-label="复制令牌"
                   onClick={() => {
+                    setCopyState(null);
                     void copyText(freshSecret).then((ok) => {
-                      setCopied(ok);
-                      window.setTimeout(() => setCopied(false), 1500);
+                      setCopyState(ok ? "success" : "error");
                     });
                   }}
                 >
-                  {copied ? (
+                  {copyState === "success" ? (
                     <Check aria-hidden="true" />
                   ) : (
                     <ClipboardCopy aria-hidden="true" />
                   )}
                 </Button>
               </div>
+              <output className="mt-2 block min-h-5 text-sm text-destructive">
+                {copyState === "error"
+                  ? "自动复制失败。请选中上方完整令牌，手动复制。"
+                  : null}
+              </output>
             </div>
           ) : (
             <div className="flex flex-col gap-4">

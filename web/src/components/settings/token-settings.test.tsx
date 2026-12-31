@@ -227,6 +227,26 @@ describe("TokenSettings", () => {
     expect(screen.getByText("llm-agent")).toBeTruthy();
   });
 
+  it("keeps the fresh secret selectable and reports a failed copy", async () => {
+    const copySpy = vi.spyOn(clipboard, "copyText").mockResolvedValue(false);
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ tokens: [] }))
+      .mockResolvedValueOnce(
+        jsonResponse(tokenPayload({ secret: "m2h_test_manual" })),
+      );
+    await openDialog();
+    await userEvent.click(await screen.findByRole("button", { name: "新建" }));
+    await userEvent.click(screen.getByRole("button", { name: "创建" }));
+    const copy = await screen.findByRole("button", { name: "复制令牌" });
+    await userEvent.click(copy);
+    expect(await screen.findByText(/自动复制失败.*手动复制/)).toBeTruthy();
+    expect(
+      screen.getByText("m2h_test_manual").classList.contains("select-all"),
+    ).toBe(true);
+    expect(copy.querySelector(".lucide-check")).toBeNull();
+    copySpy.mockRestore();
+  });
+
   it("copies the fresh secret to the clipboard", async () => {
     const copySpy = vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
     fetchMock
