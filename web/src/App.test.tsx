@@ -479,23 +479,23 @@ describe("App directory preview", () => {
 
     // Only the root holding the selection starts expanded; the other root
     // reads as a collapsed parallel row until the reader opens it.
-    expect(
-      screen
-        .getByRole("button", { name: "alpha" })
-        .getAttribute("aria-expanded"),
-    ).toBe("true");
-    expect(
-      screen
-        .getByRole("button", { name: "beta" })
-        .getAttribute("aria-expanded"),
-    ).toBe("false");
+    const alpha = screen.getByRole("button", { name: "alpha" });
+    const beta = screen.getByRole("button", { name: "beta" });
+    expect(alpha.getAttribute("aria-expanded")).toBe("true");
+    expect(beta.getAttribute("aria-expanded")).toBe("false");
+    expect(alpha.querySelector(".lucide-library-big")).toBeTruthy();
+    expect(beta.querySelector(".lucide-library-big")).toBeTruthy();
     expect(screen.getByText("3 个 Markdown 文件")).toBeTruthy();
 
     // Same-named documents in two roots stay distinct; the second root's copy
     // is selectable through its own virtual key while showing its plain
     // root-relative name.
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "beta" }));
+    await user.click(beta);
+    const guide = screen.getByRole("button", { name: "r1/guide" });
+    expect(guide.querySelector(".lucide-folder")).toBeTruthy();
+    await user.click(guide);
+    expect(guide.querySelector(".lucide-folder-open")).toBeTruthy();
     await user.click(
       screen.getByRole("button", { name: "README.md，r1/README.md" }),
     );
