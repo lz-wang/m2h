@@ -3,12 +3,16 @@ title: m2h 近期能力变化
 description: 根据本地 CLI 版本选择 Markdown 语法和 Skill 用法。
 tags: [m2h, 兼容性]
 create_date: 2026-12-30
-update_date: 2026-12-30
+update_date: 2026-12-31
 ---
 
 # m2h 近期能力变化
 
 完整历史见[更新日志](https://github.com/lz-wang/m2h/blob/main/CHANGELOG.md)。检查本地版本和获取指定版本见[安装与更新](installation.md)。
+
+## 0.35.1
+
+- Web 预览和独立 HTML 支持悬停预览脚注。多根预览的侧边栏用书架图标标识根目录。
 
 ## 0.35.0
 

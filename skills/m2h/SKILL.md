@@ -4,13 +4,13 @@ description: 在使用 m2h 的项目中编写、整理和评审 Markdown，选�
 metadata:
   repository: "https://github.com/lz-wang/m2h"
   skill-path: "skills/m2h"
-  version: "0.35.0"
+  version: "0.35.1"
   cli: "m2h"
   min-cli-version: "0.35.0"
   title: m2h
   tags: markdown
   create_date: '2026-12-28'
-  update_date: '2026-12-30'
+  update_date: '2026-12-31'
 ---
 
 # m2h
