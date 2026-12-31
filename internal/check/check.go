@@ -44,6 +44,9 @@ type Diagnostic struct {
 
 // Options configures one check run.
 type Options struct {
+	// Overlay holds policy-checked root-relative paths for a prospective tree.
+	// A nil value removes a file. An empty non-nil slice creates an empty file.
+	Overlay map[string][]byte
 	Graph   *Graph
 	Changed bool
 	Since   string
@@ -139,6 +142,18 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		return Result{}, err
 	}
 
+	if len(options.Overlay) > 0 {
+		if scope.single || options.Fix || options.Changed || options.Since != "" {
+			return Result{}, fmt.Errorf("overlay requires a read-only directory check")
+		}
+		scope.documents = slices.DeleteFunc(scope.documents, func(d document) bool { _, ok := options.Overlay[d.relative]; return ok })
+		for name, data := range options.Overlay {
+			if data != nil && files.IsMarkdown(name) {
+				scope.documents = append(scope.documents, newDocument(scope.root, options.Input, name))
+			}
+		}
+		slices.SortFunc(scope.documents, func(a, b document) int { return strings.Compare(a.relative, b.relative) })
+	}
 	graph := options.Graph
 	var changed map[string]bool
 	if options.Changed || options.Since != "" {
@@ -164,7 +179,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		if err := ctx.Err(); err != nil {
 			return Result{}, fmt.Errorf("check: %w", err)
 		}
-		indexed, err := indexDocument(current, rules)
+		indexed, err := indexSource(current, rules, options.Overlay[current.relative])
 		if err != nil {
 			return Result{}, err
 		}
@@ -190,6 +205,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		if rules.NeedsTargetResolution() || graph != nil {
 			resolver = newTargetResolver(scope.root)
 			resolver.graph = graph
+			resolver.overlay = options.Overlay
 		}
 		for _, current := range scope.documents {
 			if err := ctx.Err(); err != nil {
