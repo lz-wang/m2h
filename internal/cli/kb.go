@@ -105,7 +105,7 @@ func kbCommand() *u.Command {
 		query("list", "list documents or recent changes", "", toggle("tree", "print a directory tree"), str("recent", "created or updated"), toggle("assets", "list attachments"), toggle("unused", "only unreferenced attachments"), toggle("trash", "list deleted documents"), str("root-id", "persistent remote root ID")),
 		query("search", "search Markdown text", "QUERY", &u.IntFlag{Name: "limit", Value: 50, Usage: "maximum results (1–50)", Local: true}),
 		query("read", "read Markdown with original line endings", "PATH", str("section", "heading ID"), str("lines", "inclusive START:END"), str("revision", "read historical content"), str("root-id", "persistent remote root ID")),
-		query("inspect", "extract document structure and dependencies", "PATH", str("fields", "comma-separated result fields"), toggle("related", "include history and annotation counts"), str("root-id", "persistent remote root ID"))))
+		query("inspect", "extract document structure and dependencies", "PATH", str("fields", "comma-separated result fields"), toggle("related", "include revision, annotations and incoming references"), str("root-id", "persistent remote root ID"))))
 }
 
 func localOptions(c *u.Command) files.DiscoverOptions {

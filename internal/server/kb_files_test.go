@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -129,6 +130,14 @@ func TestKBRestrictedActionsAndPurge(t *testing.T) {
 	f.stack.purgers = []string{"alice"}
 	purge := grant("purge", 201)
 	create := grant("create", 201)
+	for _, tc := range []struct{ token, want, deny string }{{purge, "purge", "write"}, {create, "write", "delete"}, {grant("move", 201), "move", "edit"}} {
+		var caps struct {
+			Features []string `json:"features"`
+		}
+		if json.Unmarshal(callAgent(t, f, tc.token, "GET", "/api/capabilities", nil, 200), &caps) != nil || !slices.Contains(caps.Features, tc.want) || slices.Contains(caps.Features, tc.deny) {
+			t.Fatal(caps)
+		}
+	}
 	createQ := kb.Request{Action: "apply", Changes: []kb.Input{{Action: "create", Path: "a.md", Content: textPointer("body")}}}
 	rev := kbCall(t, f, create, createQ, 200).Operation.Changes[0].Revision
 	del := kb.Request{Action: "apply", Changes: []kb.Input{{Action: "delete", Path: "a.md", Expect: library.Hash([]byte("body"))}}}
@@ -151,4 +160,38 @@ func TestKBRestrictedActionsAndPurge(t *testing.T) {
 	kbCall(t, f, token, kb.Request{Action: "apply", Changes: []kb.Input{{Action: "restore", Trash: deleted.Revision}}}, 404)
 	f.stack.purgers = nil
 	kbCall(t, f, purge, q, 403)
+}
+
+func TestKBBindsPlanToRoot(t *testing.T) {
+	f, manager := kbFixture(t)
+	other := t.TempDir()
+	ws, err := newWorkspace([]files.Input{resolveTestInput(t, f.docsDir), resolveTestInput(t, other)}, files.DiscoverOptions{}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = ws.assignIdentities(t.Context(), f.stack.dataStore.EnsureDocumentRoot); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(newDocumentHandlerWithAuth(t.Context(), ws, nil, fstest.MapFS{}, "test", false, "", f.stack))
+	defer srv.Close()
+	f.server = srv
+	q := kb.Request{Action: "apply", DryRun: true, Changes: []kb.Input{{Action: "create", Path: "hello.md", Content: textPointer("Hi")}}}
+	kbCall(t, f, manager, q, 403)
+	q.RootID = ws.roots[0].identity
+	q.Plan = kbCall(t, f, manager, q, 200).Plan
+	q.DryRun = false
+	q.RootID = ws.roots[1].identity
+	kbCall(t, f, manager, q, 409)
+	if _, err = os.Stat(filepath.Join(other, "hello.md")); !os.IsNotExist(err) {
+		t.Fatal("reused plan in other root")
+	}
+	q.Plan = ""
+	kbCall(t, f, manager, q, 200)
+	inspect := kb.Request{Action: "inspect", Path: "hello.md", RootID: q.RootID}
+	if result := kbCall(t, f, manager, inspect, 200); result.PublicPath != "r1/hello.md" {
+		t.Fatal(result.PublicPath)
+	}
+	first := issue(t, f, "read", map[string]any{"type": "root", "rootId": ws.roots[0].identity}, 201)
+	kbCall(t, f, first, inspect, 403)
+	kbCall(t, f, first, kb.Request{Action: "log", RootID: q.RootID}, 403)
 }

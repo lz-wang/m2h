@@ -52,6 +52,11 @@ func (h *documentHandler) serveKB(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, 400, err.Error())
 		return
 	}
+	unlock := h.beginMaintenance(w, r, !q.DryRun && (q.Action == "apply" || q.Action == "purge"))
+	if unlock == nil {
+		return
+	}
+	defer unlock()
 	who := principalFromRequest(r)
 	scope, token := h.scopeOfRequestToken(r)
 	if !token {
@@ -200,7 +205,16 @@ func (h *documentHandler) serveKB(w http.ResponseWriter, r *http.Request) {
 		if len(ops) > 0 {
 			doc["revision"] = ops[0].Changes[0].Revision
 		}
+		_, graph, e := inspectTree(ctx, root, nil, "", nil, nil)
+		if e != nil {
+			writeJSONError(w, 500, "reference analysis unavailable")
+			return
+		}
+		impact := graph.Query(q.Path, "impact")
+		doc["incoming"] = impact["incoming"]
+		doc["affected"] = impact["affected"]
 		doc["rootId"] = root.identity
+		doc["publicPath"] = h.workspace.publicPath(root.id, q.Path)
 		notes, e := db.ListAnnotations(ctx, root.identity, q.Path)
 		if e != nil {
 			writeJSONError(w, 500, "annotations unavailable")
@@ -230,6 +244,16 @@ func revisionData(ctx context.Context, db *store.Store, root workspaceRoot, name
 		data = []byte{}
 	}
 	return data, nil
+}
+
+// Pin the authorized root and operation as well as each old/new file hash.
+func changePlan(root, action string, strict bool, changes []store.Change) string {
+	encoded, _ := json.Marshal(struct {
+		Root, Action string
+		Strict       bool
+		Changes      []store.Change
+	}{root, action, strict, changes})
+	return library.Hash(encoded)
 }
 
 func (h *documentHandler) applyKB(w http.ResponseWriter, r *http.Request, q kb.Request, root workspaceRoot, scope auth.TokenScope, actor string) {
@@ -275,8 +299,7 @@ func (h *documentHandler) applyKB(w http.ResponseWriter, r *http.Request, q kb.R
 			return
 		}
 	}
-	encoded, _ := json.Marshal(changes)
-	plan := library.Hash(encoded)
+	plan := changePlan(root.identity, q.Action, q.Strict, changes)
 	if q.Plan != "" && q.Plan != plan {
 		writeJSONError(w, 409, "preview changed, review again")
 		return
@@ -324,6 +347,9 @@ func (h *documentHandler) planKB(ctx context.Context, root workspaceRoot, base *
 			deleted, e := db.LoadChange(ctx, root.identity, item.Trash, "committed")
 			if e != nil || !deleted.Trash || library.Hash(deleted.Original) != deleted.Before {
 				return nil, os.ErrNotExist
+			}
+			if !admittedFile(root, deleted.Path) {
+				return nil, os.ErrPermission
 			}
 			c.Path, c.Content, c.From, c.Mode = deleted.Path, deleted.Original, item.Trash, deleted.Mode
 			if c.To != "" {

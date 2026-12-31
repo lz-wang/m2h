@@ -1,6 +1,8 @@
 package server
 
 import (
+	"context"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -98,5 +100,65 @@ func TestInstallRollsBackAfterPartialWrite(t *testing.T) {
 	}
 	if err = replaceChecked(root, "../outside.md", "", "", nil, 0); err == nil {
 		t.Fatal("outside root")
+	}
+}
+
+func TestMaintenanceAfterFailedRollback(t *testing.T) {
+	f := newAnnotationFixture(t)
+	base, err := os.OpenRoot(f.docsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer base.Close()
+	h := &documentHandler{auth: f.stack}
+	h.search = newSearchIndex(h, nil)
+	data := []byte("# Draft")
+	op := store.Operation{Root: f.document.Ref.RootID, Actor: "session", Changes: []store.Change{
+		{Action: "create", Path: "guide.md", Mode: 0600, Content: data, Hash: fileHash(data)},
+	}}
+	if h.install(t.Context(), base, &op, "", "") == nil || !h.needsRecovery.Load() {
+		t.Fatal("did not stop on external change")
+	}
+	if b, _ := base.ReadFile("guide.md"); fileHash(b) != f.document.Hash {
+		t.Fatal("overwrote unexpected file")
+	}
+	req := httptest.NewRequest("POST", "/api/kb", nil)
+	for _, write := range []bool{false, true} {
+		w := httptest.NewRecorder()
+		if h.beginMaintenance(w, req, write) != nil || w.Code != 503 {
+			t.Fatal("recovery gate", w.Code)
+		}
+	}
+	h.needsRecovery.Store(false)
+	ctx, cancel := context.WithCancel(context.WithValue(req.Context(), tokenRecordContextKey{}, store.TokenRecord{ID: "token"}))
+	cancel()
+	w := httptest.NewRecorder()
+	if h.beginMaintenance(w, req.WithContext(ctx), true) != nil || w.Code != 500 {
+		t.Fatal(w.Code)
+	}
+	if h.install(ctx, base, &op, "", "") == nil {
+		t.Fatal("accepted cancelled write")
+	}
+	if _, err := base.Stat("guide.md"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMaintenanceAccountOptions(t *testing.T) {
+	opts := authenticatedOptions(t, localAuthConfig())
+	opts.Purgers = []string{"alice"}
+	if _, err := normalizeOptions(opts); err == nil {
+		t.Fatal("unrestricted purge")
+	}
+	opts.Managers = []string{"alice"}
+	if _, err := normalizeOptions(opts); err != nil {
+		t.Fatal(err)
+	}
+	opts.Writers = []string{" "}
+	if _, err := normalizeOptions(opts); err == nil {
+		t.Fatal("blank name")
+	}
+	if _, err := normalizeOptions(Options{Inputs: opts.Inputs, Managers: opts.Managers}); err == nil {
+		t.Fatal("anonymous manager")
 	}
 }
