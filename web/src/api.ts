@@ -88,6 +88,7 @@ export interface DocumentRef {
 }
 
 export interface DocumentResponse {
+  editable?: boolean;
   path: string;
   title: string;
   html: string;
@@ -959,6 +960,7 @@ function parseDocument(payload: unknown): DocumentResponse {
     }
     document.documentRef = { rootId: ref.rootId, path: ref.path };
   }
+  if (payload.editable === true) document.editable = true;
   if (payload.documentHash !== undefined && payload.documentHash !== null) {
     if (typeof payload.documentHash !== "string") {
       throw new Error("文档响应格式无效");
@@ -1072,3 +1074,109 @@ export const browserAPI: PreviewAPI = {
     );
   },
 };
+
+// Drafts carry the exact server hash of the source, including its frontmatter.
+// Only the final apply request can modify a document.
+export interface DraftSource {
+  content: string;
+  hash: string;
+}
+export interface PastVersion {
+  path: string;
+  revision: string;
+  created: number;
+  actor: string;
+}
+function maintenance(body: unknown) {
+  return requestMutation(appPath("/api/kb"), "POST", body);
+}
+
+export async function readDraft(
+  ref: DocumentRef,
+  version?: PastVersion,
+): Promise<DraftSource> {
+  const data = await maintenance(
+    version
+      ? {
+          action: "revision",
+          rootId: ref.rootId,
+          path: version.path,
+          revision: version.revision,
+        }
+      : { action: "current", ...ref },
+  );
+  if (
+    !isRecord(data) ||
+    typeof data.content !== "string" ||
+    typeof data.hash !== "string" ||
+    !/^sha256:[a-f0-9]{64}$/.test(data.hash)
+  )
+    throw new Error("原文版本无效");
+  return { content: data.content, hash: data.hash };
+}
+
+export async function previewDraft(ref: DocumentRef, content: string) {
+  return parseDocument(
+    await maintenance({ action: "preview", ...ref, content }),
+  );
+}
+
+export async function draftHistory(ref: DocumentRef): Promise<PastVersion[]> {
+  const data = await maintenance({ action: "log", ...ref });
+  if (!isRecord(data) || !Array.isArray(data.operations))
+    throw new Error("历史记录无效");
+  const versions: PastVersion[] = [];
+  for (const op of data.operations) {
+    if (
+      !isRecord(op) ||
+      op.state !== "committed" ||
+      !Array.isArray(op.changes) ||
+      typeof op.created !== "number" ||
+      typeof op.actor !== "string"
+    )
+      continue;
+    for (const change of op.changes) {
+      if (
+        !isRecord(change) ||
+        change.purged ||
+        !change.before ||
+        typeof change.path !== "string" ||
+        typeof change.revision !== "string"
+      )
+        continue;
+      versions.push({
+        revision: change.revision + "~",
+        created: op.created,
+        actor: op.actor,
+        path: change.path,
+      });
+    }
+  }
+  return versions;
+}
+
+export async function saveDraft(
+  ref: DocumentRef,
+  source: DraftSource,
+  revision?: string,
+) {
+  const change = {
+    path: ref.path,
+    expect: source.hash,
+    ...(revision
+      ? { action: "restore", revision }
+      : { action: "update", content: source.content }),
+  };
+  const data = await maintenance({
+    rootId: ref.rootId,
+    action: "apply",
+    changes: [change],
+  });
+  if (
+    !isRecord(data) ||
+    data.verified !== true ||
+    !isRecord(data.operation) ||
+    data.operation.state !== "committed"
+  )
+    throw new Error("未能确认保存结果，请重新读取文档。");
+}

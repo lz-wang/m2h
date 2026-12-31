@@ -32,6 +32,8 @@ m2h check --remote wiki --strict --format json
 
 核对 `verified`、`operation.id` 和写入后的原文。若返回 `replayed`，另读当前内容，确认没有后续变更。退出码 5 表示冲突。重新读取并比较，禁止直接换用最新 Hash 覆盖。
 
+浏览器编辑和 CLI 使用相同的版本校验。登录有写入权限的账号，打开目录中的文档，选择「编辑文档」。先预览，再保存。管理账号可将历史版本载入草稿。遇到冲突，先保留草稿并重新读取原文。
+
 ## 关联变更
 
 用 `m2h kb apply changes.json --remote wiki --dry-run --format json` 一次预检正文和关联索引。也可用 `-` 从标准输入读取。清单中的路径必须互不冲突。示例创建两篇互链文档。

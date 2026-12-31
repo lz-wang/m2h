@@ -10,6 +10,7 @@
 
 ### 新增
 
+- 登录后可在阅读页编辑并预览 Markdown。保存时校验原文版本，冲突时保留草稿。管理账号可载入历史版本。
 - `kb write/apply` 支持直接写入和批量预检。`check --remote` 检查远端，`kb rules` 获取维护规范。
 - `--allow-manage` 授权账号管理文档。`kb move/delete` 支持移动、改写引用及软删除。`kb log/restore`、`kb list --trash` 和 `kb read --revision` 支持历史查询及恢复。
 - `kb edit/diff` 支持局部编辑和版本比较。`kb move/delete --recursive` 支持目录操作。`kb list --assets` 和 `kb assets upload/download` 支持附件管理。

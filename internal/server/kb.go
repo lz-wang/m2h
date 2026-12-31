@@ -156,7 +156,11 @@ func (h *documentHandler) serveKB(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, map[string]any{"path": q.Path, "content": string(b), "revision": q.Revision, "hash": fileHash(b)})
-	case "inspect", "current":
+	case "inspect", "current", "preview":
+		if q.Action == "preview" && !scope.Can("update") {
+			writeJSONError(w, 403, "update access required")
+			return
+		}
 		if !files.IsMarkdown(q.Path) {
 			writeJSONError(w, 400, "document required")
 			return
@@ -164,6 +168,10 @@ func (h *documentHandler) serveKB(w http.ResponseWriter, r *http.Request) {
 		_, _, target, e := h.resolveVisibleDocument(h.workspace.publicPath(root.id, q.Path))
 		if e != nil {
 			writeJSONError(w, 404, "not found")
+			return
+		}
+		if q.Action == "preview" {
+			h.renderDocument(w, r, root, q.Path, []byte(*q.Content))
 			return
 		}
 		data, e := os.ReadFile(target)
