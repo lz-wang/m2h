@@ -8,19 +8,26 @@
 
 ## [Unreleased]
 
+## [0.36.0] - 2027-01-01
+
 ### 新增
 
-- 登录后可在阅读页编辑并预览 Markdown。保存时校验原文版本，冲突时保留草稿。管理账号可载入历史版本。
-- `kb write/apply` 支持直接写入和批量预检。`check --remote` 检查远端，`kb rules` 获取维护规范。
-- `--allow-manage` 授权账号管理文档。`kb move/delete` 支持移动、改写引用及软删除。`kb log/restore`、`kb list --trash` 和 `kb read --revision` 支持历史查询及恢复。
-- `kb edit/diff` 支持局部编辑和版本比较。`kb move/delete --recursive` 支持目录操作。`kb list --assets` 和 `kb assets upload/download` 支持附件管理。
-- 长期令牌可限制允许的操作。`--allow-purge` 配合显式授权的令牌允许使用 `kb purge` 清理历史或回收站中的快照。
+- 有写入权限的账号可在阅读页编辑和预览 Markdown。保存冲突时保留草稿，管理账号可载入历史版本。
+- `kb write`、`kb edit` 和 `kb apply` 支持远程创建、局部编辑和批量变更，无需本地文档根目录。
+- `kb rules` 读取维护规范，`check --remote` 检查远程知识库。
+- `kb move` 自动改写可确定的引用，`kb delete` 将文件移入回收站。对目录操作时指定 `--recursive` 并先预演。
+- `kb log`、`kb diff` 和 `kb read --revision` 可查阅历史。用 `kb list --trash` 查看回收站，用 `kb restore` 恢复内容。
+- `kb list --assets` 可筛选未引用的附件，`kb assets upload` 和 `kb assets download` 支持传输附件。
 
 ### 变更
 
-- `kb refs --impact` 额外返回直接引用的行和列，适用于文档和附件。
-- `kb inspect --related` 返回引用、版本、标注数和多根目录中的阅读路径。预演绑定文档根和检查模式。上传完成后重新核对令牌，防止旧路径授权被复用。
-- `publish --dry-run` 将变更内容发到服务端预检。正式发布先记录原文，再安装并校验整批内容。认证数据库升级到 v9，升级前备份数据库和文档。
+- `kb refs --impact` 返回直接引用的行和列。`kb inspect --related` 返回引用、版本、标注数及阅读路径。
+- `publish --dry-run` 会上传变更内容供服务端预检。正式写入支持批次回滚和重启恢复。认证数据库升级到 v9，升级前请备份数据库和文档。
+
+### 安全
+
+- `--allow-manage` 授权可信账号移动、删除和恢复文档。长期令牌可按操作限制权限，上传后会再次校验授权。
+- 默认禁止永久清理。执行 `kb purge` 需同时配置 `--allow-manage` 和 `--allow-purge`，并使用显式授权的令牌及预演计划。
 
 ## [0.35.1] - 2026-12-31
 

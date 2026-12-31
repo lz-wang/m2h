@@ -5,7 +5,7 @@ tags:
   - agent
   - api
 create_date: 2026-11-18
-update_date: 2026-12-30
+update_date: 2027-01-01
 ---
 
 # Agent 知识库接入
@@ -82,7 +82,7 @@ list_documents()          → GET /api/files
 
 ## 远程维护
 
-使用开发版 CLI 与服务端。详见[远程维护命令](https://github.com/lz-wang/m2h/blob/main/skills/m2h/references/maintenance.md)。`POST /api/kb` 接受 JSON。传入 `action` 和可选的持久 `rootId`。读操作支持 `rules`、`check`、`inspect`、`log`、`revision`、`current`、`preview`、`assets`、`download` 和 `trash`。路径参数为 `path`。单篇令牌只能在指定路径执行授权的写入。临时令牌不能访问此接口。
+CLI 与服务端均需 0.36.0 或更高版本。详见[远程维护命令](https://github.com/lz-wang/m2h/blob/main/skills/m2h/references/maintenance.md)。`POST /api/kb` 接受 JSON。传入 `action` 和可选的持久 `rootId`。读操作支持 `rules`、`check`、`inspect`、`log`、`revision`、`current`、`preview`、`assets`、`download` 和 `trash`。路径参数为 `path`。单篇令牌只能在指定路径执行授权的写入。临时令牌不能访问此接口。
 
 写入使用 `action: "apply"` 和 `changes` 数组。可选 `dryRun`、`strict`、`id`、`plan`。服务端按最终目录状态检查受影响文档。错误阻止写入，`strict` 同时阻止警告。预演返回变更摘要和 `plan`。正式执行检查版本，返回 `operation` 和 `verified`。同一根、同一账号的请求 ID 必须唯一。预演不创建版本。多文件操作不对外部文件系统读取提供事务隔离。
 

@@ -7,7 +7,7 @@
 [![codecov](https://codecov.io/gh/lz-wang/m2h/graph/badge.svg?token=iNo6LuOlzm)](https://codecov.io/gh/lz-wang/m2h)
 [![skills.sh](https://skills.sh/b/lz-wang/m2h)](https://skills.sh/lz-wang/m2h)
 
-`m2h` 是一个支持知识库检索、标注、检查、HTML 导出和增量发布的 Markdown 工具。
+`m2h` 是一个支持知识库检索、远程编辑、版本恢复、标注、检查、HTML 导出和增量发布的 Markdown 工具。
 
 ## 特性
 
@@ -113,7 +113,7 @@ M2H_LOCAL_USERS_JSON='{"alice":"请替换为你的密码"}' m2h docs --auth loca
 登录后，选中正文并点击「标注」。可选琥珀、绿、红、紫、蓝五色，浏览器按账号记住上次新建标注的颜色。首次使用默认选中琥珀色。可在「偏好设置」中隐藏失效标注。复制标注时仅包含可定位的内容。
 LDAP 默认使用 LDAPS 或 StartTLS。明文连接需显式启用，配置见 [内置认证](docs/guides/deployment.md#内置认证可选v0270-起)。
 
-升级到 0.35.0 后，请在管理面板重新创建 API 令牌并更新环境变量。`read` 可读取授权范围内的文档、附件和反馈。服务端默认禁止令牌写入。使用 `--allow-write alice` 授权可信账号签发 `write` 令牌。详见[部署指南](docs/guides/deployment.md#可信写入账号)。
+从 0.35.0 之前的版本升级时，请在管理面板重新创建 API 令牌并更新环境变量。`read` 可读取授权范围内的文档、附件和反馈。服务端默认禁止令牌写入。使用 `--allow-write alice` 授权可信账号签发 `write` 令牌。详见[部署指南](docs/guides/deployment.md#可信写入账号)。
 
 ### 分享文档
 
@@ -145,7 +145,7 @@ m2h kb annotations list --remote wiki --status open
 
 ### 远程维护
 
-启用内置认证并显式授权后，可以直接维护远程目录。登录后点击阅读页的「编辑文档」，即可编辑、预览和保存 Markdown。用 `m2h kb rules --remote wiki` 读取维护规范，用 `m2h check --remote wiki --strict` 检查远程文档。创建、更新和批量变更分别使用 `kb write --create`、`kb write --expect` 和 `kb apply`。局部编辑和比较使用 `kb edit` 和 `kb diff`。附件使用 `kb assets upload/download`。写入前用 `--dry-run` 预检。详见[远程维护](skills/m2h/references/maintenance.md)和[权限设置](docs/guides/deployment.md#可信写入账号)。
+从 0.36.0 起，启用内置认证并显式授权后，可以直接维护远程目录。升级前请备份数据库和文档。登录后点击阅读页的「编辑文档」，即可编辑、预览和保存 Markdown。用 `m2h kb rules --remote wiki` 读取维护规范，用 `m2h check --remote wiki --strict` 检查远程文档。创建、更新和批量变更分别使用 `kb write --create`、`kb write --expect` 和 `kb apply`。局部编辑和比较使用 `kb edit` 和 `kb diff`。附件使用 `kb assets upload/download`。写入前用 `--dry-run` 预检。详见[远程维护](skills/m2h/references/maintenance.md)和[权限设置](docs/guides/deployment.md#可信写入账号)。
 
 ### 检查 Markdown
 

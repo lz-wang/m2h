@@ -3,14 +3,17 @@ title: m2h 近期能力变化
 description: 根据本地 CLI 版本选择 Markdown 语法和 Skill 用法。
 tags: [m2h, 兼容性]
 create_date: 2026-12-30
-update_date: 2026-12-31
+update_date: 2027-01-01
 ---
 
 # m2h 近期能力变化
 
 完整历史见[更新日志](https://github.com/lz-wang/m2h/blob/main/CHANGELOG.md)。检查本地版本和获取指定版本见[安装与更新](installation.md)。
 
-## 开发版
+## 0.36.0
+
+- 用 [远程维护命令](maintenance.md)直接管理文档、目录、附件和历史版本，或登录阅读页编辑 Markdown。CLI 和服务端均需 0.36.0 或更高版本。
+- 长期令牌可限制允许的操作。移动、删除和恢复需管理权限，永久清理还需单独授权。
 
 - 认证数据库升级到 v9。先备份原文和数据库。预演发布会上传变更内容进行检查，服务端不安装预演内容。
 
