@@ -10,6 +10,11 @@ update_date: 2027-01-01
 
 完整历史见[更新日志](https://github.com/lz-wang/m2h/blob/main/CHANGELOG.md)。检查本地版本和获取指定版本见[安装与更新](installation.md)。
 
+## 0.37.0
+
+- 在阅读页或侧边栏选择「分享给 Agent」，可复制读取云端文档或定位文件夹的指令。默认不附带标注。收到指令后，按[知识库操作](knowledge.md#接收分享给-agent指令)核对站点地址和连接名。
+- 在局域网 HTTP 或 HTTPS 页面上自动复制失败时，可手动复制全文。
+
 ## 0.36.0
 
 - 用 [远程维护命令](maintenance.md)直接管理文档、目录、附件和历史版本，或登录阅读页编辑 Markdown。CLI 和服务端均需 0.36.0 或更高版本。
