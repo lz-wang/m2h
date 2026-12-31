@@ -18,6 +18,7 @@ export function ManagementDialog({
   tokensEnabled,
   canWrite = false,
   canManage = false,
+  canPurge = false,
   sharesEnabled,
 }: {
   open: boolean;
@@ -27,6 +28,7 @@ export function ManagementDialog({
   tokensEnabled: boolean;
   canWrite?: boolean;
   canManage?: boolean;
+  canPurge?: boolean;
   sharesEnabled: boolean;
 }) {
   return (
@@ -72,7 +74,11 @@ export function ManagementDialog({
           </Tabs.Panel>
           {tokensEnabled ? (
             <Tabs.Panel value="tokens" keepMounted className={panelClassName}>
-              <TokenSettings canWrite={canWrite} canManage={canManage} />
+              <TokenSettings
+                canWrite={canWrite}
+                canManage={canManage}
+                canPurge={canPurge}
+              />
             </Tabs.Panel>
           ) : null}
           {sharesEnabled ? (

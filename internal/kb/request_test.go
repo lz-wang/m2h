@@ -57,3 +57,30 @@ func TestRewrite(t *testing.T) {
 		t.Error("invalid frontmatter")
 	}
 }
+
+func TestFileOperationBoundaries(t *testing.T) {
+	bad := int64(-1)
+	for _, q := range []Request{
+		{Action: "purge", Revision: "x", Path: "a.md", DryRun: true}, {Action: "purge", KeepBytes: &bad, DryRun: true},
+		{Action: "purge", OlderThan: "-1h", DryRun: true}, {Action: "purge", OlderThan: "1h"}, {Action: "purge", OlderThan: "1h", Revision: "x", DryRun: true},
+		{Action: "purge", DryRun: true}, {Action: "check", TrashOnly: true}, {Action: "log", Unused: true}, {Action: "download", Path: "a.js"},
+	} {
+		if q.Validate() == nil {
+			t.Error(q)
+		}
+	}
+	for _, c := range []Input{
+		{Action: "upload", Asset: true, Path: "a.png", Content: new(string)},
+		{Action: "upload", Asset: true, Path: "a.png"},
+		{Action: "delete", Asset: true, Path: "a.png"},
+		{Action: "delete", Recursive: true, Path: "a", Expect: "x"},
+		{Action: "move", Recursive: true, Path: "a", To: "a/b"},
+		{Action: "upload", Asset: true, Path: "a.md", Data: new([]byte)},
+		{Action: "edit", Mode: "set", Path: "a.md", Target: "x.y"},
+		{Action: "delete", Mode: "append", Path: "a.md"},
+	} {
+		if c.validate() == nil {
+			t.Error(c)
+		}
+	}
+}

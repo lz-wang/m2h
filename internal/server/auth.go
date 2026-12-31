@@ -48,14 +48,14 @@ const (
 // the authenticator behind the mode, the scs session manager backed by
 // SQLite, the login limiter, and the trusted public origin.
 type authStack struct {
-	writers, managers []string
-	dataDir           string
-	mode              auth.Mode
-	authenticator     auth.Authenticator
-	sessions          *scs.SessionManager
-	sessionStore      *auth.SQLiteSessionStore
-	limiter           *auth.LoginLimiter
-	loginGate         *loginGate
+	writers, managers, purgers []string
+	dataDir                    string
+	mode                       auth.Mode
+	authenticator              auth.Authenticator
+	sessions                   *scs.SessionManager
+	sessionStore               *auth.SQLiteSessionStore
+	limiter                    *auth.LoginLimiter
+	loginGate                  *loginGate
 	// authorizer re-validates previously issued credentials — sessions
 	// and API tokens — against the current configuration on every
 	// request, so removing an account retires its outstanding
@@ -210,6 +210,7 @@ type loginRequest struct {
 
 // principalResponse is the JSON body of /api/auth/me and login success.
 type principalResponse struct {
+	CanPurge    bool   `json:"canPurge,omitempty"`
 	CanManage   bool   `json:"canManage,omitempty"`
 	CanWrite    bool   `json:"canWrite,omitempty"`
 	Username    string `json:"username"`
@@ -268,7 +269,7 @@ func (handler *documentHandler) serveLogin(response http.ResponseWriter, request
 	stack.sessions.Put(request.Context(), sessionDisplayName, identity.DisplayName)
 	stack.sessions.Put(request.Context(), sessionProvider, identity.Provider)
 
-	writeJSON(response, http.StatusOK, principalResponse{CanManage: slices.Contains(handler.auth.managers, identity.Username), CanWrite: slices.Contains(handler.auth.writers, identity.Username),
+	writeJSON(response, http.StatusOK, principalResponse{CanPurge: slices.Contains(handler.auth.purgers, identity.Username), CanManage: slices.Contains(handler.auth.managers, identity.Username), CanWrite: slices.Contains(handler.auth.writers, identity.Username),
 		Username:    identity.Username,
 		DisplayName: identity.DisplayName,
 		Provider:    identity.Provider,
@@ -308,7 +309,7 @@ func (handler *documentHandler) serveAuthMe(response http.ResponseWriter, reques
 		writeJSONError(response, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	writeJSON(response, http.StatusOK, principalResponse{CanManage: slices.Contains(handler.auth.managers, identity.Username), CanWrite: slices.Contains(handler.auth.writers, identity.Username),
+	writeJSON(response, http.StatusOK, principalResponse{CanPurge: slices.Contains(handler.auth.purgers, identity.Username), CanManage: slices.Contains(handler.auth.managers, identity.Username), CanWrite: slices.Contains(handler.auth.writers, identity.Username),
 		Username:    identity.Username,
 		DisplayName: identity.DisplayName,
 		Provider:    identity.Provider,
@@ -416,6 +417,13 @@ func (h *documentHandler) serveCapabilities(w http.ResponseWriter, r *http.Reque
 	}
 	if scoped {
 		result["permission"] = scope.Permission
+		actions := []string{}
+		for _, action := range []string{"create", "update", "feedback", "upload", "move", "delete", "restore", "purge"} {
+			if scope.Can(action) {
+				actions = append(actions, action)
+			}
+		}
+		result["actions"] = actions
 		result["resource"] = scope.Resource
 		if !limitedToken(record) {
 			features = append(features, "feedback", "attachments")
@@ -430,15 +438,34 @@ func (h *documentHandler) serveCapabilities(w http.ResponseWriter, r *http.Reque
 			}
 			result["roots"] = roots
 			if directory && scope.Resource.Type != auth.ResourceDocument {
-				features = append(features, "check", "log", "rules")
+				features = append(features, "check", "log", "rules", "diff", "assets", "download")
 				if scope.Allows(auth.PermissionManage) {
-					features = append(features, "move", "delete", "restore", "trash")
+					features = append(features, "trash")
+					for _, action := range []string{"move", "delete", "restore", "purge"} {
+						if scope.Can(action) {
+							features = append(features, action)
+						}
+					}
+					if scope.Can("move") || scope.Can("delete") {
+						features = append(features, "recursive")
+					}
 				}
 			}
-			if scope.Allows(auth.PermissionWrite) {
+			if scope.Can("feedback") {
 				features = append(features, "resolve")
-				if directory {
-					features = append(features, "publish", "write", "apply")
+			}
+			if directory {
+				if scope.Can("create") || scope.Can("update") {
+					features = append(features, "publish", "write")
+				}
+				if scope.Can("update") {
+					features = append(features, "edit")
+				}
+				if scope.Can("upload") {
+					features = append(features, "upload")
+				}
+				if scope.Can("create") || scope.Can("update") || scope.Can("upload") || scope.Can("delete") || scope.Can("move") || scope.Can("restore") {
+					features = append(features, "apply")
 				}
 			}
 		}

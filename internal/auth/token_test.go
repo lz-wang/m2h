@@ -128,3 +128,37 @@ func TestRejectInvalidStoredAccess(t *testing.T) {
 		}
 	}
 }
+
+func TestRestrictedActions(t *testing.T) {
+	s := TokenScope{Permission: PermissionManage}
+	s.Resource.Type = ResourceAllPublished
+	if s.Can("purge") || !s.Can("upload") || !s.Can("delete") || s.Can("unknown") {
+		t.Fatal(s)
+	}
+	for _, actions := range [][]string{{}, {"delete", "delete"}, {"unknown"}} {
+		s.Actions = actions
+		if s.Validate() == nil {
+			t.Fatal(actions)
+		}
+	}
+	s.Actions = []string{"restore", "purge"}
+	if s.Validate() != nil || !s.Can("purge") || s.Can("delete") {
+		t.Fatal(s)
+	}
+	s.Permission = PermissionWrite
+	if s.Validate() == nil || s.Can("purge") {
+		t.Fatal(s)
+	}
+	s.Resource.Type = ResourceDocument
+	s.Resource.RootID = "root"
+	s.Resource.Path = "a.md"
+	s.Actions = []string{"upload"}
+	if s.Validate() == nil {
+		t.Fatal(s)
+	}
+	s.Actions = nil
+	s.Permission = PermissionManage
+	if s.Validate() == nil {
+		t.Fatal(s)
+	}
+}

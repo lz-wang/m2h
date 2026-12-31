@@ -20,6 +20,16 @@ import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 import { expiryOptions } from "../../lib/expiry";
 
+const actionNames: Record<string, string> = {
+  create: "创建",
+  update: "更新",
+  upload: "上传附件",
+  feedback: "处理标注",
+  move: "移动",
+  delete: "删除",
+  restore: "恢复",
+  purge: "永久清理",
+};
 function describeScope(token: TokenItem): string {
   switch (token.scope.resource.type) {
     case "all_published":
@@ -50,7 +60,9 @@ interface RootOption {
 export function TokenSettings({
   canWrite = false,
   canManage = false,
-}: { canWrite?: boolean; canManage?: boolean } = {}) {
+  canPurge = false,
+}: { canWrite?: boolean; canManage?: boolean; canPurge?: boolean } = {}) {
+  const [actions, setActions] = useState<string[] | null>(null);
   const [permission, setPermission] = useState<"read" | "write" | "manage">(
     "read",
   );
@@ -188,7 +200,7 @@ export function TokenSettings({
 
   const create = async () => {
     const trimmed = name.trim();
-    if (creating) {
+    if (creating || actions?.length === 0) {
       return;
     }
     if (scopeType !== "all_published" && rootId === "") {
@@ -215,6 +227,7 @@ export function TokenSettings({
           : { expiresInDays: days }),
         scope: {
           permission,
+          ...(actions ? { actions } : {}),
           resource:
             scopeType === "all_published"
               ? { type: "all_published" }
@@ -228,6 +241,7 @@ export function TokenSettings({
       setCopied(false);
       setName("");
       setPermission("read");
+      setActions(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "创建令牌失败");
     } finally {
@@ -287,6 +301,7 @@ export function TokenSettings({
           onClick={() => {
             setName("");
             setPermission("read");
+            setActions(null);
             setExpiresInDays(String(30 / 1440));
             setScopeType("all_published");
             setDocumentPath("");
@@ -372,6 +387,12 @@ export function TokenSettings({
                         : token.scope.permission === "write"
                           ? "读写"
                           : "只读"}
+                      {token.scope.actions?.length
+                        ? " · " +
+                          token.scope.actions
+                            .map((name) => actionNames[name] ?? name)
+                            .join("、")
+                        : null}
                     </span>
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap">
@@ -483,15 +504,16 @@ export function TokenSettings({
                     aria-label="权限"
                     className="border-border bg-background h-9 rounded-md border px-2 text-sm"
                     value={permission}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      setActions(null);
                       setPermission(
                         event.target.value === "manage"
                           ? "manage"
                           : event.target.value === "write"
                             ? "write"
                             : "read",
-                      )
-                    }
+                      );
+                    }}
                   >
                     <option value="read">只读 · 文档、附件与标注</option>
                     {canManage && scopeType !== "document" ? (
@@ -517,6 +539,12 @@ export function TokenSettings({
                     }
                     onChange={(event) => {
                       const next = event.target.value;
+                      if (next === "指定单篇文档")
+                        setActions(
+                          (current) =>
+                            current?.filter((action) => action !== "upload") ??
+                            null,
+                        );
                       setScopeType(
                         next === "指定文档根目录"
                           ? "root"
@@ -622,11 +650,68 @@ export function TokenSettings({
                   </Select.Root>
                 ) : null}
               </div>
+              {permission !== "read" && (
+                <fieldset className="space-y-2">
+                  <legend className="text-sm">允许的操作</legend>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={actions !== null}
+                      onChange={(event) =>
+                        setActions(event.target.checked ? [] : null)
+                      }
+                    />
+                    仅允许指定操作
+                  </label>
+                  {actions !== null && (
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        "create",
+                        "update",
+                        "feedback",
+                        ...(scopeType === "document" ? [] : ["upload"]),
+                        ...(permission === "manage"
+                          ? [
+                              "move",
+                              "delete",
+                              "restore",
+                              ...(canPurge ? ["purge"] : []),
+                            ]
+                          : []),
+                      ].map((name) => (
+                        <label
+                          key={name}
+                          className="flex items-center gap-2 text-sm"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={actions.includes(name)}
+                            onChange={(event) =>
+                              setActions(
+                                event.target.checked
+                                  ? [...actions, name]
+                                  : actions.filter((item) => item !== name),
+                              )
+                            }
+                          />
+                          {actionNames[name]}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  <p className="text-muted-foreground text-xs">
+                    {actions !== null
+                      ? "至少选择一项。移动时改写其他文档的链接还需更新权限。"
+                      : "默认权限不含永久清理。"}
+                  </p>
+                </fieldset>
+              )}
               <Button
                 className="self-end"
                 size="sm"
                 disabled={
                   creating ||
+                  actions?.length === 0 ||
                   (scopeType !== "all_published" && rootId === "") ||
                   (scopeType === "document" && documentPath === "")
                 }

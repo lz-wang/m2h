@@ -75,7 +75,11 @@ func (h *documentHandler) serveKB(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, item := range q.Changes {
-			if !scope.CoversDocument(root.identity, item.Path) || (item.Action == "move" || item.Action == "restore" || item.Action == "delete") && !scope.Allows(auth.PermissionManage) {
+			action := item.Action
+			if action == "edit" {
+				action = "update"
+			}
+			if !scope.CoversDocument(root.identity, item.Path) || !scope.Can(action) {
 				writeJSONError(w, 403, "change outside authorization")
 				return
 			}
@@ -90,6 +94,14 @@ func (h *documentHandler) serveKB(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	db := h.auth.dataStore
 	switch q.Action {
+	case "purge":
+		if !scope.Can("purge") {
+			writeJSONError(w, 403, "explicit administrative purge grant required")
+			return
+		}
+		h.purgeKB(w, r, root, q, who.ID)
+	case "download", "assets":
+		serveKBAssets(w, r, root, q)
 	case "check":
 		if _, err = check.Rules(q.Enable, q.Disable, ""); err != nil {
 			writeJSONError(w, 400, err.Error())
@@ -144,7 +156,7 @@ func (h *documentHandler) serveKB(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, map[string]any{"path": q.Path, "content": string(b), "revision": q.Revision, "hash": fileHash(b)})
-	case "inspect":
+	case "inspect", "current":
 		if !files.IsMarkdown(q.Path) {
 			writeJSONError(w, 400, "document required")
 			return
@@ -157,6 +169,14 @@ func (h *documentHandler) serveKB(w http.ResponseWriter, r *http.Request) {
 		data, e := os.ReadFile(target)
 		if e != nil {
 			writeJSONError(w, 500, "read document")
+			return
+		}
+		if q.Action == "current" {
+			if !utf8.Valid(data) {
+				writeJSONError(w, 400, "invalid UTF-8")
+				return
+			}
+			writeJSON(w, 200, map[string]any{"content": string(data), "hash": fileHash(data)})
 			return
 		}
 		doc, e := library.Inspect(q.Path, data)
@@ -241,6 +261,12 @@ func (h *documentHandler) applyKB(w http.ResponseWriter, r *http.Request, q kb.R
 		writeJSONError(w, status, err.Error())
 		return
 	}
+	for _, change := range changes {
+		if change.Action == "rewrite" && !scope.Can("update") {
+			writeJSONError(w, 403, "rewriting incoming references requires update")
+			return
+		}
+	}
 	encoded, _ := json.Marshal(changes)
 	plan := library.Hash(encoded)
 	if q.Plan != "" && q.Plan != plan {
@@ -265,6 +291,11 @@ func (h *documentHandler) applyKB(w http.ResponseWriter, r *http.Request, q kb.R
 			reportInstallError(w, err)
 			return
 		}
+		var paths []string
+		for _, c := range changes {
+			paths = append(paths, c.Path)
+		}
+		cleanEmptyFolders(base, q, paths)
 	}
 	writeJSON(w, 200, map[string]any{"dryRun": q.DryRun, "plan": plan, "operation": op, "verified": !q.DryRun, "warnings": report.Warnings})
 }
@@ -275,7 +306,11 @@ func (h *documentHandler) planKB(ctx context.Context, root workspaceRoot, base *
 	seen := map[string]bool{}
 	moves := map[string]string{}
 	var total int
-	for _, item := range q.Changes {
+	items, err := expandDirectories(ctx, base, root, q)
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range items {
 		c := store.Change{Path: item.Path, Action: item.Action, To: item.To, Mode: 0644}
 		if item.Trash != "" {
 			deleted, e := db.LoadChange(ctx, root.identity, item.Trash, "committed")
@@ -284,6 +319,9 @@ func (h *documentHandler) planKB(ctx context.Context, root workspaceRoot, base *
 			}
 			c.Path, c.Content, c.From, c.Mode = deleted.Path, deleted.Original, item.Trash, deleted.Mode
 			if c.To != "" {
+				if files.IsMarkdown(c.To) != files.IsMarkdown(c.Path) {
+					return nil, errors.New("restore requires the original file type")
+				}
 				c.Path, c.To = c.To, ""
 			}
 			if c.Content == nil {
@@ -298,8 +336,7 @@ func (h *documentHandler) planKB(ctx context.Context, root workspaceRoot, base *
 				return nil, fmt.Errorf("duplicate path %q", name)
 			}
 			seen[name] = true
-			allowed, e := root.scope.admittedByPolicy(name)
-			if e != nil || !allowed {
+			if !admittedFile(root, name) {
 				return nil, os.ErrPermission
 			}
 		}
@@ -316,6 +353,16 @@ func (h *documentHandler) planKB(ctx context.Context, root workspaceRoot, base *
 			c.Mode = uint32(mode.Perm())
 		}
 		switch item.Action {
+		case "upload":
+			c.Content = *item.Data
+			if c.Content == nil {
+				c.Content = []byte{}
+			}
+		case "edit":
+			c.Content, e = kb.Edit(old, item)
+			if e != nil {
+				return nil, e
+			}
 		case "create", "update":
 			c.Content = []byte(*item.Content)
 		case "restore":
@@ -332,6 +379,9 @@ func (h *documentHandler) planKB(ctx context.Context, root workspaceRoot, base *
 			c.Content = old
 			moves[c.Path] = c.To
 		}
+		if len(c.Content) > publish.Limit {
+			return nil, errors.New("file exceeds 64 MiB")
+		}
 		c.Hash = fileHash(c.Content)
 		total += len(c.Content) + len(c.Original)
 		if total > 2*publish.Limit {
@@ -340,7 +390,17 @@ func (h *documentHandler) planKB(ctx context.Context, root workspaceRoot, base *
 		changes = append(changes, c)
 	}
 	if len(moves) > 0 {
-		return rewriteMoves(ctx, root, base, changes, moves)
+		changes, err = rewriteMoves(ctx, root, base, changes, moves)
+		if err != nil {
+			return nil, err
+		}
+		total = 0
+		for _, c := range changes {
+			total += len(c.Content) + len(c.Original)
+			if total > 2*publish.Limit || len(c.Content) > publish.Limit {
+				return nil, errors.New("rewrite exceeds batch limit")
+			}
+		}
 	}
 	return changes, nil
 }

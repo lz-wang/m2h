@@ -237,6 +237,7 @@ export type AuthMode = "none" | "local" | "ldap";
 export interface AuthIdentity {
   canWrite?: boolean;
   canManage?: boolean;
+  canPurge?: boolean;
   username: string;
   displayName: string;
   provider: string;
@@ -276,6 +277,7 @@ function parseIdentity(payload: unknown): AuthIdentity {
   }
   return {
     username: payload.username,
+    ...(payload.canPurge === true ? { canPurge: true } : {}),
     ...(payload.canManage === true ? { canManage: true } : {}),
     ...(payload.canWrite === true ? { canWrite: true } : {}),
     displayName: payload.displayName,
@@ -553,6 +555,7 @@ export async function reanchorAnnotation(
 
 // API token wire types.
 export interface TokenScopeData {
+  actions?: string[];
   permission: "read" | "write" | "manage";
   resource: {
     type: "all_published" | "root" | "document";
@@ -587,6 +590,12 @@ function parseTokenItem(value: unknown): TokenItem {
     (value.scope.permission !== "read" &&
       value.scope.permission !== "write" &&
       value.scope.permission !== "manage") ||
+    (value.scope.actions !== undefined &&
+      (!Array.isArray(value.scope.actions) ||
+        value.scope.actions.length === 0 ||
+        !value.scope.actions.every(
+          (name: unknown) => typeof name === "string",
+        ))) ||
     !isRecord(value.scope.resource)
   ) {
     throw new Error("令牌响应格式无效");
@@ -601,6 +610,9 @@ function parseTokenItem(value: unknown): TokenItem {
     kind: value.kind === "temporary" ? "temporary" : "persistent",
     scope: {
       permission: value.scope.permission,
+      ...(Array.isArray(value.scope.actions)
+        ? { actions: value.scope.actions as string[] }
+        : {}),
       resource: {
         type: resource.type as TokenScopeData["resource"]["type"],
       },

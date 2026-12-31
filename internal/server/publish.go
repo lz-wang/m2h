@@ -117,6 +117,12 @@ func (h *documentHandler) servePublish(w http.ResponseWriter, r *http.Request) {
 				change.Action = "create"
 			}
 		}
+		if change.Action == "create" || change.Action == "update" {
+			if !scope.Can(change.Action) || asset && len(scope.Actions) > 0 && !scope.Can("upload") {
+				writeJSONError(w, 403, "publication action denied")
+				return
+			}
+		}
 		result.Changes = append(result.Changes, change)
 		if !batch.Apply && !batch.Validate {
 			continue

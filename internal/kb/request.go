@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/lz-wang/m2h/internal/files"
@@ -16,28 +17,37 @@ import (
 )
 
 type Request struct {
-	Action   string   `json:"action"`
-	RootID   string   `json:"rootId,omitempty"`
-	Path     string   `json:"path,omitempty"`
-	Revision string   `json:"revision,omitempty"`
-	ID       string   `json:"id,omitempty"`
-	Actor    string   `json:"actor,omitempty"`
-	Enable   []string `json:"enable,omitempty"`
-	Disable  []string `json:"disable,omitempty"`
-	Changes  []Input  `json:"changes,omitempty"`
-	DryRun   bool     `json:"dryRun,omitempty"`
-	Strict   bool     `json:"strict,omitempty"`
-	Plan     string   `json:"plan,omitempty"`
+	TrashOnly bool     `json:"trashOnly,omitempty"`
+	OlderThan string   `json:"olderThan,omitempty"`
+	KeepBytes *int64   `json:"keepBytes,omitempty"`
+	Unused    bool     `json:"unused,omitempty"`
+	Action    string   `json:"action"`
+	RootID    string   `json:"rootId,omitempty"`
+	Path      string   `json:"path,omitempty"`
+	Revision  string   `json:"revision,omitempty"`
+	ID        string   `json:"id,omitempty"`
+	Actor     string   `json:"actor,omitempty"`
+	Enable    []string `json:"enable,omitempty"`
+	Disable   []string `json:"disable,omitempty"`
+	Changes   []Input  `json:"changes,omitempty"`
+	DryRun    bool     `json:"dryRun,omitempty"`
+	Strict    bool     `json:"strict,omitempty"`
+	Plan      string   `json:"plan,omitempty"`
 }
 
 type Input struct {
-	Action   string  `json:"action"`
-	Path     string  `json:"path,omitempty"`
-	To       string  `json:"to,omitempty"`
-	Expect   string  `json:"expect,omitempty"`
-	Content  *string `json:"content,omitempty"`
-	Revision string  `json:"revision,omitempty"`
-	Trash    string  `json:"trash,omitempty"`
+	Recursive bool    `json:"recursive,omitempty"`
+	Asset     bool    `json:"asset,omitempty"`
+	Data      *[]byte `json:"data,omitempty"`
+	Mode      string  `json:"mode,omitempty"`
+	Target    string  `json:"target,omitempty"`
+	Action    string  `json:"action"`
+	Path      string  `json:"path,omitempty"`
+	To        string  `json:"to,omitempty"`
+	Expect    string  `json:"expect,omitempty"`
+	Content   *string `json:"content,omitempty"`
+	Revision  string  `json:"revision,omitempty"`
+	Trash     string  `json:"trash,omitempty"`
 }
 
 func Decode(data []byte, target any) error {
@@ -64,6 +74,9 @@ func (r Request) Validate() error {
 	if len(r.ID) > 128 || strings.ContainsAny(r.ID, "\x00\r\n") || r.Plan != "" && !publish.ValidHash(r.Plan) {
 		return errors.New("invalid operation id or plan")
 	}
+	if r.Action != "purge" && (r.KeepBytes != nil || r.OlderThan != "" || r.TrashOnly) || r.Action != "assets" && r.Unused {
+		return errors.New("unexpected retention or attachment options")
+	}
 	if r.Path != "" && !ValidPath(r.Path) {
 		return errors.New("invalid relative path")
 	}
@@ -77,11 +90,36 @@ func (r Request) Validate() error {
 				return fmt.Errorf("change %d: %w", i+1, err)
 			}
 		}
+	case "purge":
+		count := 0
+		if r.Revision != "" {
+			count++
+		}
+		if r.OlderThan != "" {
+			if d, e := time.ParseDuration(r.OlderThan); e != nil || d <= 0 {
+				return errors.New("specify a positive duration")
+			}
+			count++
+		}
+		if r.KeepBytes != nil {
+			if *r.KeepBytes < 0 {
+				return errors.New("negative retention budget")
+			}
+			count++
+		}
+		if r.Path != "" || r.Actor != "" || r.ID != "" || len(r.Enable)+len(r.Disable) > 0 || count != 1 || !r.DryRun && r.Plan == "" || len(r.Changes) > 0 || r.Strict {
+			return errors.New("purge requires one retention selector and a reviewed --plan or --dry-run")
+		}
+		return nil
 	case "revision":
 		if r.Revision == "" || !files.IsMarkdown(r.Path) {
 			return errors.New("revision and Markdown path required")
 		}
-	case "check", "log", "rules", "trash", "inspect":
+	case "download":
+		if r.Path == "" || !files.AssetAllowed(r.Path, true) {
+			return errors.New("expected a passive attachment")
+		}
+	case "assets", "current", "check", "log", "rules", "trash", "inspect":
 	default:
 		return errors.New("unknown knowledge base action")
 	}
@@ -92,8 +130,22 @@ func (r Request) Validate() error {
 }
 
 func (c Input) validate() error {
-	if c.Path != "" && (!ValidPath(c.Path) || !files.IsMarkdown(c.Path)) || c.To != "" && (!ValidPath(c.To) || !files.IsMarkdown(c.To)) {
+	if c.Path != "" && !ValidPath(c.Path) || c.To != "" && !ValidPath(c.To) {
+		return errors.New("invalid relative path")
+	}
+	if c.Recursive || c.Asset || c.Data != nil {
+		return c.validateFiles()
+	}
+	if c.Path != "" && !files.IsMarkdown(c.Path) || c.To != "" && !files.IsMarkdown(c.To) && c.Trash == "" {
 		return errors.New("invalid Markdown path")
+	}
+	if c.Action != "edit" && (c.Mode != "" || c.Target != "") {
+		return errors.New("mode and target require edit")
+	}
+	if c.Action == "edit" {
+		if c.Mode != "append" && c.Mode != "replace" && c.Mode != "section" && c.Mode != "set" || (c.Mode == "append") != (c.Target == "") || c.Mode == "set" && !keyName.MatchString(c.Target) {
+			return errors.New("choose append, replace, section or set with a valid target")
+		}
 	}
 	if c.Trash != "" {
 		if c.Action != "restore" || c.Path != "" || c.Expect != "" || c.Content != nil || c.Revision != "" || strings.HasSuffix(c.Trash, "~") {
@@ -111,13 +163,32 @@ func (c Input) validate() error {
 	} else if !publish.ValidHash(c.Expect) {
 		return errors.New("expected current sha256 hash")
 	}
-	if (c.Action == "move") != (c.To != "") || (c.Action == "restore") != (c.Revision != "") || (c.Action == "create" || c.Action == "update") != (c.Content != nil) {
+	if (c.Action == "move") != (c.To != "") || (c.Action == "restore") != (c.Revision != "") || (c.Action == "create" || c.Action == "update" || c.Action == "edit") != (c.Content != nil) {
 		return errors.New("invalid change fields")
 	}
 	switch c.Action {
-	case "create", "update", "move", "delete", "restore":
+	case "edit", "create", "update", "move", "delete", "restore":
 		return nil
 	default:
 		return errors.New("unknown change action")
 	}
+}
+
+func (c Input) validateFiles() error {
+	if c.Path == "" || c.Trash != "" || c.Mode != "" || c.Target != "" || c.Revision != "" || c.Content != nil {
+		return errors.New("invalid file operation")
+	}
+	if c.Recursive {
+		if c.Asset || c.Expect != "" || c.Data != nil || c.Action != "move" && c.Action != "delete" || (c.Action == "move") != (c.To != "") || c.To != "" && strings.HasPrefix(c.To+"/", c.Path+"/") {
+			return errors.New("recursive move or delete requires a distinct directory and no --expect")
+		}
+		return nil
+	}
+	if !c.Asset || !files.AssetAllowed(c.Path, true) || c.To != "" || c.Expect != "" && !publish.ValidHash(c.Expect) {
+		return errors.New("invalid attachment")
+	}
+	if c.Action == "delete" && c.Expect != "" && c.Data == nil || c.Action == "upload" && c.Data != nil {
+		return nil
+	}
+	return errors.New("specify an upload or a conditional attachment delete")
 }

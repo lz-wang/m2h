@@ -50,6 +50,7 @@ async function openDialog(canWrite = false, canManage = false) {
         <ManagementDialog
           canWrite={canWrite}
           canManage={canManage}
+          canPurge={canManage}
           reader={{
             mode: "auto",
             width: "standard",
@@ -71,6 +72,32 @@ async function openDialog(canWrite = false, canManage = false) {
 }
 
 describe("TokenSettings", () => {
+  it("requires a nonempty explicit action selection for permanent removal", async () => {
+    const scope = {
+      permission: "manage",
+      actions: ["purge"],
+      resource: { type: "all_published" },
+    };
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ tokens: [] }))
+      .mockResolvedValueOnce(
+        jsonResponse(tokenPayload({ scope, secret: "sample" })),
+      );
+    await openDialog(true, true);
+    await userEvent.click(screen.getByRole("button", { name: "新建" }));
+    await userEvent.selectOptions(screen.getByLabelText("权限"), "manage");
+    await userEvent.click(screen.getByLabelText("仅允许指定操作"));
+    const submit = screen.getByRole("button", {
+      name: "创建",
+    }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    await userEvent.click(screen.getByLabelText("永久清理"));
+    await userEvent.click(submit);
+    expect(
+      JSON.parse(jsonBody(fetchMock.mock.calls[1]?.[1]?.body)),
+    ).toMatchObject({ scope });
+    expect(await screen.findByText("sample")).toBeTruthy();
+  });
   it("recognizes management credentials", async () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse({

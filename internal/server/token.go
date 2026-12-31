@@ -148,6 +148,10 @@ func (handler *documentHandler) serveCreateToken(response http.ResponseWriter, r
 		writeJSONError(response, http.StatusBadRequest, "temporary and version-bound tokens require one read-only document")
 		return
 	}
+	if scope.Can("purge") && !slices.Contains(handler.auth.purgers, identity.Username) {
+		writeJSONError(response, 403, "purge access disabled")
+		return
+	}
 	if scope.Allows(auth.PermissionManage) && !slices.Contains(handler.auth.managers, identity.Username) {
 		writeJSONError(response, 403, "management disabled")
 		return
@@ -299,6 +303,10 @@ func (handler *documentHandler) authorizeBearer(response http.ResponseWriter, re
 	}
 
 	path := request.URL.Path
+	if scope.Can("purge") && !slices.Contains(handler.auth.purgers, record.OwnerName) {
+		writeJSONError(response, 403, "purge access disabled")
+		return
+	}
 	if scope.Allows(auth.PermissionManage) && !slices.Contains(handler.auth.managers, record.OwnerName) {
 		writeJSONError(response, 403, "management disabled")
 		return
@@ -379,7 +387,7 @@ func (handler *documentHandler) enforceTokenScope(
 		writeJSONError(response, 403, "write token required")
 		return errHandled
 	case path == "/api/feedback" || strings.HasPrefix(path, "/api/feedback/"):
-		if request.Method == http.MethodGet || scope.Allows(auth.PermissionWrite) {
+		if request.Method == http.MethodGet || scope.Can("feedback") {
 			return nil
 		}
 		writeJSONError(response, 403, "write token required")
