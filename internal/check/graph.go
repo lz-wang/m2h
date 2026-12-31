@@ -13,6 +13,7 @@ type Edge struct {
 	From      string `json:"from"`
 	To        string `json:"to"`
 	Line      int    `json:"line"`
+	Column    int    `json:"column,omitempty"`
 	Fragment  string `json:"fragment,omitempty"`
 	Asset     bool   `json:"asset,omitempty"`
 	Directory string `json:"-"`
@@ -32,7 +33,7 @@ func (g Graph) Query(p, mode string) map[string]any {
 		if e.From != e.To {
 			incoming[e.To] = true
 		}
-		if mode != "outgoing" && e.To == p || mode != "incoming" && e.From == p {
+		if mode != "outgoing" && e.To == p || mode != "incoming" && mode != "impact" && e.From == p {
 			selected = append(selected, e)
 		}
 	}
@@ -53,7 +54,7 @@ func (g Graph) Query(p, mode string) map[string]any {
 				docs = append(docs, d)
 			}
 		}
-		return map[string]any{"path": p, "affected": docs}
+		return map[string]any{"path": p, "affected": docs, "incoming": append([]Edge{}, selected...)}
 	}
 	return map[string]any{"path": p, "references": append([]Edge{}, selected...)}
 }

@@ -41,7 +41,7 @@ m2h kb refs guide.md --remote wiki --impact
 m2h kb refs --root docs --orphans
 ```
 
-远程分析需要完整根目录的读取权限。孤立文档在当前范围内没有入站引用，其他范围仍可能有引用。
+远程分析需要完整根目录的读取权限。对文档或附件执行 `--impact`，用 `incoming` 定位直接引用的行和列，用 `affected` 查看直接及间接受影响的文档。旧版 CLI 的 `--impact` 只有影响列表。孤立文档在当前范围内没有入站引用，其他范围仍可能有引用。
 
 ## 读者反馈
 
