@@ -51,6 +51,12 @@ func TestIncremental(t *testing.T) {
 	if len(g.Query("b.md", "impact")["affected"].([]string)) != 2 || len(g.Query("", "orphans")["orphans"].([]string)) != 2 || len(g.Query("a.md", "outgoing")["references"].([]Edge)) != 2 {
 		t.Fatal(g)
 	}
+	for _, target := range []string{"img.png", "b.md"} {
+		direct := g.Query(target, "impact")["incoming"].([]Edge)
+		if len(direct) != 1 || direct[0].From != "a.md" || direct[0].Line != 3 || direct[0].Column < 1 || direct[0].Asset != (target == "img.png") {
+			t.Error(target, direct)
+		}
+	}
 	git("mv", "b.md", "new.md")
 	opt.Since = "HEAD"
 	opt.Changed = false

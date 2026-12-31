@@ -247,7 +247,7 @@ func checkReference(
 		if status.state == targetMissing && reference.Route == markdown.ReferenceRouteLink {
 			directoryTarget = status.target
 		}
-		resolver.graph.Edges = append(resolver.graph.Edges, Edge{From: current.relative, To: status.target, Fragment: local.Fragment, Line: reference.Line, Asset: asset, Canonical: status.resolved, Directory: directoryTarget})
+		resolver.graph.Edges = append(resolver.graph.Edges, Edge{From: current.relative, To: status.target, Fragment: local.Fragment, Line: reference.Line, Column: reference.Column, Asset: asset, Canonical: status.resolved, Directory: directoryTarget})
 	}
 	switch status.state {
 	case targetMissing:
