@@ -17,6 +17,7 @@ import (
 )
 
 type Request struct {
+	Content   *string  `json:"content,omitempty"`
 	TrashOnly bool     `json:"trashOnly,omitempty"`
 	OlderThan string   `json:"olderThan,omitempty"`
 	KeepBytes *int64   `json:"keepBytes,omitempty"`
@@ -80,7 +81,14 @@ func (r Request) Validate() error {
 	if r.Path != "" && !ValidPath(r.Path) {
 		return errors.New("invalid relative path")
 	}
+	if (r.Action == "preview") != (r.Content != nil) {
+		return errors.New("only draft preview requires content")
+	}
 	switch r.Action {
+	case "preview":
+		if !files.IsMarkdown(r.Path) || len(*r.Content) > publish.Limit {
+			return errors.New("preview requires a Markdown path and at most 64 MiB")
+		}
 	case "apply":
 		if len(r.Changes) == 0 || len(r.Changes) > 20000 {
 			return errors.New("expected 1 to 20000 changes")

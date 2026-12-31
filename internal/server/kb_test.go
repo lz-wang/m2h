@@ -17,6 +17,8 @@ import (
 )
 
 type kbResponse struct {
+	HTML       string            `json:"html"`
+	Title      string            `json:"title"`
 	Operation  store.Operation   `json:"operation"`
 	Plan       string            `json:"plan"`
 	Content    string            `json:"content"`
@@ -198,4 +200,30 @@ func TestKBSessionAndInvalidRequests(t *testing.T) {
 			t.Fatal(w.Code)
 		}
 	}
+}
+
+func TestKBDraft(t *testing.T) {
+	f, mgr := kbFixture(t)
+	read := issue(t, f, "read", map[string]any{"type": "all_published"}, 201)
+	q := kb.Request{Action: "preview", Path: "guide.md", Content: textPointer("---\ntitle: Draft\n---\n# Preview\n\n[link](a.md)\n")}
+	kbCall(t, f, read, q, 403)
+	result := kbCall(t, f, mgr, q, 200)
+	if result.Title != "Draft" || !strings.Contains(result.HTML, `href="/doc/a.md"`) {
+		t.Fatal(result)
+	}
+	if bytes, err := os.ReadFile(filepath.Join(f.docsDir, q.Path)); err != nil || library.Hash(bytes) != f.document.Hash {
+		t.Fatal("wrote preview", err)
+	}
+	if len(kbCall(t, f, mgr, kb.Request{Action: "log"}, 200).Operations) > 0 {
+		t.Fatal("journaled preview")
+	}
+	q.Path = "missing.md"
+	kbCall(t, f, mgr, q, 404)
+	q.Path = "asset.txt"
+	kbCall(t, f, mgr, q, 400)
+	q.Path = "guide.md"
+	q.Content = textPointer("---\ntitle: [broken\n---\n")
+	kbCall(t, f, mgr, q, 422)
+	q.Content = nil
+	kbCall(t, f, mgr, q, 400)
 }

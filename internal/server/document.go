@@ -14,6 +14,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -98,6 +99,7 @@ type documentRefResponse struct {
 }
 
 type documentResponse struct {
+	Editable    bool                 `json:"editable,omitempty"`
 	Path        string               `json:"path"`
 	Title       string               `json:"title"`
 	HTML        string               `json:"html"`
@@ -372,6 +374,12 @@ func (handler *documentHandler) serveDocument(response http.ResponseWriter, requ
 		writeJSONError(response, http.StatusConflict, "document_changed")
 		return
 	}
+	handler.renderDocument(response, request, root, relative, contents)
+}
+
+// A draft uses the same link base, title rules and Markdown renderer as the stored file.
+func (handler *documentHandler) renderDocument(response http.ResponseWriter, request *http.Request, root workspaceRoot, relative string, contents []byte) {
+	virtual := handler.workspace.publicPath(root.id, relative)
 	body, frontMatter, err := markdown.ParseFrontMatter(contents)
 	if err != nil {
 		writeJSONError(
@@ -405,6 +413,9 @@ func (handler *documentHandler) serveDocument(response http.ResponseWriter, requ
 		TOC:         tocEntriesFrom(rendered.Headings),
 	}
 	if handler.auth != nil {
+		who := principalFromRequest(request)
+		_, token := handler.scopeOfRequestToken(request)
+		document.Editable = !token && who != nil && !root.scope.isSingleFile() && slices.Contains(handler.auth.writers, who.Username)
 		// The annotation layer needs the persistent identity and the
 		// exact content version; both are omitted in the default mode.
 		digest := sha256.Sum256(contents)

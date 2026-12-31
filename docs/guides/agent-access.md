@@ -82,13 +82,21 @@ list_documents()          → GET /api/files
 
 ## 远程维护
 
-使用开发版 CLI 与服务端。详见[远程维护命令](../../skills/m2h/references/maintenance.md)。`POST /api/kb` 接受 JSON。传入 `action` 和可选的持久 `rootId`。读操作支持 `rules`、`check`、`inspect`、`log`、`revision`、`current`、`assets`、`download` 和 `trash`。路径参数为 `path`。单篇令牌只能在指定路径执行授权的写入。临时令牌不能访问此接口。
+使用开发版 CLI 与服务端。详见[远程维护命令](../../skills/m2h/references/maintenance.md)。`POST /api/kb` 接受 JSON。传入 `action` 和可选的持久 `rootId`。读操作支持 `rules`、`check`、`inspect`、`log`、`revision`、`current`、`preview`、`assets`、`download` 和 `trash`。路径参数为 `path`。单篇令牌只能在指定路径执行授权的写入。临时令牌不能访问此接口。
 
 写入使用 `action: "apply"` 和 `changes` 数组。可选 `dryRun`、`strict`、`id`、`plan`。服务端按最终目录状态检查受影响文档。错误阻止写入，`strict` 同时阻止警告。预演返回变更摘要和 `plan`。正式执行检查版本，返回 `operation` 和 `verified`。同一根、同一账号的请求 ID 必须唯一。预演不创建版本。多文件操作不对外部文件系统读取提供事务隔离。
 
 长期令牌可用 `scope.actions` 限定操作。用 `remote status` 的 `actions` 核实实际授权。`write` 支持 `create`、`update`、`upload` 和 `feedback`。单篇令牌不能单独上传附件。`manage` 另支持 `move`、`delete` 和 `restore`。省略列表表示使用默认权限，空数组无效。永久清理需单独授权，详见[可信写入账号](deployment.md#可信写入账号)。
 
 `apply` 还接受 `edit` 和 `upload`。上传使用 `asset: true` 和 Base64 编码的 `data`。目录操作使用 `recursive: true`。`action: "purge"` 只清理选中快照，可指定 `revision`、`olderThan` 或 `keepBytes`。目录操作和永久清理必须先预演，再提供相同的 `plan`。
+
+## 在浏览器中编辑
+
+有写入权限的登录账号可在目录中打开文档，点击工具栏的「编辑文档」。编辑器读取当前原文和对应的 Hash。「预览」使用服务端渲染，不写文件，也不生成版本。预览中的链接和交互控件不可操作。
+
+点击「保存」或按 Ctrl+S（macOS 使用 Command+S）。保存前会检查受影响文档，成功后刷新阅读页。如果原文已变化，服务端拒绝覆盖。先复制草稿，再重新打开编辑器并合并修改。关闭编辑器时可取消放弃草稿。
+
+「历史」显示每次变更前的可用原文。管理账号可点击「载入为草稿」。确认后保存才生效。若版本来自移动前的其他路径，按当前文档的全文更新处理。仅在当前页面中暂存草稿。
 
 ## 增量发布
 

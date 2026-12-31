@@ -67,6 +67,7 @@ import {
 import { SearchDialog } from "./components/search-dialog";
 import { AnnotationPreferencesProvider } from "./components/settings/annotation-preferences";
 import { ManagementDialog } from "./components/settings/management-dialog";
+import { DocumentEditor } from "./components/document-editor";
 import { DocumentShareMenu } from "./components/share/document-share-menu";
 import {
   TableOfContentsPanel,
@@ -1316,6 +1317,18 @@ function Reader({
                   </TooltipTrigger>
                   <TooltipContent side="bottom">刷新文档首页</TooltipContent>
                 </Tooltip>
+              ) : null}
+              {authIdentity?.canWrite &&
+              shareDocument?.editable &&
+              shareDocument.documentRef &&
+              shareDocument.documentHash ? (
+                <DocumentEditor
+                  key={`edit:${shareDocument.path}`}
+                  documentRef={shareDocument.documentRef}
+                  documentHash={shareDocument.documentHash}
+                  canManage={authIdentity.canManage === true}
+                  onSaved={() => preview.refresh()}
+                />
               ) : null}
               {shareDocument !== null ? (
                 <DocumentShareMenu
