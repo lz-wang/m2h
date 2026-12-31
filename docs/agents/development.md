@@ -5,7 +5,7 @@ tags:
   - 开发
   - 验证
 create_date: 2026-12-27
-update_date: 2026-12-31
+update_date: 2027-01-01
 ---
 
 # 开发验证与交付
@@ -38,9 +38,14 @@ update_date: 2026-12-31
 - `make ci` 依次安装依赖、检查、测试和构建。用 `make ci GO_COVERAGE=1` 在同一轮 Go 测试中生成覆盖率。也可单独执行 `make coverage`。
 - 构建工作流复用本次运行的 Web 产物。浏览器和 Nginx 检查使用同一份 Linux 二进制。仅当本次构建已提供可执行的 `build/e2e/m2h` 时设置 `M2H_E2E_PREBUILT=1`。
 - PR 执行验证，不发送通知或上传到外部服务。其他构建的 Codecov 上传失败不阻断构建。构建和发布分别汇总阶段结果、北京时间和本次任务耗时。
+- 用 `python3 -B -m unittest discover -s .github/scripts` 离线测试工作流脚本。WebDAV 上传只读取环境变量 `WEBDAV_SERVER`、`WEBDAV_USERNAME` 和 `WEBDAV_PASSWORD`。通知单独列出 WebDAV 结果。任一平台上传失败时显示 `FAILURE`，构建或发布仍可继续。
 - 用 `python3 scripts/check-skill.py` 检查 Skill 与 CHANGELOG 最新发行版本，并在临时项目中验证发现和安装。需要 Node.js、npx 和 npm 仓库访问。CI 使用固定版本的 Skills CLI，禁用遥测。发布准备阶段传入目标版本，例如 `python3 scripts/check-skill.py 0.34.1`。归档烟测单独核对同一版本的 CLI 输出。
 - 发布前同步 `skills/m2h/SKILL.md` 的版本和受影响的参考文档。用最低兼容版本及候选版本执行示例。公开后在独立临时目录执行 `npx skills add lz-wang/m2h --list` 并验证 README 的安装命令，记录实际版本。
-- 推送发布标签前，确认标签指向的提交已通过 `main` 推送触发的 CI。构建和发布流程只在 Linux 和 Windows 上执行烟测。发布烟测使用正式归档。
-- Ubuntu 负责交叉编译六个平台的发行包，包括 macOS 的 amd64 和 arm64 版本。仅当发布标签对应最新版本时，Ubuntu 才读取 macOS 和 Linux 的四份 SHA-256 校验和。配方有变更时，工作流推送 `Formula/m2h.rb`，不在发布任务中安装或测试配方。
+- 推送标签前，核对同一提交由 `main` 推送触发的成功构建。就绪检查、测试、六个平台的构建、Linux 和 Windows 烟测及浏览器回归都必须成功。必要任务缺失或跳过时停止发布。
+- 手动补跑时指定现有标签 `vX.Y.Z`。同一标签的发布串行执行。校验和发布工具取自工作流提交。源码和发布说明取自标签提交。发布前再次核对标签指向。
+- 在 Linux 和 Windows 上解包正式归档并执行烟测。发布前核对六个归档及对应的六份 SHA-256 文件。已有附件须逐个下载比对，只补传缺失文件。若同名文件内容不同或发布说明不符，停止发布。
+- GitHub Release 通过下载复验后，才上传正式镜像到 WebDAV 的 `Shares/github/<所有者>/<仓库>/<版本>`。开发快照使用同一仓库下的 `snapshots/<版本>`。
+- Ubuntu 交叉编译六个平台的发行包。Homebrew 使用发布验收通过的摘要生成配方，并通过配方中的四个链接下载核验 macOS 和 Linux 归档。
+- 更新配方前，再次核对最新正式版与现有配方版本。旧标签跳过更新，通知显示 `SKIPPED`。仅在内容变化时推送 `Formula/m2h.rb`，随后回读核对。发布任务不安装或测试配方。
 - 推送代码到远程仓库前，必须确保 `make test` 通过且 `make build` 成功；任一命令失败时不得推送。
 - 若某项验证无法运行，交付说明必须写明未验证项、原因和建议命令。

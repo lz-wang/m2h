@@ -20,6 +20,9 @@ on:
       revision:
         type: string
         default: ''
+      webdav:
+        type: string
+        default: ''
       coverage:
         type: boolean
         default: false
@@ -49,6 +52,7 @@ jobs:
           REVISION: ${{ inputs.revision }}
           VERSION: ${{ inputs.version }}
           COVERAGE: ${{ inputs.coverage }}
+          WEBDAV: ${{ inputs.webdav }}
         run: |
           from datetime import datetime, timedelta, timezone
           import html
@@ -224,6 +228,9 @@ jobs:
               display = escaped(version, 56)
               if not (suffix and sha.startswith(suffix[1]) and display.endswith(suffix[1])):
                   display = (display + " · " if display else "") + html.escape(sha[:8])
+              # Report the mirror separately. Its failure does not block the release.
+              if env.get("WEBDAV") in labels:
+                  stages["WebDAV"] = env["WEBDAV"]
               results = [field(escaped(k, 18) + "结果", f'<font color="{colors[v]}">{v.upper()}</font>')
                          for k, v in stages.items()]
               info = [field("版本哈希", f'<font color="#0000FF">{display}</font>'),

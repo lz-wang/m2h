@@ -117,6 +117,9 @@ jobs:
       - name: Check, test with coverage and build the native binary
         run: make ci GO_COVERAGE=1
 
+      - name: Test workflow scripts
+        run: python3 -B -m unittest discover -s .github/scripts
+
       - name: Check Skill discovery and isolated installation
         run: python3 scripts/check-skill.py
 
@@ -157,6 +160,13 @@ jobs:
           overwrite: true
 
   build:
+    outputs:
+      linux_amd64: ${{ steps.mirror.outputs.linux_amd64 }}
+      linux_arm64: ${{ steps.mirror.outputs.linux_arm64 }}
+      darwin_amd64: ${{ steps.mirror.outputs.darwin_amd64 }}
+      darwin_arm64: ${{ steps.mirror.outputs.darwin_arm64 }}
+      windows_amd64: ${{ steps.mirror.outputs.windows_amd64 }}
+      windows_arm64: ${{ steps.mirror.outputs.windows_arm64 }}
     name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
     needs: [readiness, test]
     if: needs.readiness.outputs.ready == 'true' && needs.test.result == 'success'
@@ -192,7 +202,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v7
         with:
           name: web-dist
       - name: Restore the WebUI from this run
@@ -265,20 +275,25 @@ jobs:
             archive="release/${name}.tar.gz"
             tar -C "${package_dir}" -czf "${archive}" .
           fi
-          sha256sum "${archive}" > "${archive}.sha256"
+          filename="${archive##*/}"
+          (cd release && sha256sum "$filename" > "$filename.sha256" && sha256sum -c "$filename.sha256")
 
       - name: Upload archive and checksum to WebDAV
+        id: webdav
         if: github.event_name != 'pull_request'
         continue-on-error: true
-        uses: bxb100/action-upload-webdav@v1
-        with:
-          webdav_address: ${{ secrets.WEBDAV_SERVER }}
-          webdav_username: ${{ secrets.WEBDAV_USERNAME }}
-          webdav_password: ${{ secrets.WEBDAV_PASSWORD }}
-          webdav_upload_path: "/Shares/github/${{ github.repository }}/${{ needs.readiness.outputs.version }}"
-          files: |
-            release/m2h_${{ needs.readiness.outputs.version }}_${{ matrix.goos }}_${{ matrix.goarch }}.${{ matrix.archive }}
-            release/m2h_${{ needs.readiness.outputs.version }}_${{ matrix.goos }}_${{ matrix.goarch }}.${{ matrix.archive }}.sha256
+        env:
+          WEBDAV_SERVER: ${{ secrets.WEBDAV_SERVER }}
+          WEBDAV_USERNAME: ${{ secrets.WEBDAV_USERNAME }}
+          WEBDAV_PASSWORD: ${{ secrets.WEBDAV_PASSWORD }}
+          REMOTE_DIR: Shares/github/${{ github.repository }}/snapshots/${{ needs.readiness.outputs.version }}
+          ARCHIVE: release/m2h_${{ needs.readiness.outputs.version }}_${{ matrix.goos }}_${{ matrix.goarch }}.${{ matrix.archive }}
+        run: python3 .github/scripts/webdav.py "$REMOTE_DIR" "$ARCHIVE" "$ARCHIVE.sha256"
+
+      - name: Report this platform's WebDAV result
+        if: github.event_name != 'pull_request'
+        id: mirror
+        run: echo "${{ matrix.goos }}_${{ matrix.goarch }}=${{ steps.webdav.outcome }}" >> "$GITHUB_OUTPUT"
 
       - name: Upload binary
         uses: actions/upload-artifact@v6
@@ -299,7 +314,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v7
         with:
           name: web-dist
       - name: Restore the WebUI from this run
@@ -409,7 +424,7 @@ jobs:
       - name: Install Web dependencies
         run: make web-ci-install
 
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v7
         with:
           name: e2e-m2h
           path: build/e2e
@@ -450,6 +465,9 @@ jobs:
     uses: ./.github/workflows/notify.yml
     with:
       phase: build
+      webdav: >-
+        ${{ contains(toJSON(needs.build.outputs), 'failure') && 'failure' ||
+            needs.build.result == 'success' && 'success' || 'skipped' }}
       version: ${{ needs.readiness.outputs.version }}
       coverage: ${{ needs.test.outputs.coverage == 'true' }}
       results: >-
